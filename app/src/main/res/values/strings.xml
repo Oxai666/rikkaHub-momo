@@ -301,6 +301,7 @@
   <string name="chat_page_yesterday">Yesterday</string>
   <string name="citations_count">%1$d Citations</string>
   <string name="code_block_collapse">Collapse</string>
+  <string name="code_block_snippet_format">%1$s snippet</string>
   <string name="code_block_copy">Copy Code</string>
   <string name="code_block_expand">Expand</string>
   <string name="code_block_preview">Preview</string>
@@ -2041,6 +2042,8 @@
   <string name="chat_message_usage_title">Usage</string>
   <string name="chat_message_usage_steps">%1$d steps</string>
   <string name="chat_message_usage_context_short">%1$s ctx</string>
+  <string name="tokens_format">%1$s tokens</string>
+  <string name="tokens_cached_suffix"> (%1$s cached)</string>
   <string name="chat_message_usage_cached_short">(%1$s cached)</string>
   <string name="chat_message_usage_context">Context</string>
   <string name="chat_message_usage_step_count">Steps</string>

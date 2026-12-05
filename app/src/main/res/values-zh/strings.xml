@@ -301,6 +301,7 @@
   <string name="chat_page_yesterday">昨天</string>
   <string name="citations_count">%1$d 条引用</string>
   <string name="code_block_collapse">折叠</string>
+  <string name="code_block_snippet_format">%1$s 片段</string>
   <string name="code_block_copy">复制代码</string>
   <string name="code_block_expand">展开</string>
   <string name="code_block_preview">预览</string>
@@ -2040,6 +2041,8 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="chat_message_usage_title">用量</string>
   <string name="chat_message_usage_steps">%1$d 步</string>
   <string name="chat_message_usage_context_short">%1$s 上下文</string>
+  <string name="tokens_format">%1$s tokens</string>
+  <string name="tokens_cached_suffix">（%1$s cached）</string>
   <string name="chat_message_usage_cached_short">（已缓存 %1$s）</string>
   <string name="chat_message_usage_context">上下文</string>
   <string name="chat_message_usage_step_count">步数</string>

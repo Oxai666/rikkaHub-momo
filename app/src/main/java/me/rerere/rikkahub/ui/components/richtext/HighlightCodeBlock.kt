@@ -21,6 +21,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Surface
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
@@ -99,20 +111,16 @@ fun HighlightCodeBlock(
 ) {
     val darkMode = LocalDarkMode.current
     val colorPalette = if (darkMode) AtomOneDarkPalette else AtomOneLightPalette
-    val scrollState = rememberScrollState()
     val clipboardManager = LocalClipboard.current
     val scope = rememberCoroutineScope()
-    val navController = LocalNavController.current
     val context = LocalContext.current
     val settings = LocalSettings.current
     val normalizedLanguage = remember(language) { language.lowercase() }
-    val canInlinePreview = completeCodeBlock && normalizedLanguage in PREVIEWABLE_LANGUAGES
-    var previewMode by remember(canInlinePreview, code, normalizedLanguage) {
-        mutableStateOf(false)
+    val languageDisplayName = remember(normalizedLanguage) {
+        codeLanguageDisplayName(normalizedLanguage)
     }
-
-    var isExpanded by remember(settings.displaySetting.codeBlockAutoCollapse) {
-        mutableStateOf(!settings.displaySetting.codeBlockAutoCollapse)
+    var isExpanded by remember(settings.displaySetting.codeBlockAutoCollapse, completeCodeBlock) {
+        mutableStateOf(!settings.displaySetting.codeBlockAutoCollapse || !completeCodeBlock)
     }
     val autoWrap = settings.displaySetting.codeBlockAutoWrap
     val showLineNumbers = settings.displaySetting.showLineNumbers
@@ -133,114 +141,129 @@ fun HighlightCodeBlock(
         }
     }
 
-    Column(
-        modifier = modifier
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.large)
-            .clip(MaterialTheme.shapes.large)
-            .background(MaterialTheme.colorScheme.surfaceContainer),
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-                .padding(horizontal = 12.dp, vertical = 8.dp)
-        ) {
-            HighlightCodeActions(
-                language = language,
-                scope = scope,
-                clipboardManager = clipboardManager,
-                code = code,
-                createDocumentLauncher = createDocumentLauncher,
-                navController = navController,
-                completeCodeBlock = completeCodeBlock,
-                previewMode = previewMode,
-                canInlinePreview = canInlinePreview,
-                onTogglePreviewMode = {
-                    previewMode = !previewMode
-                },
-            )
-        }
-        Column(
-            modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 8.dp)
-        ) {
-            when {
-                canInlinePreview && previewMode -> {
-                    CodeBlockPreview(
-                        code = code,
-                        language = normalizedLanguage,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(200.dp),
-                    )
-                }
-                completeCodeBlock && normalizedLanguage == "mermaid" -> {
-                    Mermaid(
-                        code = code,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-                else -> {
-                    val textStyle = LocalTextStyle.current.merge(style)
-                    val codeLines = remember(code) { code.lines() }
-                    val collapsedCode = remember(codeLines) { codeLines.take(COLLAPSE_LINES).joinToString("\n") }
-                    val displayCode = if (isExpanded) code else collapsedCode
-                    val displayLines = remember(displayCode) { displayCode.lines() }
+    fun toggle() {
+        if (!completeCodeBlock) return
+        isExpanded = !isExpanded
+    }
 
-                    // 如果显示行号且自动换行，需要逐行渲染以保持对齐
-                    when {
-                        showLineNumbers && autoWrap -> {
-                            CodeBlockWithLineNumbersWrapped(
-                                displayLines = displayLines,
-                                language = language,
-                                textStyle = textStyle,
-                                colorPalette = colorPalette,
-                            )
+    Surface(
+        modifier = modifier,
+        shape = me.rerere.rikkahub.ui.theme.AppShapes.CardLarge,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+    ) {
+        Column(
+            modifier = Modifier
+                .padding(12.dp)
+                .clipToBounds()
+                .animateContentSize(
+                    animationSpec = androidx.compose.animation.core.spring(
+                        dampingRatio = 0.7f,
+                        stiffness = 300f,
+                    )
+                ),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(MaterialTheme.shapes.small)
+                    .clickable(onClick = ::toggle)
+                    .padding(horizontal = 4.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Code,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+                Text(
+                    text = stringResource(R.string.code_block_snippet_format, languageDisplayName),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Spacer(modifier = Modifier.weight(1f))
+                IconButton(
+                    onClick = {
+                        scope.launch {
+                            clipboardManager.setClipEntry(ClipEntry(ClipData.newPlainText("code", code)))
                         }
-                        else -> {
-                            CodeBlockDefault(
-                                displayCode = displayCode,
-                                displayLines = displayLines,
-                                language = language,
-                                textStyle = textStyle,
-                                colorPalette = colorPalette,
-                                autoWrap = autoWrap,
-                                showLineNumbers = showLineNumbers,
-                                scrollState = scrollState,
-                            )
-                        }
+                    },
+                    modifier = Modifier.size(32.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.ContentCopy,
+                        contentDescription = stringResource(R.string.code_block_copy),
+                        modifier = Modifier.size(18.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                IconButton(
+                    onClick = {
+                        createDocumentLauncher.launch(
+                            "code_${
+                                Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
+                            }.${codeFileExtension(normalizedLanguage)}"
+                        )
+                    },
+                    modifier = Modifier.size(32.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Download,
+                        contentDescription = stringResource(R.string.chat_page_save),
+                        modifier = Modifier.size(18.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (completeCodeBlock) {
+                    Icon(
+                        imageVector = if (isExpanded) {
+                            Icons.Rounded.KeyboardArrowUp
+                        } else {
+                            Icons.Rounded.KeyboardArrowDown
+                        },
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            if (!completeCodeBlock || isExpanded) {
+                when {
+                    completeCodeBlock && normalizedLanguage == "mermaid" -> {
+                        Mermaid(
+                            code = code,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
                     }
 
-                    Spacer(Modifier.height(4.dp))
-                    // 代码折叠按钮
-                    if (settings.displaySetting.codeBlockAutoCollapse && codeLines.size > COLLAPSE_LINES) {
-                        Box(
-                            modifier = Modifier
-                                .onClick {
-                                    isExpanded = !isExpanded
-                                }
-                                .fillMaxWidth(),
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .align(Alignment.Center)
-                                    .padding(vertical = 4.dp),
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = if (isExpanded) HugeIcons.ArrowUp01 else HugeIcons.ArrowDown01,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                                    modifier = Modifier.size(textStyle.fontSize.toDp())
+                    else -> {
+                        val textStyle = LocalTextStyle.current.merge(style)
+                        val codeLines = remember(code) { code.lines() }
+                        when {
+                            showLineNumbers && autoWrap -> {
+                                CodeBlockWithLineNumbersWrapped(
+                                    displayLines = codeLines,
+                                    language = language,
+                                    textStyle = textStyle,
+                                    colorPalette = colorPalette,
                                 )
-                                Text(
-                                    text = if (isExpanded) {
-                                        stringResource(id = R.string.code_block_collapse)
-                                    } else {
-                                        stringResource(id = R.string.code_block_expand)
-                                    },
-                                    fontSize = textStyle.fontSize,
-                                    lineHeight = textStyle.lineHeight,
+                            }
+
+                            else -> {
+                                CodeBlockDefault(
+                                    displayCode = code,
+                                    displayLines = codeLines,
+                                    language = language,
+                                    textStyle = textStyle,
+                                    colorPalette = colorPalette,
+                                    autoWrap = autoWrap,
+                                    showLineNumbers = showLineNumbers,
+                                    scrollState = rememberScrollState(),
                                 )
                             }
                         }
@@ -249,6 +272,47 @@ fun HighlightCodeBlock(
             }
         }
     }
+}
+
+private fun codeFileExtension(language: String): String = when (language) {
+    "kotlin", "kt" -> "kt"
+    "java" -> "java"
+    "python", "py" -> "py"
+    "javascript", "js" -> "js"
+    "typescript", "ts" -> "ts"
+    "cpp", "c++" -> "cpp"
+    "c" -> "c"
+    "html" -> "html"
+    "css" -> "css"
+    "xml" -> "xml"
+    "json" -> "json"
+    "yaml", "yml" -> "yml"
+    "markdown", "md" -> "md"
+    "sql" -> "sql"
+    "sh", "bash", "shell" -> "sh"
+    "svg" -> "svg"
+    else -> "txt"
+}
+
+private fun codeLanguageDisplayName(language: String): String = when (language) {
+    "plaintext", "text", "" -> "Plaintext"
+    "kotlin", "kt" -> "Kotlin"
+    "java" -> "Java"
+    "python", "py" -> "Python"
+    "javascript", "js" -> "JavaScript"
+    "typescript", "ts" -> "TypeScript"
+    "cpp", "c++" -> "C++"
+    "c" -> "C"
+    "html" -> "HTML"
+    "css" -> "CSS"
+    "xml" -> "XML"
+    "json" -> "JSON"
+    "yaml", "yml" -> "YAML"
+    "markdown", "md" -> "Markdown"
+    "sql" -> "SQL"
+    "sh", "bash", "shell" -> "Shell"
+    "svg" -> "SVG"
+    else -> language.replaceFirstChar { it.uppercase() }
 }
 
 @Composable
