@@ -237,6 +237,8 @@
   <string name="chat_message_tool_clipboard_write">Write clipboard</string>
   <string name="chat_message_tool_create_memory">Created memory</string>
   <string name="chat_message_tool_delete_memory">Deleted memory</string>
+  <string name="chat_message_tool_pending">Waiting for approval</string>
+  <string name="chat_message_tool_approved_calling">Approved, running…</string>
   <string name="chat_message_tool_denied">Denied</string>
   <string name="chat_message_tool_deny">Deny</string>
   <string name="chat_message_tool_deny_dialog_hint">Reason (optional)</string>
@@ -283,6 +285,8 @@
   <string name="chat_page_message_count">%d messages</string>
   <string name="chat_page_move_to_assistant">Move to Assistant</string>
   <string name="chat_page_new_chat">New Chat</string>
+  <string name="a11y_collapse">Collapse</string>
+  <string name="a11y_expand">Expand</string>
   <string name="a11y_messages">Messages</string>
   <string name="a11y_chat_options">Chat options</string>
   <string name="chat_page_new_message">New message</string>

@@ -182,6 +182,47 @@ fun ChainOfThoughtScope.ChatMessageToolStep(
     // 摘要由注册的渲染器决定; 图片输出与拒绝原因为所有工具通用
     val hasExtraContent = renderer.hasSummary(context) || isDenied || images.isNotEmpty()
 
+    // 审批状态 / 终端输出做成行内副标题，折叠态也能看见当前在干什么
+    val approvalSubtitle = when {
+        isPending -> stringResource(R.string.chat_message_tool_pending)
+        isDenied -> stringResource(R.string.chat_message_tool_denied)
+        tool.approvalState == ToolApprovalState.Approved && !tool.isExecuted ->
+            stringResource(R.string.chat_message_tool_approved_calling)
+
+        else -> null
+    }
+    val shellSubtitle = if (tool.toolName == "workspace_shell") {
+        val command = (tool.inputAsJson() as? JsonObject)
+            ?.get("command")
+            ?.jsonPrimitive
+            ?.contentOrNull
+            ?.lineSequence()
+            ?.firstOrNull()
+            ?.trim()
+            ?.take(120)
+        if (tool.isExecuted) {
+            val outputText = tool.output.filterIsInstance<UIMessagePart.Text>()
+                .joinToString("\n") { it.text }
+            val json = runCatching {
+                JsonInstant.parseToJsonElement(outputText).jsonObject
+            }.getOrNull()
+            val outputLine = listOf(
+                json?.get("stdout")?.jsonPrimitive?.contentOrNull,
+                json?.get("stderr")?.jsonPrimitive?.contentOrNull,
+            ).firstOrNull { !it.isNullOrBlank() }
+                ?.lineSequence()
+                ?.firstOrNull()
+                ?.trim()
+                ?.take(120)
+            outputLine ?: command
+        } else {
+            command
+        }
+    } else {
+        null
+    }
+    val stepSubtitle = approvalSubtitle ?: shellSubtitle
+
     ControlledChainOfThoughtStep(
         expanded = expanded,
         onExpandedChange = { expanded = it },
@@ -200,14 +241,25 @@ fun ChainOfThoughtScope.ChatMessageToolStep(
             }
         },
         label = {
-            Text(
-                text = renderer.title(context),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.secondary,
-                modifier = Modifier.shimmer(isLoading = loading),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Text(
+                    text = renderer.title(context),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.shimmer(isLoading = loading),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (!stepSubtitle.isNullOrBlank()) {
+                    Text(
+                        text = stepSubtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
         },
         extra = if (isPending && onToolApproval != null) {
             {

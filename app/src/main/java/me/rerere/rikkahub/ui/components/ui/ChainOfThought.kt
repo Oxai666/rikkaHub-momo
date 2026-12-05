@@ -14,6 +14,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import me.rerere.rikkahub.ui.theme.AppShapes
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardColors
 import androidx.compose.material3.CardDefaults
@@ -72,70 +76,57 @@ fun <T> ChainOfThought(
     collapsedAdaptiveWidth: Boolean = false,
     content: @Composable ChainOfThoughtScope.(T) -> Unit
 ) {
-    var expanded by remember { mutableStateOf(false) }
-    val canCollapse = steps.size > collapsedVisibleCount
-    val shouldFillCollapseControlWidth = expanded || !collapsedAdaptiveWidth
+    var expanded by remember { mutableStateOf(true) }
+    val canCollapse = steps.size > 1
 
     Card(
         modifier = modifier,
         colors = cardColors,
-        shape = RoundedCornerShape(20.dp),
+        shape = AppShapes.CardLarge,
     ) {
         Column(
             modifier = Modifier
-                .padding(horizontal = 12.dp, vertical = 4.dp)
+                .padding(horizontal = 12.dp, vertical = 10.dp)
                 .animateContentSize(
                     animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec()
                 ),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             val visibleSteps = if (expanded || !canCollapse) {
                 steps
             } else {
-                steps.takeLast(collapsedVisibleCount)
+                emptyList()
             }
 
             // 显示展开/折叠按钮（统一在顶部）
             if (canCollapse) {
                 Row(
                     modifier = Modifier
-                        .then(
-                            if (shouldFillCollapseControlWidth) {
-                                Modifier.fillMaxWidth()
-                            } else {
-                                Modifier
-                            }
-                        )
+                        .fillMaxWidth()
                         .clip(MaterialTheme.shapes.small)
                         .clickable { expanded = !expanded }
-                        .padding(vertical = 4.dp),
+                        .padding(horizontal = 4.dp, vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    // 左侧：图标区域（24.dp，和步骤图标对齐）
-                    Box(
-                        modifier = Modifier.width(24.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = if (expanded) HugeIcons.ArrowUp01 else HugeIcons.ArrowDown01,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                            tint = MaterialTheme.colorScheme.primary,
-                        )
-                    }
-
-                    // 右侧：文字区域（8.dp 间距后开始，和步骤 label 对齐）
-                    Text(
-                        modifier = Modifier.padding(start = 8.dp),
-                        text = if (expanded) {
-                            stringResource(R.string.chain_of_thought_collapse)
+                    Icon(
+                        imageVector = if (expanded) {
+                            Icons.Rounded.KeyboardArrowUp
                         } else {
-                            stringResource(
-                                R.string.chain_of_thought_show_more_steps,
-                                steps.size - collapsedVisibleCount
-                            )
+                            Icons.Rounded.KeyboardArrowDown
                         },
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                        tint = MaterialTheme.colorScheme.secondary,
+                    )
+                    Text(
+                        text = if (expanded) {
+                            stringResource(R.string.a11y_collapse)
+                        } else {
+                            stringResource(R.string.a11y_expand)
+                        },
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.secondary,
                     )
                 }
             }
@@ -299,7 +290,7 @@ private class ChainOfThoughtScopeImpl(
                 modifier = Modifier
                     .drawBehind {
                         // 节点上下的连线分段，节点（20.dp）区域留空
-                        val x = 12.dp.toPx()
+                        val x = 9.dp.toPx()
                         val centerY = size.height / 2
                         val gap = 10.dp.toPx()
                         val strokeWidth = 1.dp.toPx()
@@ -340,12 +331,12 @@ private class ChainOfThoughtScopeImpl(
                             Modifier
                         }
                     )
-                    .padding(vertical = 8.dp),
+                    .padding(vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
-                    modifier = Modifier.width(24.dp),
+                    modifier = Modifier.width(18.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Box(
@@ -391,16 +382,20 @@ private class ChainOfThoughtScopeImpl(
                 // 指示器：onClick 显示向右箭头，content 显示展开/折叠箭头
                 if (onClick != null) {
                     Icon(
-                        imageVector = HugeIcons.ArrowRight01,
+                        imageVector = androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight,
                         contentDescription = null,
-                        modifier = Modifier.size(16.dp),
+                        modifier = Modifier.size(24.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 } else if (hasContent) {
                     Icon(
-                        imageVector = if (expanded) HugeIcons.ArrowUp01 else HugeIcons.ArrowDown01,
+                        imageVector = if (expanded) {
+                            Icons.Rounded.KeyboardArrowUp
+                        } else {
+                            Icons.Rounded.KeyboardArrowDown
+                        },
                         contentDescription = null,
-                        modifier = Modifier.size(16.dp),
+                        modifier = Modifier.size(24.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }

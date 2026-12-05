@@ -237,6 +237,8 @@
   <string name="chat_message_tool_clipboard_write">写入剪贴板</string>
   <string name="chat_message_tool_create_memory">创建了记忆</string>
   <string name="chat_message_tool_delete_memory">删除了记忆</string>
+  <string name="chat_message_tool_pending">等待批准</string>
+  <string name="chat_message_tool_approved_calling">已批准，正在执行…</string>
   <string name="chat_message_tool_denied">已拒绝</string>
   <string name="chat_message_tool_deny">拒绝</string>
   <string name="chat_message_tool_deny_dialog_hint">原因（可选）</string>
@@ -283,6 +285,8 @@
   <string name="chat_page_message_count">%d 条消息</string>
   <string name="chat_page_move_to_assistant">移至助手</string>
   <string name="chat_page_new_chat">新聊天</string>
+  <string name="a11y_collapse">折叠</string>
+  <string name="a11y_expand">展开</string>
   <string name="a11y_messages">消息</string>
   <string name="a11y_chat_options">聊天选项</string>
   <string name="chat_page_new_message">新消息</string>

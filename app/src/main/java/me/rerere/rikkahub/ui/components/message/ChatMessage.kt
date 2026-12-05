@@ -371,9 +371,13 @@ private fun MessagePartsBlock(
                         modifier = Modifier.animateContentSize(),
                         steps = block.steps,
                         collapsedVisibleCount = collapsedVisibleCount,
-                        collapsedAdaptiveWidth = isReasoningOnlyBlock,
+                        collapsedAdaptiveWidth = false,
                         cardColors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = settings.displaySetting.bubbleOpacity),
+                            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(
+                                alpha = (if (isReasoningOnlyBlock) 0.5f else 0.36f) *
+                                    settings.displaySetting.bubbleOpacity
+                            ),
+                            contentColor = MaterialTheme.colorScheme.onSurface,
                         ),
                     ) { step ->
                         when (step) {
@@ -383,7 +387,7 @@ private fun MessagePartsBlock(
                                         reasoning = step.reasoning,
                                         model = model,
                                         assistant = assistant,
-                                        collapsedAdaptiveWidth = isReasoningOnlyBlock,
+                                        collapsedAdaptiveWidth = false,
                                     )
                                 }
                             }
