@@ -97,10 +97,11 @@ private fun rememberReasoningState(reasoning: UIMessagePart.Reasoning): Pair<Rea
 
     LaunchedEffect(reasoning.reasoning, loading) {
         if (loading) {
-            // 生成中也保持折叠，用户主动点开才看思考内容
-            if (state.expandState.expanded) {
-                scrollState.animateScrollTo(scrollState.maxValue)
+            // 生成中自动展开预览，结束后统一收起；之后只有用户点击才展开
+            if (!state.expandState.expanded && settings.displaySetting.showThinkingContent) {
+                state.expandState = ReasoningCardState.Preview
             }
+            scrollState.animateScrollTo(scrollState.maxValue)
         } else {
             if (state.expandState.expanded) {
                 // 生成完成后统一收起，避免旧消息一直铺着一大段思考内容
