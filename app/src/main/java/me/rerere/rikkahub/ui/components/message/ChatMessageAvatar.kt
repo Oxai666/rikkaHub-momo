@@ -13,7 +13,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import kotlinx.datetime.toJavaLocalDateTime
 import me.rerere.ai.core.MessageRole
 import me.rerere.ai.provider.Model
 import me.rerere.ai.ui.UIMessage
@@ -24,10 +23,6 @@ import me.rerere.rikkahub.data.model.Avatar
 import me.rerere.rikkahub.ui.components.ui.AutoAIIcon
 import me.rerere.rikkahub.ui.components.ui.UIAvatar
 import me.rerere.rikkahub.ui.context.LocalSettings
-
-/** 消息头的时间，HH:mm。 */
-private fun UIMessage.timeLabel(): String =
-    createdAt.toJavaLocalDateTime().toLocalTime().toString().take(5)
 
 @Composable
 fun ChatMessageUserAvatar(
@@ -49,20 +44,12 @@ fun ChatMessageUserAvatar(
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(horizontalAlignment = Alignment.End) {
-            Text(
-                text = message.timeLabel(),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-                maxLines = 1,
-            )
-            Text(
-                text = nickname.ifEmpty { stringResource(R.string.user_default_name) },
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
-                maxLines = 1,
-            )
-        }
+        Text(
+            text = nickname.ifEmpty { stringResource(R.string.user_default_name) },
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+            maxLines = 1,
+        )
         UIAvatar(
             name = nickname,
             modifier = Modifier.size(36.dp),
@@ -114,12 +101,6 @@ fun ChatMessageAssistantAvatar(
 
         if (settings.displaySetting.showModelName) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = message.timeLabel(),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
-                    maxLines = 1,
-                )
                 Text(
                     text = if (useAssistantAvatar) {
                         assistant?.name?.ifEmpty {
