@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.Icon
@@ -116,6 +117,7 @@ fun HighlightCodeBlock(
     val clipboardManager = LocalClipboard.current
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val navController = LocalNavController.current
     val settings = LocalSettings.current
     val normalizedLanguage = remember(language) { language.lowercase() }
     val languageDisplayName = remember(normalizedLanguage) {
@@ -226,6 +228,23 @@ fun HighlightCodeBlock(
                         modifier = Modifier.size(18.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                }
+                if (completeCodeBlock && normalizedLanguage in PREVIEWABLE_LANGUAGES) {
+                    IconButton(
+                        onClick = {
+                            val content = buildCodePreviewHtml(code, normalizedLanguage)
+                            val contentId = WebViewContentCache.store(context.cacheDir, content)
+                            navController.navigate(Screen.WebView(contentId = contentId))
+                        },
+                        modifier = Modifier.size(32.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.PlayArrow,
+                            contentDescription = stringResource(R.string.code_block_preview),
+                            modifier = Modifier.size(18.dp),
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    }
                 }
                 if (completeCodeBlock) {
                     IconButton(
