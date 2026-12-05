@@ -104,6 +104,8 @@ fun HighlightCodeBlock(
     language: String,
     modifier: Modifier = Modifier,
     completeCodeBlock: Boolean = true,
+    /** 覆盖默认展开状态；文件预览 sheet 里传 false，只显示头部 */
+    initiallyExpanded: Boolean? = null,
     style: TextStyle? = TextStyle(
         fontSize = 12.sp,
         lineHeight = 16.sp,
@@ -119,8 +121,15 @@ fun HighlightCodeBlock(
     val languageDisplayName = remember(normalizedLanguage) {
         codeLanguageDisplayName(normalizedLanguage)
     }
-    var isExpanded by remember(settings.displaySetting.codeBlockAutoCollapse, completeCodeBlock) {
-        mutableStateOf(!settings.displaySetting.codeBlockAutoCollapse || !completeCodeBlock)
+    var isExpanded by remember(
+        settings.displaySetting.codeBlockAutoCollapse,
+        completeCodeBlock,
+        initiallyExpanded,
+    ) {
+        mutableStateOf(
+            initiallyExpanded
+                ?: (!settings.displaySetting.codeBlockAutoCollapse || !completeCodeBlock)
+        )
     }
     val autoWrap = settings.displaySetting.codeBlockAutoWrap
     val showLineNumbers = settings.displaySetting.showLineNumbers

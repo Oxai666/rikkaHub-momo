@@ -58,6 +58,7 @@ import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.File02
 import me.rerere.hugeicons.stroke.FileImport
 import me.rerere.hugeicons.stroke.Share08
+import me.rerere.rikkahub.ui.components.richtext.HighlightCodeBlock
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.repository.WorkspaceRepository
@@ -98,6 +99,17 @@ internal fun EditedFilesList(
     }
 
     var selectedPath by remember { mutableStateOf<String?>(null) }
+    var previewCode by remember(selectedPath) { mutableStateOf<String?>(null) }
+    LaunchedEffect(selectedPath) {
+        val path = selectedPath ?: return@LaunchedEffect
+        previewCode = withContext(Dispatchers.IO) {
+            runCatching {
+                workspaceRepository.resolveAbsoluteFile(workspaceId, path)
+                    ?.takeIf { it.length() <= 512 * 1024 }
+                    ?.readText()
+            }.getOrNull()
+        }
+    }
     var expanded by remember { mutableStateOf(false) }
     val visibleFiles = if (expanded) editedFiles else editedFiles.take(DEFAULT_VISIBLE_COUNT)
     val hasMore = editedFiles.size > DEFAULT_VISIBLE_COUNT
@@ -202,6 +214,14 @@ internal fun EditedFilesList(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                previewCode?.takeIf { it.isNotBlank() }?.let { code ->
+                    HighlightCodeBlock(
+                        code = code,
+                        language = fileName.substringAfterLast('.', ""),
+                        modifier = Modifier.fillMaxWidth(),
+                        initiallyExpanded = false,
+                    )
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
