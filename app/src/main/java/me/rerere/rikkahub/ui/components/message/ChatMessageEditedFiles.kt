@@ -11,12 +11,20 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import android.text.format.Formatter
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.InsertDriveFile
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -118,12 +126,10 @@ internal fun EditedFilesList(
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Row(
                         modifier = Modifier
-                            .weight(1f)
                             .padding(start = 10.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -140,6 +146,7 @@ internal fun EditedFilesList(
                                 style = MaterialTheme.typography.bodySmall,
                                 maxLines = 1,
                                 overflow = TextOverflow.MiddleEllipsis,
+                                modifier = Modifier.widthIn(max = 150.dp),
                             )
                             Text(
                                 text = Formatter.formatShortFileSize(
@@ -156,7 +163,7 @@ internal fun EditedFilesList(
                         imageVector = Icons.Rounded.Save,
                         contentDescription = stringResource(R.string.common_export),
                         modifier = Modifier
-                            .padding(end = 8.dp)
+                            .padding(horizontal = 8.dp)
                             .size(20.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -190,78 +197,106 @@ internal fun EditedFilesList(
             ) {
                 Text(
                     text = fileName,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleLarge,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Card(
-                    onClick = {
-                        val p = selectedPath ?: return@Card
-                        exportLauncher.launch(p.substringAfterLast('/'))
-                    },
-                    shape = MaterialTheme.shapes.medium,
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        modifier = Modifier
-                            .padding(16.dp)
-                            .fillMaxWidth(),
-                    ) {
-                        Icon(
-                            imageVector = HugeIcons.FileImport,
-                            contentDescription = null,
-                            modifier = Modifier.padding(4.dp),
-                        )
-                        Text(
-                            text = stringResource(R.string.common_export),
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                    }
-                }
-                Card(
-                    onClick = {
-                        val p = selectedPath ?: return@Card
-                        selectedPath = null
-                        scope.launch {
-                            runCatching {
-                                val dir = File(context.cacheDir, "workspace_share").apply { mkdirs() }
-                                val file = File(dir, p.substringAfterLast('/'))
-                                file.outputStream().use { output ->
-                                    workspaceRepository.exportAbsoluteFile(workspaceId, p, output)
+                    OutlinedButton(
+                        onClick = {
+                            val p = selectedPath ?: return@OutlinedButton
+                            selectedPath = null
+                            scope.launch {
+                                runCatching {
+                                    val dir = File(context.cacheDir, "workspace_share").apply { mkdirs() }
+                                    val file = File(dir, p.substringAfterLast('/'))
+                                    file.outputStream().use { output ->
+                                        workspaceRepository.exportAbsoluteFile(workspaceId, p, output)
+                                    }
+                                    val uri = FileProvider.getUriForFile(
+                                        context,
+                                        "${context.packageName}.fileprovider",
+                                        file,
+                                    )
+                                    val intent = Intent(Intent.ACTION_VIEW).apply {
+                                        setDataAndType(uri, "application/octet-stream")
+                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    }
+                                    context.startActivity(Intent.createChooser(intent, null))
                                 }
-                                val uri = FileProvider.getUriForFile(
-                                    context,
-                                    "${context.packageName}.fileprovider",
-                                    file,
-                                )
-                                val intent = Intent(Intent.ACTION_SEND).apply {
-                                    type = "application/octet-stream"
-                                    putExtra(Intent.EXTRA_STREAM, uri)
-                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                }
-                                context.startActivity(Intent.createChooser(intent, null))
                             }
-                        }
-                    },
-                    shape = MaterialTheme.shapes.medium,
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        },
+                        shape = CircleShape,
                         modifier = Modifier
-                            .padding(16.dp)
-                            .fillMaxWidth(),
+                            .weight(1f)
+                            .height(48.dp),
                     ) {
                         Icon(
-                            imageVector = HugeIcons.Share08,
+                            imageVector = Icons.Rounded.OpenInNew,
                             contentDescription = null,
-                            modifier = Modifier.padding(4.dp),
+                            modifier = Modifier.size(18.dp),
                         )
-                        Text(
-                            text = stringResource(R.string.common_share),
-                            style = MaterialTheme.typography.titleMedium,
+                        Spacer(Modifier.width(4.dp))
+                        Text(stringResource(R.string.common_open))
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            val p = selectedPath ?: return@OutlinedButton
+                            selectedPath = null
+                            scope.launch {
+                                runCatching {
+                                    val dir = File(context.cacheDir, "workspace_share").apply { mkdirs() }
+                                    val file = File(dir, p.substringAfterLast('/'))
+                                    file.outputStream().use { output ->
+                                        workspaceRepository.exportAbsoluteFile(workspaceId, p, output)
+                                    }
+                                    val uri = FileProvider.getUriForFile(
+                                        context,
+                                        "${context.packageName}.fileprovider",
+                                        file,
+                                    )
+                                    val intent = Intent(Intent.ACTION_SEND).apply {
+                                        type = "application/octet-stream"
+                                        putExtra(Intent.EXTRA_STREAM, uri)
+                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    }
+                                    context.startActivity(Intent.createChooser(intent, null))
+                                }
+                            }
+                        },
+                        shape = CircleShape,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Share,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
                         )
+                        Spacer(Modifier.width(4.dp))
+                        Text(stringResource(R.string.common_share))
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            val p = selectedPath ?: return@OutlinedButton
+                            exportLauncher.launch(p.substringAfterLast('/'))
+                        },
+                        shape = CircleShape,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Download,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(stringResource(R.string.common_export))
                     }
                 }
             }

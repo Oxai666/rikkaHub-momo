@@ -218,6 +218,15 @@ fun ChatMessage(
             }
         }
 
+        EditedFilesList(
+            parts = message.parts,
+            assistant = assistant,
+        )
+
+        ProvideTextStyle(textStyle) {
+            ChatMessageNerdLine(message = message)
+        }
+
         val showActions = if (lastMessage) {
             !loading
         } else {
@@ -248,15 +257,6 @@ fun ChatMessage(
                     onClearTranslation = onClearTranslation
                 )
             }
-        }
-
-        EditedFilesList(
-            parts = message.parts,
-            assistant = assistant,
-        )
-
-        ProvideTextStyle(textStyle) {
-            ChatMessageNerdLine(message = message)
         }
 
     }

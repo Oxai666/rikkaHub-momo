@@ -1314,6 +1314,7 @@
   <string name="common_delete">Delete</string>
   <string name="common_delete_confirm_message">Are you sure you want to delete "%s"? This action cannot be undone.</string>
   <string name="common_rename">Rename</string>
+  <string name="common_open">Open</string>
   <string name="common_export">Export</string>
   <string name="common_share">Share</string>
   <string name="tool_ui_edit_file">Edit: %s</string>
