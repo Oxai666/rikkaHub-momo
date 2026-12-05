@@ -388,6 +388,7 @@ private fun MessagePartsBlock(
                                         model = model,
                                         assistant = assistant,
                                         collapsedAdaptiveWidth = false,
+                                        compact = !isReasoningOnlyBlock,
                                     )
                                 }
                             }

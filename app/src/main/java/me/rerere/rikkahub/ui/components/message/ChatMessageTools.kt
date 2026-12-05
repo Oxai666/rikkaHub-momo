@@ -38,6 +38,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonObject
@@ -192,7 +194,8 @@ fun ChainOfThoughtScope.ChatMessageToolStep(
         else -> null
     }
     val shellSubtitle = if (tool.toolName == "workspace_shell") {
-        val command = (tool.inputAsJson() as? JsonObject)
+        val input = tool.inputAsJson() as? JsonObject
+        val command = input
             ?.get("command")
             ?.jsonPrimitive
             ?.contentOrNull
@@ -200,13 +203,17 @@ fun ChainOfThoughtScope.ChatMessageToolStep(
             ?.firstOrNull()
             ?.trim()
             ?.take(120)
-        if (tool.isExecuted) {
+        val hasDescription = input?.get("description") != null
+        if (hasDescription) {
+            // 标题已经用了 description，副标题补命令
+            command
+        } else if (tool.isExecuted) {
             val outputText = tool.output.filterIsInstance<UIMessagePart.Text>()
                 .joinToString("\n") { it.text }
             val json = runCatching {
                 JsonInstant.parseToJsonElement(outputText).jsonObject
             }.getOrNull()
-            val outputLine = listOf(
+            listOf(
                 json?.get("stdout")?.jsonPrimitive?.contentOrNull,
                 json?.get("stderr")?.jsonPrimitive?.contentOrNull,
             ).firstOrNull { !it.isNullOrBlank() }
@@ -214,9 +221,9 @@ fun ChainOfThoughtScope.ChatMessageToolStep(
                 ?.firstOrNull()
                 ?.trim()
                 ?.take(120)
-            outputLine ?: command
         } else {
-            command
+            // 没有 description 时标题本身就是命令，不再重复
+            null
         }
     } else {
         null
@@ -244,7 +251,11 @@ fun ChainOfThoughtScope.ChatMessageToolStep(
             Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Text(
                     text = renderer.title(context),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontSize = 14.sp,
+                        lineHeight = 19.sp,
+                        fontWeight = FontWeight.Medium,
+                    ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.shimmer(isLoading = loading),
                     maxLines = 2,
@@ -253,7 +264,10 @@ fun ChainOfThoughtScope.ChatMessageToolStep(
                 if (!stepSubtitle.isNullOrBlank()) {
                     Text(
                         text = stepSubtitle,
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 11.sp,
+                            lineHeight = 14.sp,
+                        ),
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
