@@ -95,7 +95,6 @@ fun SettingGroupItem(
         interactionSource = interactionSource,
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 80.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale

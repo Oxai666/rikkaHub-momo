@@ -374,6 +374,7 @@ private fun MessagePartsBlock(
                     ChainOfThought(
                         modifier = Modifier.animateContentSize(),
                         steps = block.steps,
+                        defaultExpanded = loading,
                         collapsedVisibleCount = collapsedVisibleCount,
                         collapsedAdaptiveWidth = false,
                         cardColors = CardDefaults.cardColors(

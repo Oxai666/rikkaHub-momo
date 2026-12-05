@@ -123,7 +123,7 @@ fun AssistantDetailPage(id: String) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             state = listState,
-            contentPadding = innerPadding + PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            contentPadding = innerPadding + PaddingValues(vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
@@ -131,7 +131,7 @@ fun AssistantDetailPage(id: String) {
                     assistant = assistant,
                     name = name,
                     tags = tags.filter { it.id in assistant.tags },
-                    modifier = Modifier.padding(start = 8.dp, end = 8.dp, bottom = 16.dp)
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
                 )
             }
 
@@ -142,7 +142,6 @@ fun AssistantDetailPage(id: String) {
                         subtitle = stringResource(R.string.assistant_detail_basic_desc),
                         icon = { SettingGroupIcon(Icons.Rounded.Person) },
                         trailing = { Chevron() },
-                        contentPadding = AssistantRowPadding,
                         onClick = { navController.navigate(Screen.AssistantBasic(id)) },
                     )
                     SettingGroupItem(
@@ -150,7 +149,6 @@ fun AssistantDetailPage(id: String) {
                         subtitle = stringResource(R.string.assistant_detail_prompt_desc),
                         icon = { SettingGroupIcon(Icons.Rounded.Chat) },
                         trailing = { Chevron() },
-                        contentPadding = AssistantRowPadding,
                         onClick = { navController.navigate(Screen.AssistantPrompt(id)) },
                     )
                     SettingGroupItem(
@@ -158,7 +156,6 @@ fun AssistantDetailPage(id: String) {
                         subtitle = stringResource(R.string.assistant_detail_extensions_desc),
                         icon = { SettingGroupIcon(Icons.Rounded.Extension) },
                         trailing = { Chevron() },
-                        contentPadding = AssistantRowPadding,
                         onClick = { navController.navigate(Screen.AssistantInjections(id)) },
                     )
                 }
@@ -171,7 +168,6 @@ fun AssistantDetailPage(id: String) {
                         subtitle = stringResource(R.string.assistant_detail_memory_desc),
                         icon = { SettingGroupIcon(Icons.Rounded.Psychology) },
                         trailing = { Chevron() },
-                        contentPadding = AssistantRowPadding,
                         onClick = { navController.navigate(Screen.AssistantMemory(id)) },
                     )
                     SettingGroupItem(
@@ -179,7 +175,6 @@ fun AssistantDetailPage(id: String) {
                         subtitle = stringResource(R.string.assistant_detail_mcp_desc),
                         icon = { SettingGroupIcon(Icons.Rounded.Dns) },
                         trailing = { Chevron() },
-                        contentPadding = AssistantRowPadding,
                         onClick = { navController.navigate(Screen.AssistantMcp(id)) },
                     )
                     SettingGroupItem(
@@ -187,7 +182,6 @@ fun AssistantDetailPage(id: String) {
                         subtitle = stringResource(R.string.assistant_detail_local_tools_desc),
                         icon = { SettingGroupIcon(Icons.Rounded.Build) },
                         trailing = { Chevron() },
-                        contentPadding = AssistantRowPadding,
                         onClick = { navController.navigate(Screen.AssistantLocalTool(id)) },
                     )
                 }
@@ -200,7 +194,6 @@ fun AssistantDetailPage(id: String) {
                         subtitle = stringResource(R.string.assistant_detail_request_desc),
                         icon = { SettingGroupIcon(Icons.Rounded.Code) },
                         trailing = { Chevron() },
-                        contentPadding = AssistantRowPadding,
                         onClick = { navController.navigate(Screen.AssistantRequest(id)) },
                     )
                 }
@@ -208,8 +201,6 @@ fun AssistantDetailPage(id: String) {
         }
     }
 }
-
-private val AssistantRowPadding = PaddingValues(horizontal = 20.dp, vertical = 26.dp)
 
 @Composable
 private fun Chevron() {

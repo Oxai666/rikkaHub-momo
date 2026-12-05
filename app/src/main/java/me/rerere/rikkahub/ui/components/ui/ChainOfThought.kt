@@ -78,11 +78,12 @@ fun <T> ChainOfThought(
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
     ),
     steps: List<T>,
+    defaultExpanded: Boolean = true,
     collapsedVisibleCount: Int = 2,
     collapsedAdaptiveWidth: Boolean = false,
     content: @Composable ChainOfThoughtScope.(T) -> Unit
 ) {
-    var expanded by remember { mutableStateOf(true) }
+    var expanded by remember(defaultExpanded) { mutableStateOf(defaultExpanded) }
     val canCollapse = steps.size > 1
 
     Card(
