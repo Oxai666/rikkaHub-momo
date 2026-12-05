@@ -106,21 +106,26 @@ fun <T> ChainOfThought(
                         .fillMaxWidth()
                         .clip(MaterialTheme.shapes.small)
                         .clickable { expanded = !expanded }
-                        .padding(horizontal = 4.dp, vertical = 2.dp),
+                        .padding(vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Icon(
-                        imageVector = if (expanded) {
-                            Icons.Rounded.KeyboardArrowUp
-                        } else {
-                            Icons.Rounded.KeyboardArrowDown
-                        },
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                        tint = MaterialTheme.colorScheme.secondary,
-                    )
+                    Box(
+                        modifier = Modifier.width(18.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = if (expanded) {
+                                Icons.Rounded.KeyboardArrowUp
+                            } else {
+                                Icons.Rounded.KeyboardArrowDown
+                            },
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                            tint = MaterialTheme.colorScheme.secondary,
+                        )
+                    }
                     Text(
+                        modifier = Modifier.padding(start = 8.dp),
                         text = if (expanded) {
                             stringResource(R.string.a11y_collapse)
                         } else {
@@ -265,83 +270,96 @@ private class ChainOfThoughtScopeImpl(
     @Composable
     private fun ChainOfThoughtStepContent(
         icon: @Composable (() -> Unit)?,
-        label: @Composable (() -> Unit),
+        label: @Composable () -> Unit,
         extra: @Composable (() -> Unit)?,
         onClick: (() -> Unit)?,
         collapsedAdaptiveWidth: Boolean,
         expanded: Boolean,
         onExpandedChange: (Boolean) -> Unit,
         contentVisible: Boolean,
-        content: @Composable (() -> Unit)?
+        content: @Composable (() -> Unit)?,
     ) {
         val hasContent = content != null
-        val shouldFillMaxWidth = !collapsedAdaptiveWidth || contentVisible
+        val rowModifier = Modifier
+            .fillMaxWidth()
+            .then(
+                when {
+                    onClick != null -> Modifier
+                        .clip(MaterialTheme.shapes.small)
+                        .clickable { onClick() }
 
-        Column(
-            modifier = Modifier.then(
-                if (shouldFillMaxWidth) {
-                    Modifier.fillMaxWidth()
-                } else {
-                    Modifier
+                    hasContent -> Modifier
+                        .clip(MaterialTheme.shapes.small)
+                        .clickable { onExpandedChange(!expanded) }
+
+                    else -> Modifier
                 }
-            ),
-        ) {
-            // Label 行：Icon + Label + Extra + 指示器
-            Row(
+            )
+            .padding(vertical = 4.dp)
+
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Column(
                 modifier = Modifier
-                    .drawBehind {
-                        // 节点上下的连线分段，节点（20.dp）区域留空
-                        val x = 9.dp.toPx()
-                        val centerY = size.height / 2
-                        val gap = 10.dp.toPx()
-                        val strokeWidth = 1.dp.toPx()
-                        if (!isFirst) {
-                            drawLine(
-                                color = lineColor,
-                                start = Offset(x, 0f),
-                                end = Offset(x, centerY - gap),
-                                strokeWidth = strokeWidth,
-                            )
-                        }
-                        if (!isLast) {
-                            drawLine(
-                                color = lineColor,
-                                start = Offset(x, centerY + gap),
-                                end = Offset(x, size.height),
-                                strokeWidth = strokeWidth,
-                            )
-                        }
-                    }
-                    .then(
-                        if (shouldFillMaxWidth) {
-                            Modifier.fillMaxWidth()
-                        } else {
-                            Modifier
-                        }
-                    )
-                    .then(
-                        if (onClick != null) {
-                            Modifier
-                                .clip(MaterialTheme.shapes.small)
-                                .clickable { onClick() }
-                        } else if (hasContent) {
-                            Modifier
-                                .clip(MaterialTheme.shapes.small)
-                                .clickable { onExpandedChange(!expanded) }
-                        } else {
-                            Modifier
-                        }
-                    )
-                    .padding(vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                    .fillMaxWidth()
+                    .padding(start = 26.dp),
             ) {
-                Box(
-                    modifier = Modifier.width(18.dp),
-                    contentAlignment = Alignment.Center,
+                Row(
+                    modifier = rowModifier,
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        label()
+                    }
+
+                    if (extra != null) {
+                        extra()
+                    }
+
+                    if (onClick != null) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            contentDescription = null,
+                            modifier = Modifier.size(24.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else if (hasContent) {
+                        Icon(
+                            imageVector = if (expanded) {
+                                Icons.Rounded.KeyboardArrowUp
+                            } else {
+                                Icons.Rounded.KeyboardArrowDown
+                            },
+                            contentDescription = null,
+                            modifier = Modifier.size(24.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+
+                if (contentVisible && content != null) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp, bottom = 8.dp),
+                    ) {
+                        content()
+                    }
+                }
+            }
+
+            // 时间线盖在整步上：线会跟着展开内容一起延伸，且始终和图标同一条竖线
+            Box(modifier = Modifier.matchParentSize()) {
+                Column(
+                    modifier = Modifier
+                        .width(18.dp)
+                        .fillMaxHeight(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Box(
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier
+                            .padding(top = 4.dp)
+                            .size(18.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         if (icon != null) {
@@ -360,73 +378,19 @@ private class ChainOfThoughtScopeImpl(
                             )
                         }
                     }
-                }
 
-                // Label
-                Box(
-                    modifier = Modifier.then(
-                        if (shouldFillMaxWidth) {
-                            Modifier.weight(1f)
-                        } else {
-                            Modifier
-                        }
-                    )
-                ) {
-                    label()
-                }
-
-                // Extra
-                if (extra != null) {
-                    extra()
-                }
-
-                // 指示器：onClick 显示向右箭头，content 显示展开/折叠箭头
-                if (onClick != null) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                        contentDescription = null,
-                        modifier = Modifier.size(24.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                } else if (hasContent) {
-                    Icon(
-                        imageVector = if (expanded) {
-                            Icons.Rounded.KeyboardArrowUp
-                        } else {
-                            Icons.Rounded.KeyboardArrowDown
-                        },
-                        contentDescription = null,
-                        modifier = Modifier.size(24.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-
-            // 展开内容（缩进对齐 label）
-            if (contentVisible && hasContent) {
-                Box(
-                    modifier = Modifier
-                        .then(
-                            if (shouldFillMaxWidth) {
-                                Modifier.fillMaxWidth()
-                            } else {
-                                Modifier
-                            }
-                        )
-                        .drawBehind {
-                            if (!isLast) {
-                                val x = 12.dp.toPx()
-                                drawLine(
+                    if (!isLast) {
+                        Spacer(Modifier.height(3.dp))
+                        Box(
+                            modifier = Modifier
+                                .width(2.dp)
+                                .weight(1f)
+                                .background(
                                     color = lineColor,
-                                    start = Offset(x, 0f),
-                                    end = Offset(x, size.height),
-                                    strokeWidth = 1.dp.toPx(),
+                                    shape = RoundedCornerShape(1.dp),
                                 )
-                            }
-                        }
-                        .padding(start = 32.dp, top = 4.dp, bottom = 8.dp)
-                ) {
-                    content()
+                        )
+                    }
                 }
             }
         }
