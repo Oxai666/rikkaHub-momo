@@ -19,7 +19,7 @@ import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Circle
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
-import androidx.compose.material.icons.rounded.ProgressActivity
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -148,7 +148,7 @@ fun PlanStepsBar(
 private fun PlanStepRow(step: PlanStep) {
     val (icon, tint) = when (step.status) {
         PlanStepStatus.COMPLETED -> Icons.Rounded.CheckCircle to MaterialTheme.colorScheme.primary
-        PlanStepStatus.IN_PROGRESS -> Icons.Rounded.ProgressActivity to MaterialTheme.colorScheme.primary
+        PlanStepStatus.IN_PROGRESS -> Icons.Rounded.Refresh to MaterialTheme.colorScheme.primary
         PlanStepStatus.PENDING -> Icons.Rounded.Circle to MaterialTheme.colorScheme.outline
     }
     val textColor = when (step.status) {
