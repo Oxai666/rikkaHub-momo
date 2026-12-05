@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -35,6 +36,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
@@ -206,6 +208,13 @@ fun ApiKeyPoolBottomSheet(
                                 maskedKey = maskKey(entry.key),
                                 isDragging = isDragging,
                                 onClick = { editingEntry = entry },
+                                onToggleEnabled = { checked ->
+                                    updatePool(
+                                        pool.map { key ->
+                                            if (key.id == entry.id) key.copy(enabled = checked) else key
+                                        }
+                                    )
+                                },
                                 onDelete = { updatePool(pool.filterNot { it.id == entry.id }) },
                                 dragHandle = {
                                     IconButton(
@@ -290,6 +299,7 @@ private fun ApiKeyCard(
     maskedKey: String,
     isDragging: Boolean,
     onClick: () -> Unit,
+    onToggleEnabled: (Boolean) -> Unit,
     onDelete: () -> Unit,
     dragHandle: @Composable () -> Unit,
 ) {
@@ -300,7 +310,8 @@ private fun ApiKeyCard(
         elevation = CardDefaults.cardElevation(defaultElevation = if (isDragging) 6.dp else 0.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .scale(if (isDragging) 0.95f else 1f),
+            .scale(if (isDragging) 0.95f else 1f)
+            .alpha(if (entry.enabled) 1f else 0.55f),
     ) {
         Row(
             modifier = Modifier
@@ -308,6 +319,14 @@ private fun ApiKeyCard(
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            Checkbox(
+                checked = entry.enabled,
+                onCheckedChange = onToggleEnabled,
+                modifier = Modifier.size(36.dp),
+            )
+
+            Spacer(modifier = Modifier.width(8.dp))
+
             Surface(
                 shape = CircleShape,
                 color = MaterialTheme.colorScheme.secondary,

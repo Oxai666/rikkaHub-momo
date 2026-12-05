@@ -339,19 +339,7 @@ private fun AddProviderDialog(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(16.dp),
                         ) {
-                            Box {
-                                AutoAIIcon(name = name, modifier = Modifier.size(40.dp))
-                                if (isSelected) {
-                                    Icon(
-                                        Icons.Rounded.Check,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        modifier = Modifier
-                                            .align(Alignment.BottomEnd)
-                                            .size(14.dp),
-                                    )
-                                }
-                            }
+                            AutoAIIcon(name = name, modifier = Modifier.size(40.dp))
                             Column(
                                 modifier = Modifier.weight(1f),
                                 verticalArrangement = Arrangement.spacedBy(4.dp),
