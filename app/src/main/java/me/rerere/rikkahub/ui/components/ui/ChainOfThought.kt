@@ -365,7 +365,7 @@ private class ChainOfThoughtScopeImpl(
                 ) {
                     Box(
                         modifier = Modifier
-                            .padding(top = 4.dp)
+                            .padding(top = 5.75.dp)
                             .size(18.dp),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -393,7 +393,7 @@ private class ChainOfThoughtScopeImpl(
                                 .width(2.dp)
                                 .weight(1f)
                                 .background(
-                                    color = lineColor,
+                                    color = lineColor.copy(alpha = 0.8f),
                                     shape = RoundedCornerShape(1.dp),
                                 )
                         )
