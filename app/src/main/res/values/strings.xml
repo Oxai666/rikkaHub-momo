@@ -237,6 +237,7 @@
   <string name="chat_message_tool_clipboard_write">Write clipboard</string>
   <string name="chat_message_tool_create_memory">Created memory</string>
   <string name="chat_message_tool_delete_memory">Deleted memory</string>
+  <string name="chat_message_tool_update_plan">Update plan</string>
   <string name="chat_message_tool_pending">Waiting for approval</string>
   <string name="chat_message_tool_approved_calling">Approved, running…</string>
   <string name="chat_message_tool_denied">Denied</string>
@@ -1194,6 +1195,8 @@
   <string name="update_card_unknown_error">Unknown error</string>
   <string name="upload_file">Upload File</string>
   <string name="chat_input_placeholder_plan">Describe the task — I will produce a plan first</string>
+  <string name="plan_steps_title">Plan</string>
+  <string name="plan_card_title">Plan</string>
   <string name="plan_mode_button">Plan mode</string>
   <string name="goal_button">Goal</string>
   <string name="use_web_search">Web Search</string>

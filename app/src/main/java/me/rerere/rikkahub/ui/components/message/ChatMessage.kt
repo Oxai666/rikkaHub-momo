@@ -13,6 +13,10 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -754,22 +758,24 @@ private fun ProposedPlanCard(
     onClickCitation: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var expanded by remember(plan.markdown) { mutableStateOf(true) }
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
+        shape = me.rerere.rikkahub.ui.theme.AppShapes.CardLarge,
         color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.30f),
-        border = androidx.compose.foundation.BorderStroke(
-            width = 1.dp,
-            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
-        ),
     ) {
         Column(
             modifier = Modifier.padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(MaterialTheme.shapes.small)
+                    .clickable { expanded = !expanded }
+                    .padding(vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Icon(
                     imageVector = me.rerere.rikkahub.ui.components.ui.icons.IconMap,
@@ -778,7 +784,7 @@ private fun ProposedPlanCard(
                     tint = MaterialTheme.colorScheme.primary,
                 )
                 Text(
-                    text = "方案",
+                    text = stringResource(R.string.plan_card_title),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary,
                 )
@@ -789,10 +795,29 @@ private fun ProposedPlanCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
                     )
+                } else {
+                    Spacer(Modifier.weight(1f))
                 }
+                Icon(
+                    imageVector = if (expanded) {
+                        Icons.Rounded.KeyboardArrowUp
+                    } else {
+                        Icons.Rounded.KeyboardArrowDown
+                    },
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                    tint = MaterialTheme.colorScheme.secondary,
+                )
             }
-            MarkdownBlock(content = plan.markdown, onClickCitation = onClickCitation)
+            AnimatedVisibility(visible = expanded) {
+                MarkdownBlock(
+                    content = plan.markdown,
+                    style = MaterialTheme.typography.bodySmall,
+                    onClickCitation = onClickCitation,
+                )
+            }
         }
     }
 }

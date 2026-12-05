@@ -15,6 +15,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalIconButton
@@ -933,5 +935,47 @@ private fun ScrapeWebPreview(content: JsonElement) {
                 }
             }
         }
+    }
+}
+
+/** 计划工具：把 update_plan 的 JSON 结果压成一行进度，不露原始 JSON */
+object PlanToolUI : ToolUIRenderer {
+    override val toolName: String = "update_plan"
+
+    override fun icon(context: ToolUIContext): ImageVector =
+        Icons.Rounded.Checklist
+
+    @Composable
+    override fun title(context: ToolUIContext): String =
+        stringResource(R.string.chat_message_tool_update_plan)
+
+    private fun progress(context: ToolUIContext): Triple<Int?, Int?, String?> {
+        val content = context.content ?: return Triple(null, null, null)
+        return Triple(
+            content.getStringContent("completed")?.toIntOrNull(),
+            content.getStringContent("steps")?.toIntOrNull(),
+            content.getStringContent("in_progress")?.takeIf { it.isNotBlank() },
+        )
+    }
+
+    override fun hasSummary(context: ToolUIContext): Boolean = context.content != null
+
+    @Composable
+    override fun Summary(context: ToolUIContext) {
+        val (completed, steps, inProgress) = progress(context)
+        if (completed == null || steps == null) return
+        Text(
+            text = buildString {
+                append("$completed/$steps")
+                if (inProgress != null) {
+                    append(" · ")
+                    append(inProgress)
+                }
+            },
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }

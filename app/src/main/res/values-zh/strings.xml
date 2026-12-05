@@ -237,6 +237,7 @@
   <string name="chat_message_tool_clipboard_write">写入剪贴板</string>
   <string name="chat_message_tool_create_memory">创建了记忆</string>
   <string name="chat_message_tool_delete_memory">删除了记忆</string>
+  <string name="chat_message_tool_update_plan">更新计划</string>
   <string name="chat_message_tool_pending">等待批准</string>
   <string name="chat_message_tool_approved_calling">已批准，正在执行…</string>
   <string name="chat_message_tool_denied">已拒绝</string>
@@ -1160,6 +1161,8 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="update_card_unknown_error">未知错误</string>
   <string name="upload_file">上传文件</string>
   <string name="chat_input_placeholder_plan">描述你的任务，我会先给出计划</string>
+  <string name="plan_steps_title">计划</string>
+  <string name="plan_card_title">方案</string>
   <string name="plan_mode_button">计划模式</string>
   <string name="goal_button">目标</string>
   <string name="use_web_search">网络搜索</string>
