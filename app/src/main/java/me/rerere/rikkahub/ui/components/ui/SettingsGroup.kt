@@ -213,7 +213,7 @@ fun SettingGroupIcon(
     )
 }
 
-/** 用户自制图标（Root / Shizuku / 虚拟屏 / 自动批准等）保持原样，不 tint。 */
+/** 用户自制图标（Root / Shizuku / 虚拟屏 / 自动批准等）是单色黑图，跟随前景色才能在深色模式可见。 */
 @Composable
 fun SettingGroupIcon(
     painter: Painter,
@@ -223,7 +223,7 @@ fun SettingGroupIcon(
         painter = painter,
         contentDescription = null,
         modifier = modifier.size(24.dp),
-        tint = Color.Unspecified,
+        tint = MaterialTheme.colorScheme.onSurface,
     )
 }
 
