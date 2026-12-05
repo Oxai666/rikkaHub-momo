@@ -82,7 +82,10 @@ private class ReasoningState(
 }
 
 @Composable
-private fun rememberReasoningState(reasoning: UIMessagePart.Reasoning): Pair<ReasoningState, Boolean> {
+private fun rememberReasoningState(
+    reasoning: UIMessagePart.Reasoning,
+    autoPreview: Boolean = true,
+): Pair<ReasoningState, Boolean> {
     val settings = LocalSettings.current
     val loading = reasoning.finishedAt == null
     val scrollState = rememberScrollState()
@@ -98,7 +101,10 @@ private fun rememberReasoningState(reasoning: UIMessagePart.Reasoning): Pair<Rea
     LaunchedEffect(reasoning.reasoning, loading) {
         if (loading) {
             // 生成中自动展开预览，结束后统一收起；之后只有用户点击才展开
-            if (!state.expandState.expanded && settings.displaySetting.showThinkingContent) {
+            if (autoPreview &&
+                !state.expandState.expanded &&
+                settings.displaySetting.showThinkingContent
+            ) {
                 state.expandState = ReasoningCardState.Preview
             }
             scrollState.animateScrollTo(scrollState.maxValue)
@@ -201,7 +207,8 @@ fun ChainOfThoughtScope.ChatMessageReasoningStep(
     collapsedAdaptiveWidth: Boolean = false,
     compact: Boolean = false,
 ) {
-    val (state, loading) = rememberReasoningState(reasoning)
+    // 过程卡里的思考行只保留标题，不再自动展开预览；独立思考卡仍按原逻辑预览
+    val (state, loading) = rememberReasoningState(reasoning, autoPreview = !compact)
     val thinkingTitle = reasoning.reasoning.extractThinkingTitle()
     val showThinkingTitle = loading && thinkingTitle != null
     val chatFontFamily = LocalTextStyle.current.fontFamily
