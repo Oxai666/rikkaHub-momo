@@ -266,10 +266,10 @@ private fun WorkspaceTerminalContent(
                             root == null || state.isCreating || state.readiness == WorkspaceTerminalReadiness.Loading -> {
                                 stringResource(R.string.workspace_terminal_loading)
                             }
+                            state.errorMessage != null -> state.errorMessage
                             state.readiness == WorkspaceTerminalReadiness.NotInstalled -> {
                                 stringResource(R.string.workspace_terminal_not_installed)
                             }
-                            state.errorMessage != null -> state.errorMessage
                             else -> stringResource(R.string.workspace_terminal_no_tabs)
                         },
                         style = MaterialTheme.typography.bodyLarge,

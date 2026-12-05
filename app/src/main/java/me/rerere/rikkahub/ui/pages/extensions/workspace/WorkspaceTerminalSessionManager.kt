@@ -135,6 +135,7 @@ class WorkspaceTerminalSessionManager internal constructor(
         updateState(root) { it.copy(isCreating = true, errorMessage = null) }
 
         // 不在本机 Rootfs 里运行的终端 (如远程) 无需准备, 连接在会话启动时建立
+        var prepareError: Throwable? = null
         val prepared = if (!workspace.capabilities().rootfs ||
             initialState.readiness == WorkspaceTerminalReadiness.Ready) {
             true
@@ -152,15 +153,26 @@ class WorkspaceTerminalSessionManager internal constructor(
                 throw error
             } catch (error: Throwable) {
                 Log.e(TAG, "Failed to prepare terminal for workspace $root", error)
+                prepareError = error
                 false
             }
         }
 
         if (!prepared) {
+            val message = when (val error = prepareError) {
+                is WorkspaceMountUnavailableException -> appContext.getString(
+                    R.string.workspace_terminal_mounts_unavailable,
+                    error.targets.joinToString(),
+                )
+
+                null -> null
+                else -> error.message ?: appContext.getString(R.string.workspace_terminal_start_failed)
+            }
             updateState(root) {
                 it.copy(
                     readiness = WorkspaceTerminalReadiness.NotInstalled,
                     isCreating = false,
+                    errorMessage = message,
                 )
             }
             return@withContext

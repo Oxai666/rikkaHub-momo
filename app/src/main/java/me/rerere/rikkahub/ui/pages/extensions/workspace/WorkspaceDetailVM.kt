@@ -461,9 +461,19 @@ class WorkspaceDetailVM(
 
     private fun loadWorkspace() {
         viewModelScope.launch {
-            val workspace = repository.getById(id)
-            val layout = repository.layout(id)
-            _state.update { it.copy(workspace = workspace, layout = layout) }
+            val current = repository.getById(id)
+            // 先把工作区本身交给界面：即使挂载表失效，设置页/终端页也能打开去修
+            _state.update { it.copy(workspace = current) }
+            val layout = runCatching { repository.layout(id) }.getOrElse { error ->
+                _state.update {
+                    it.copy(
+                        workspace = current,
+                        error = error.message ?: "工作区挂载不可用",
+                    )
+                }
+                return@launch
+            }
+            _state.update { it.copy(workspace = current, layout = layout) }
         }
     }
 
