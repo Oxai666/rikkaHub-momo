@@ -109,6 +109,7 @@ import kotlin.time.Duration.Companion.milliseconds
 fun ChatMessage(
     node: MessageNode,
     modifier: Modifier = Modifier,
+    previousRole: MessageRole? = null,
     loading: Boolean = false,
     model: Model? = null,
     assistant: Assistant? = null,
@@ -174,6 +175,7 @@ fun ChatMessage(
             ) {
                 ChatMessageAssistantAvatar(
                     message = message,
+                    previousRole = previousRole,
                     model = model,
                     assistant = assistant,
                     loading = loading,
@@ -181,6 +183,7 @@ fun ChatMessage(
                 )
                 ChatMessageUserAvatar(
                     message = message,
+                    previousRole = previousRole,
                     avatar = settings.userAvatar,
                     nickname = settings.userNickname,
                     modifier = Modifier.weight(1f)
@@ -230,6 +233,7 @@ fun ChatMessage(
             ) {
                 ChatMessageActionButtons(
                     message = message,
+                    onFork = onFork,
                     onRegenerate = onRegenerate,
                     node = node,
                     onUpdate = onUpdate,
@@ -439,7 +443,7 @@ private fun MessagePartsBlock(
                             if (role == MessageRole.USER) {
                                 ChatMessageBubble(
                                     role = role,
-                                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = settings.displaySetting.bubbleOpacity),
+                                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = settings.displaySetting.bubbleOpacity),
                                     onClick = { onUserMessageClick?.invoke() },
                                     // 用户气泡不占满整行，和助手的回复错开
                                     modifier = Modifier
@@ -595,9 +599,8 @@ private fun MessagePartsBlock(
     }
 }
 
-private val BubbleCorner = 24.dp
-private val BubbleTailCorner = 6.dp
-private val BubblePressedCorner = 12.dp
+private val BubbleCorner = 28.dp
+private val BubblePressedCorner = 22.dp
 
 /**
  * 消息气泡：大圆角，靠头像一侧的顶角收紧；可点击时按下其余圆角也跟着收紧
@@ -613,11 +616,7 @@ private fun ChatMessageBubble(
     val interactionSource = remember { MutableInteractionSource() }
     val pressProgress by animatePressProgress(interactionSource)
     val corner = lerp(BubbleCorner, BubblePressedCorner, pressProgress)
-    val shape = if (role == MessageRole.USER) {
-        RoundedCornerShape(topStart = corner, topEnd = BubbleTailCorner, bottomEnd = corner, bottomStart = corner)
-    } else {
-        RoundedCornerShape(topStart = BubbleTailCorner, topEnd = corner, bottomEnd = corner, bottomStart = corner)
-    }
+    val shape = RoundedCornerShape(corner)
     val contentColor = contentColorFor(color)
     Box(
         modifier = modifier
@@ -631,7 +630,7 @@ private fun ChatMessageBubble(
                 },
             )
             // MarkdownBlock 自带 4dp 的水平内边距
-            .padding(horizontal = 10.dp, vertical = 10.dp),
+            .padding(horizontal = 12.dp, vertical = 12.dp),
     ) {
         CompositionLocalProvider(LocalContentColor provides contentColor) { content() }
     }

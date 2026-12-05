@@ -72,6 +72,7 @@ fun ColumnScope.ChatMessageActionButtons(
     message: UIMessage,
     node: MessageNode,
     onUpdate: (MessageNode) -> Unit,
+    onFork: () -> Unit,
     onRegenerate: () -> Unit,
     onOpenActionSheet: () -> Unit,
     onTranslate: ((UIMessage, Locale) -> Unit)? = null,
@@ -98,6 +99,12 @@ fun ColumnScope.ChatMessageActionButtons(
             icon = HugeIcons.Copy01,
             contentDescription = stringResource(R.string.copy),
             onClick = { context.copyMessageToClipboard(message) },
+        )
+
+        ChatMessageActionButton(
+            icon = HugeIcons.GitFork,
+            contentDescription = stringResource(R.string.create_fork),
+            onClick = onFork,
         )
 
         ChatMessageActionButton(
