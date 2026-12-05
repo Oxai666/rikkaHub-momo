@@ -223,7 +223,7 @@ fun ColumnScope.ChatMessageActionButtons(
     )
 }
 
-private val ActionIconSize = 18.dp
+private val ActionIconSize = 16.dp
 
 // 消息下方的小号图标按钮，按下时圆形收成方角
 @Composable
