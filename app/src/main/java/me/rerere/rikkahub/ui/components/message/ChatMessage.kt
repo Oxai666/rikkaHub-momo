@@ -758,7 +758,6 @@ private fun ProposedPlanCard(
     onClickCitation: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var expanded by remember(plan.markdown) { mutableStateOf(true) }
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = me.rerere.rikkahub.ui.theme.AppShapes.CardLarge,
@@ -771,8 +770,6 @@ private fun ProposedPlanCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(MaterialTheme.shapes.small)
-                    .clickable { expanded = !expanded }
                     .padding(vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -800,24 +797,12 @@ private fun ProposedPlanCard(
                 } else {
                     Spacer(Modifier.weight(1f))
                 }
-                Icon(
-                    imageVector = if (expanded) {
-                        Icons.Rounded.KeyboardArrowUp
-                    } else {
-                        Icons.Rounded.KeyboardArrowDown
-                    },
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                    tint = MaterialTheme.colorScheme.secondary,
-                )
             }
-            AnimatedVisibility(visible = expanded) {
-                MarkdownBlock(
-                    content = plan.markdown,
-                    style = MaterialTheme.typography.bodySmall,
-                    onClickCitation = onClickCitation,
-                )
-            }
+            MarkdownBlock(
+                content = plan.markdown,
+                style = MaterialTheme.typography.bodySmall,
+                onClickCitation = onClickCitation,
+            )
         }
     }
 }

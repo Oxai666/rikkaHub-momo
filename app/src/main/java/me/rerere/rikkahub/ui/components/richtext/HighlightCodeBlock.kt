@@ -128,7 +128,7 @@ fun HighlightCodeBlock(
     ) {
         mutableStateOf(
             initiallyExpanded
-                ?: (!settings.displaySetting.codeBlockAutoCollapse || !completeCodeBlock)
+                ?: !completeCodeBlock
         )
     }
     val autoWrap = settings.displaySetting.codeBlockAutoWrap
@@ -189,7 +189,7 @@ fun HighlightCodeBlock(
                     tint = MaterialTheme.colorScheme.primary,
                 )
                 Text(
-                    text = stringResource(R.string.code_block_snippet_format, languageDisplayName),
+                    text = languageDisplayName,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.primary,

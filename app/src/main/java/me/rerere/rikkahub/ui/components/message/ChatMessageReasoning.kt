@@ -102,10 +102,8 @@ private fun rememberReasoningState(reasoning: UIMessagePart.Reasoning): Pair<Rea
             scrollState.animateScrollTo(scrollState.maxValue)
         } else {
             if (state.expandState.expanded) {
-                state.expandState = if (settings.displaySetting.autoCloseThinking)
-                    ReasoningCardState.Collapsed
-                else
-                    ReasoningCardState.Expanded
+                // 生成完成后统一收起，避免旧消息一直铺着一大段思考内容
+                state.expandState = ReasoningCardState.Collapsed
             }
         }
     }
