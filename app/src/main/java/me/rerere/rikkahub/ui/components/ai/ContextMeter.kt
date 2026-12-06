@@ -45,6 +45,8 @@ import me.rerere.ai.provider.Model
 data class ContextUsage(
     val used: Int,
     val total: Int,
+    val systemPrompt: Int,
+    val tools: Int,
     val conversation: Int,
     val toolCalls: Int,
     val reserved: Int,
@@ -62,19 +64,33 @@ fun rememberContextUsage(
 ): ContextUsage? {
     val total = model?.contextLength?.takeIf { it > 0 } ?: return null
     val used = conversation.lastContextTokens()?.takeIf { it > 0 } ?: return null
-    // 工具输出按 4 字符/token 粗估，仅用于卡片分段
+    // 以下分段都是 4 字符/token 的粗估，只用于卡片展示
+    val systemText = buildString {
+        append(assistant?.systemPrompt.orEmpty())
+        append(conversation.customSystemPrompt.orEmpty())
+    }
+    val systemTokens = (systemText.length / 4).coerceAtMost(used)
+    val toolDefinitionTokens = (
+        (assistant?.localTools?.size ?: 0) * 120 +
+            (assistant?.mcpServers?.size ?: 0) * 80 +
+            (assistant?.enabledSkills?.size ?: 0) * 100
+        ).coerceAtMost((used - systemTokens).coerceAtLeast(0))
     val toolTokens = conversation.currentMessages.sumOf { message ->
         message.parts.filterIsInstance<UIMessagePart.Tool>().sumOf { tool ->
             tool.output.filterIsInstance<UIMessagePart.Text>().sumOf { it.text.length / 4 }
         }
-    }.coerceAtMost(used)
+    }.coerceAtMost(
+        (used - systemTokens - toolDefinitionTokens).coerceAtLeast(0)
+    )
     val reserved = (assistant?.maxTokens ?: 0)
         .coerceAtLeast(0)
         .coerceAtMost((total - used).coerceAtLeast(0))
     return ContextUsage(
         used = used,
         total = total,
-        conversation = (used - toolTokens).coerceAtLeast(0),
+        systemPrompt = systemTokens,
+        tools = toolDefinitionTokens,
+        conversation = (used - systemTokens - toolDefinitionTokens - toolTokens).coerceAtLeast(0),
         toolCalls = toolTokens,
         reserved = reserved,
     )
@@ -88,7 +104,11 @@ fun ContextMeterButton(
 ) {
     val container = MaterialTheme.colorScheme.surfaceContainer
     val trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
-    val progressColor = MaterialTheme.colorScheme.primary
+    val progressColor = when {
+        usage.fractionUsed >= 0.8f -> MaterialTheme.colorScheme.error
+        usage.fractionUsed >= 0.4f -> Color(0xFFFFC857)
+        else -> MaterialTheme.colorScheme.primary
+    }
     val reserveColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
     Surface(
         modifier = modifier
@@ -138,11 +158,15 @@ fun ContextUsageOverlay(
     onDismiss: () -> Unit,
 ) {
     val colors = listOf(
+        Color(0xFF8AB4F8),
+        Color(0xFFFFD166),
         MaterialTheme.colorScheme.primary,
-        MaterialTheme.colorScheme.tertiary,
+        Color(0xFFFF8A80),
         MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
     )
     val segments = listOf(
+        stringResource(R.string.context_meter_system_prompt) to usage.systemPrompt,
+        stringResource(R.string.context_meter_tools) to usage.tools,
         stringResource(R.string.context_meter_conversation) to usage.conversation,
         stringResource(R.string.context_meter_tool_calls) to usage.toolCalls,
         stringResource(R.string.context_meter_reserved) to usage.reserved,
