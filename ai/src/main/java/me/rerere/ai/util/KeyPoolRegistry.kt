@@ -24,8 +24,12 @@ object KeyPoolRegistry {
     @Volatile
     var strategyOf: ((providerId: String) -> KeyPoolStrategy)? = null
 
-    fun poolOf(providerId: String): List<ApiKeyEntry>? =
-        lookup?.invoke(providerId)?.filter { it.enabled && it.key.isNotBlank() }?.takeIf { it.isNotEmpty() }
+    fun poolOf(providerId: String): List<ApiKeyEntry>? {
+        val all = lookup?.invoke(providerId) ?: return null
+        if (all.isEmpty()) return null
+        // 池已配置但可能一个都没启用：返回空列表，调用方必须报错而不是回退旧 apiKey
+        return all.filter { it.enabled && it.key.isNotBlank() }
+    }
 
     fun strategyFor(providerId: String): KeyPoolStrategy =
         strategyOf?.invoke(providerId) ?: KeyPoolStrategy.STICKY_UNTIL_FAILURE

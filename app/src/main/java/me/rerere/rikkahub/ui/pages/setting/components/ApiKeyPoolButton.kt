@@ -124,7 +124,7 @@ fun ApiKeyPoolButton(
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
-                            text = pool.size.toString(),
+                            text = pool.count { it.enabled }.toString(),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             color = Color.White,

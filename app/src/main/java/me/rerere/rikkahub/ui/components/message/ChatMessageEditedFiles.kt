@@ -161,15 +161,14 @@ internal fun EditedFilesList(
                                 overflow = TextOverflow.MiddleEllipsis,
                                 modifier = Modifier.widthIn(max = 150.dp),
                             )
-                            Text(
-                                text = Formatter.formatShortFileSize(
-                                    context,
-                                    fileSizes[path] ?: 0L,
-                                ),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                            )
+                            fileSizes[path]?.let { size ->
+                                Text(
+                                    text = Formatter.formatShortFileSize(context, size),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                )
+                            }
                         }
                     }
                     Icon(

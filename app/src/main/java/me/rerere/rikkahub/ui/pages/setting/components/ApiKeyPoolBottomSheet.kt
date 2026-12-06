@@ -209,11 +209,14 @@ fun ApiKeyPoolBottomSheet(
                                 isDragging = isDragging,
                                 onClick = { editingEntry = entry },
                                 onToggleEnabled = { checked ->
-                                    updatePool(
-                                        pool.map { key ->
-                                            if (key.id == entry.id) key.copy(enabled = checked) else key
-                                        }
-                                    )
+                                    // 至少保留一个启用项，避免把池变成空集合
+                                    if (checked || pool.any { it.id != entry.id && it.enabled }) {
+                                        updatePool(
+                                            pool.map { key ->
+                                                if (key.id == entry.id) key.copy(enabled = checked) else key
+                                            }
+                                        )
+                                    }
                                 },
                                 onDelete = { updatePool(pool.filterNot { it.id == entry.id }) },
                                 dragHandle = {

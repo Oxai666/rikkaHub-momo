@@ -42,7 +42,6 @@ import androidx.compose.material3.adaptive.currentWindowDpSize
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -61,7 +60,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import me.rerere.rikkahub.ui.components.ai.ContextMeterButton
 import me.rerere.rikkahub.ui.components.ai.ContextUsageOverlay
-import me.rerere.rikkahub.ui.components.ai.rememberContextUsage
+import me.rerere.rikkahub.ui.components.ai.buildContextUsage
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -96,7 +95,6 @@ import me.rerere.rikkahub.ui.components.ai.GoalSheet
 import me.rerere.rikkahub.ui.components.ai.BackgroundTasksSheet
 import me.rerere.rikkahub.ui.components.ai.ChatAttachmentPickerActions
 import me.rerere.rikkahub.ui.components.ai.ChatInput
-import me.rerere.rikkahub.ui.components.ai.ChatTopBarCapsule
 import me.rerere.rikkahub.ui.components.ai.FilesPicker
 import me.rerere.rikkahub.ui.components.ai.SearchMode
 import me.rerere.rikkahub.ui.components.ai.completion.WorkspaceCompletionProvider
@@ -348,8 +346,20 @@ private fun ChatPageContent(
 
     var previewMode by rememberSaveable { mutableStateOf(false) }
     var showContextMeter by remember { mutableStateOf(false) }
-    val contextUsage = remember(conversation.messageNodes, currentChatModel, assistant) {
-        rememberContextUsage(conversation, currentChatModel, assistant)
+    // 只在最后一次请求的 usage 变化时重算，避免每个流式 token 都遍历全部消息
+    val contextUsageAnchor = conversation.messageNodes.lastOrNull()?.currentMessage?.usage
+    val contextUsage = remember(
+        conversation.id,
+        contextUsageAnchor,
+        currentChatModel?.id,
+        assistant?.maxTokens,
+        assistant?.systemPrompt,
+        assistant?.localTools,
+        assistant?.mcpServers,
+        assistant?.enabledSkills,
+        conversation.customSystemPrompt,
+    ) {
+        buildContextUsage(conversation, currentChatModel, assistant)
     }
     val selectionState = rememberChatSelectionState()
     val hazeState = rememberHazeState()
@@ -380,12 +390,6 @@ private fun ChatPageContent(
     val chatScrollAnchor = remember(setting.displaySetting.chatScrollMode) {
         ChatScrollAnchorState(followReply = setting.displaySetting.chatScrollMode == ChatScrollMode.FOLLOW_REPLY)
     }
-    val listScrolledUnderTopBar by remember(chatListState, previewListState) {
-        derivedStateOf {
-            if (previewMode) previewListState.canScrollBackward else chatListState.canScrollBackward
-        }
-    }
-
     TTSAutoPlay(vm = vm, setting = setting, conversation = conversation)
 
     BackHandler(previewMode) {

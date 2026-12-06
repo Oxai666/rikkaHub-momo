@@ -33,6 +33,7 @@ private class DefaultKeyRoulette : KeyRoulette {
     override fun next(keys: String, providerId: String): String {
         // 配了密钥池就用池里的（按策略挑），否则回退到原来的逗号分隔字符串
         KeyPoolRegistry.poolOf(providerId)?.let { pool ->
+            check(pool.isNotEmpty()) { "密钥池已配置，但没有启用的 API key" }
             val picked = KeyPoolPicker.pick(pool, providerId, KeyPoolRegistry.strategyFor(providerId))
             if (picked.key.isNotBlank()) return picked.key
         }
@@ -61,6 +62,7 @@ private class LruKeyRoulette(
     override fun next(keys: String, providerId: String): String {
         // 配了密钥池就按策略挑，和 DefaultKeyRoulette 保持一致
         KeyPoolRegistry.poolOf(providerId)?.let { pool ->
+            check(pool.isNotEmpty()) { "密钥池已配置，但没有启用的 API key" }
             val picked = KeyPoolPicker.pick(pool, providerId, KeyPoolRegistry.strategyFor(providerId))
             if (picked.key.isNotBlank()) return picked.key
         }

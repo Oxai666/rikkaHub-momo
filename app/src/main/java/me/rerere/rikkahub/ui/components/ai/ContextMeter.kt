@@ -61,7 +61,7 @@ data class ContextUsage(
     val availablePercent: Int get() = (100 - ((used + reserved) * 100f / total).toInt()).coerceIn(0, 100)
 }
 
-fun rememberContextUsage(
+fun buildContextUsage(
     conversation: Conversation,
     model: Model?,
     assistant: Assistant?,
