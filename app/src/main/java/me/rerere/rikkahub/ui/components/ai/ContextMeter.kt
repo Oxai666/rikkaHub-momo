@@ -20,30 +20,34 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import me.rerere.ai.provider.Model
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.ai.tools.local.LocalToolOption
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.model.Conversation
-import me.rerere.rikkahub.data.model.lastContextTokens
 import me.rerere.rikkahub.ui.theme.AppShapes
-import me.rerere.ai.provider.Model
+import me.rerere.rikkahub.utils.formatNumber
+import java.text.NumberFormat
 import kotlin.math.roundToInt
 
-/** 当前会话的上下文占用估算。分段只用于展示，不参与生成逻辑。 */
+/** 当前会话的上下文占用：进度与官方用量口径一致，下方明细为 4 字符/token 估算。 */
 data class ContextUsage(
     val used: Int,
     val total: Int,
@@ -58,6 +62,12 @@ data class ContextUsage(
     val conversation: Int,
     val toolCalls: Int,
     val reserved: Int,
+    val steps: Int = 1,
+    val totalInput: Int = 0,
+    val totalCached: Int = 0,
+    val totalOutput: Int = 0,
+    val tps: Float? = null,
+    val durationMillis: Long? = null,
 ) {
     val available: Int get() = (total - used - reserved).coerceAtLeast(0)
     val fractionUsed: Float get() = if (total <= 0) 0f else (used.toFloat() / total).coerceIn(0f, 1f)
@@ -72,10 +82,10 @@ fun buildContextUsage(
     assistant: Assistant?,
 ): ContextUsage? {
     val total = model?.contextLength?.takeIf { it > 0 } ?: return null
-    val usage = conversation.currentMessages
+    val lastMessage = conversation.currentMessages
         .lastOrNull { it.role == me.rerere.ai.core.MessageRole.ASSISTANT }
-        ?.lastRequestUsage()
         ?: return null
+    val usage = lastMessage.lastRequestUsage() ?: return null
     val used = usage.promptTokens + usage.completionTokens
     if (used <= 0) return null
     val cached = usage.cachedTokens.coerceIn(0, usage.promptTokens)
@@ -136,6 +146,8 @@ fun buildContextUsage(
     val reserved = (assistant?.maxTokens ?: 0)
         .coerceAtLeast(0)
         .coerceAtMost((total - used).coerceAtLeast(0))
+    val cumulative = lastMessage.usage ?: usage
+    val duration = lastMessage.generationTimeMs?.takeIf { it > 0 }
     return ContextUsage(
         used = used,
         total = total,
@@ -151,6 +163,12 @@ fun buildContextUsage(
             subAgentTokens - summaryClamped - toolTokens).coerceAtLeast(0),
         toolCalls = toolTokens,
         reserved = reserved,
+        steps = lastMessage.stepCount ?: 1,
+        totalInput = cumulative.promptTokens,
+        totalCached = cumulative.cachedTokens,
+        totalOutput = cumulative.completionTokens,
+        tps = duration?.let { cumulative.completionTokens.toFloat() / it * 1000f },
+        durationMillis = duration,
     )
 }
 
@@ -167,7 +185,6 @@ fun ContextMeterButton(
         usage.fractionUsed >= 0.4f -> Color(0xFFFFC857)
         else -> MaterialTheme.colorScheme.primary
     }
-    val reserveColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
     Surface(
         modifier = modifier
             .size(40.dp)
@@ -195,15 +212,6 @@ fun ContextMeterButton(
                         style = stroke,
                     )
                 }
-                if (usage.fractionReserved > 0f) {
-                    drawArc(
-                        color = reserveColor,
-                        startAngle = -90f + (usage.fractionUsed + usage.fractionReserved) * 360f,
-                        sweepAngle = usage.fractionReserved * 360f,
-                        useCenter = false,
-                        style = stroke,
-                    )
-                }
             }
         }
     }
@@ -215,16 +223,6 @@ fun ContextUsageOverlay(
     usage: ContextUsage,
     onDismiss: () -> Unit,
 ) {
-    val colors = listOf(
-        Color(0xFF8AB4F8),
-        Color(0xFFFFD166),
-        Color(0xFFC69AF7),
-        Color(0xFF4DD0E1),
-        Color(0xFF7ED99B),
-        MaterialTheme.colorScheme.primary,
-        Color(0xFFFF8A80),
-        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
-    )
     val barSegments = listOf(
         stringResource(R.string.context_meter_cached) to usage.cached,
         stringResource(R.string.context_meter_input) to usage.input,
@@ -263,101 +261,163 @@ fun ContextUsageOverlay(
         ) {
             Column(
                 modifier = Modifier.padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
+                Text(
+                    text = stringResource(R.string.chat_message_usage_title),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Row(modifier = Modifier.fillMaxWidth()) {
                     Text(
-                        text = stringResource(
-                            R.string.context_meter_used,
-                            compactTokenCount(usage.used),
-                            compactTokenCount(usage.total),
-                        ),
-                        style = MaterialTheme.typography.titleMedium,
+                        text = stringResource(R.string.chat_message_usage_context),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.weight(1f),
                     )
                     Text(
-                        text = stringResource(
-                            R.string.context_meter_used_percent,
-                            usage.usedPercent,
-                        ),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        text = "${usage.used.formatNumber()} / ${usage.total.formatNumber()} · ${usage.usedPercent}%",
+                        style = MaterialTheme.typography.bodyMedium,
                     )
                 }
 
-                Row(
+                // 官方 ContextUsageBar：8dp 高，段间 2dp 间隙，剩余窗口补轨道色
+                val capacity = maxOf(usage.total, usage.used, 1)
+                val free = (capacity - usage.used).coerceAtLeast(0)
+                val visibleSegments = barSegments.mapIndexedNotNull { index, pair ->
+                    if (pair.second > 0) Triple(index, pair.first, pair.second) else null
+                }
+                val trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
+                Canvas(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(18.dp)
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                        .height(8.dp)
                 ) {
-                    barSegments.forEachIndexed { index, (_, value) ->
-                        if (value > 0) {
-                            Spacer(
-                                Modifier
-                                    .weight(value.toFloat())
-                                    .fillMaxHeight()
-                                    .background(barColors[index]),
-                            )
-                        }
+                    val gap = 2.dp.toPx()
+                    val radius = CornerRadius(size.height / 2)
+                    val gaps = if (free > 0) visibleSegments.size else (visibleSegments.size - 1).coerceAtLeast(0)
+                    val available = size.width - gap * gaps
+                    var x = 0f
+                    visibleSegments.forEach { (colorIndex, _, value) ->
+                        if (x >= size.width) return@forEach
+                        val width = (value.toFloat() / capacity * available).coerceAtLeast(size.height)
+                        drawRoundRect(
+                            color = barColors[colorIndex],
+                            topLeft = Offset(x, 0f),
+                            size = Size(width.coerceAtMost(size.width - x), size.height),
+                            cornerRadius = radius,
+                        )
+                        x += width + gap
                     }
-                    val free = (usage.total - usage.used).coerceAtLeast(0)
-                    if (free > 0) {
-                        Spacer(Modifier.weight(free.toFloat()).fillMaxHeight())
+                    if (free > 0 && x < size.width) {
+                        drawRoundRect(
+                            color = trackColor,
+                            topLeft = Offset(x, 0f),
+                            size = Size(size.width - x, size.height),
+                            cornerRadius = radius,
+                        )
                     }
                 }
 
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     barSegments.forEachIndexed { index, (label, value) ->
                         if (value > 0) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
                                 Box(
-                                    Modifier
-                                        .size(8.dp)
-                                        .background(barColors[index], RoundedCornerShape(999.dp))
+                                    modifier = Modifier
+                                        .size(6.dp)
+                                        .background(barColors[index], CircleShape)
                                 )
-                                Spacer(Modifier.width(5.dp))
                                 Text(
-                                    text = "$label ${compactTokenCount(value)}",
-                                    style = MaterialTheme.typography.labelMedium,
+                                    text = "$label ${value.formatExact()}",
+                                    style = MaterialTheme.typography.labelSmall,
                                 )
                             }
                         }
                     }
                 }
 
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    detailSegments.forEach { (label, value) ->
-                        if (value > 0) {
-                            Text(
-                                text = "$label ${compactTokenCount(value)}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
+                if (usage.steps > 1) {
+                    UsageRow(
+                        label = stringResource(R.string.chat_message_usage_step_count),
+                        value = usage.steps.toString(),
+                    )
+                    UsageRow(
+                        label = stringResource(R.string.chat_message_usage_total_input),
+                        value = usage.totalInput.formatExact(),
+                    )
+                    if (usage.totalCached > 0) {
+                        UsageRow(
+                            label = stringResource(R.string.chat_message_usage_total_cached),
+                            value = usage.totalCached.formatExact(),
+                        )
                     }
+                    UsageRow(
+                        label = stringResource(R.string.chat_message_usage_total_output),
+                        value = usage.totalOutput.formatExact(),
+                    )
+                }
+                usage.tps?.let { tps ->
+                    UsageRow(
+                        label = stringResource(R.string.chat_message_usage_speed),
+                        value = "%.1f tok/s".format(tps),
+                    )
+                }
+                usage.durationMillis?.let { duration ->
+                    UsageRow(
+                        label = stringResource(R.string.chat_message_usage_duration),
+                        value = "%.1fs".format(duration / 1000f),
+                    )
                 }
 
-                Row(modifier = Modifier.fillMaxWidth()) {
-                    Spacer(Modifier.weight(1f))
+                if (detailSegments.any { it.second > 0 }) {
+                    HorizontalDivider(
+                        modifier = Modifier.padding(top = 4.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                    )
                     Text(
                         text = stringResource(R.string.context_meter_estimated),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        detailSegments.forEach { (label, value) ->
+                            if (value > 0) {
+                                Text(
+                                    text = "$label ${compactTokenCount(value)}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun UsageRow(label: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.Start),
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodySmall,
+        )
     }
 }
 
@@ -366,3 +426,5 @@ private fun compactTokenCount(tokens: Int): String = when {
     tokens >= 1_000 -> "%.1fK".format(tokens / 1_000f)
     else -> tokens.toString()
 }
+
+private fun Int.formatExact(): String = NumberFormat.getIntegerInstance().format(this)
