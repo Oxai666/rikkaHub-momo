@@ -75,17 +75,23 @@ fun buildContextUsage(
     }
     val systemTokens = (systemText.length / 4).coerceAtMost(used)
     // 常驻任务工具：update_plan / get_goal / create_goal / update_goal，
-    // 不依赖 localTools，每个请求都会带上
-    val builtInToolTokens = 4 * 120
+    // 不依赖 localTools，每个请求都会带上；纯净模式把它们全部裁掉
+    val pureMode = assistant?.pureMode == true
+    val builtInToolTokens = if (pureMode) 0 else 4 * 120
     val toolDefinitionTokens = (
-        builtInToolTokens +
-            (assistant?.localTools?.size ?: 0) * 120 +
-            (assistant?.mcpServers?.size ?: 0) * 80
+        if (pureMode) {
+            // 纯净模式只留记忆 / 搜索 / 网页抓取，按 6+4 个工具粗估
+            10 * 120
+        } else {
+            builtInToolTokens +
+                (assistant?.localTools?.size ?: 0) * 120 +
+                (assistant?.mcpServers?.size ?: 0) * 80
+        }
         ).coerceAtMost((used - systemTokens).coerceAtLeast(0))
-    val skillTokens = ((assistant?.enabledSkills?.size ?: 0) * 200)
+    val skillTokens = (if (pureMode) 0 else (assistant?.enabledSkills?.size ?: 0) * 200)
         .coerceAtMost((used - systemTokens - toolDefinitionTokens).coerceAtLeast(0))
     val subAgentTokens = (
-        if (assistant?.localTools?.contains(LocalToolOption.SubAgents) == true) {
+        if (!pureMode && assistant?.localTools?.contains(LocalToolOption.SubAgents) == true) {
             (
                 me.rerere.rikkahub.subagent.SubAgentDefaults.DEFAULT_SYSTEM_PROMPT.length +
                     assistant?.subAgentSystemPrompt.orEmpty().length

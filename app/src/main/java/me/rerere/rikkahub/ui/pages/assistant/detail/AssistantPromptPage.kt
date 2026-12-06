@@ -223,6 +223,18 @@ private fun AssistantPromptContent(
                     Text(stringResource(R.string.assistant_page_allow_conversation_system_prompt))
                 },
             )
+            switchItem(
+                checked = assistant.pureMode,
+                onCheckedChange = {
+                    onUpdate(assistant.copy(pureMode = it))
+                },
+                supportingContent = {
+                    Text(stringResource(R.string.assistant_page_pure_mode_desc))
+                },
+                headlineContent = {
+                    Text(stringResource(R.string.assistant_page_pure_mode))
+                },
+            )
         }
 
         CardGroup {

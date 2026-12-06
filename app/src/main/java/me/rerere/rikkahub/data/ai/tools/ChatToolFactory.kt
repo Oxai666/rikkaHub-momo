@@ -29,6 +29,21 @@ private const val TOOL_OUTPUT_PREVIEW_CHARS = 4 * 1024
 // 搜索结果的体积由用户设置的结果数决定，且结果列表 UI 与引用跳转都依赖完整的 JSON 结构，不参与截断
 private val TOOLS_WITHOUT_OUTPUT_TRUNCATION = setOf("search_web")
 
+/** 纯净模式只保留这三类工具：记忆、网络搜索、网页抓取 */
+private val PURE_MODE_ALLOWED_TOOLS = buildSet {
+    addAll(
+        listOf(
+            me.rerere.rikkahub.data.ai.tools.MemoryToolNames.READ,
+            me.rerere.rikkahub.data.ai.tools.MemoryToolNames.WRITE,
+            me.rerere.rikkahub.data.ai.tools.MemoryToolNames.STR_REPLACE,
+            me.rerere.rikkahub.data.ai.tools.MemoryToolNames.APPEND,
+            me.rerere.rikkahub.data.ai.tools.MemoryToolNames.DELETE,
+            me.rerere.rikkahub.data.ai.tools.MemoryToolNames.LIST,
+        )
+    )
+    addAll(listOf("search_web", "scrape_web", "web_fetch", "web_extract"))
+}
+
 internal fun shouldUseExternalWebSearch(assistant: Assistant, model: Model): Boolean {
     return assistant.enableWebSearch && BuiltInTools.Search !in model.tools
 }
@@ -127,11 +142,17 @@ class ChatToolFactory(
         // 文件放在本机, 只有本地 Rootfs 挂载了 /tool_outputs, 远程工作区同样读不到
         val canReadToolOutputs = workspaceTools.isNotEmpty() &&
             effectiveWorkspaceId?.let { workspaceRepository.getById(it) }?.capabilities()?.rootfs == true
+        // 纯净模式：不是只隐藏提示词，而是从工具表里直接裁掉，模型也无法调用
+        val pureFiltered = if (assistant.pureMode) {
+            tools.filter { it.name in PURE_MODE_ALLOWED_TOOLS }
+        } else {
+            tools
+        }
         // Plan 模式在这里统一掐一次工具表。
         // 只过滤发给模型的 tools 不够：本地执行用的也是这份列表，
         // 模型被诱导着硬调写工具时 toolsInternal.find 找得到就真执行了。
         val projected = me.rerere.rikkahub.data.plan.PlanModePolicy.project(
-            tools,
+            pureFiltered,
             me.rerere.rikkahub.data.plan.PlanModePolicy.modeOf(assistant),
         )
         // 会话级工具白名单：**只减不增**——先按正常流程装配出全集，再按名单取交集。

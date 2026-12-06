@@ -60,6 +60,8 @@ data class Assistant(
     val enableTimeReminder: Boolean = false, // 时间间隔提醒注入
     val timeReminderIntervalMinutes: Int = 60, // 时间提醒间隔（分钟，至少 1 分钟）
     val allowConversationSystemPrompt: Boolean = false, // 允许对话单独重写 system prompt
+    /** 纯净模式：不注入工具提示词，只保留记忆 / 网络搜索 / 网页抓取三个白名单工具 */
+    val pureMode: Boolean = false,
     val collaborationMode: String = "default", // 协作模式: default=正常干活 / plan=只规划不动手
 )
 
