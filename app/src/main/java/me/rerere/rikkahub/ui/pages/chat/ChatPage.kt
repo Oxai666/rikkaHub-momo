@@ -352,8 +352,14 @@ private fun ChatPageContent(
         conversation.id,
         contextUsageAnchor,
         currentChatModel?.id,
+        assistant?.maxTokens,
+        assistant?.systemPrompt,
+        assistant?.localTools,
+        assistant?.mcpServers,
+        assistant?.enabledSkills,
+        conversation.customSystemPrompt,
     ) {
-        buildContextUsage(conversation, currentChatModel)
+        buildContextUsage(conversation, currentChatModel, assistant)
     }
     val selectionState = rememberChatSelectionState()
     val hazeState = rememberHazeState()
