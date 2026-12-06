@@ -294,6 +294,9 @@
   <string name="context_meter_available">%1$d%% available</string>
   <string name="context_meter_system_prompt">System prompt</string>
   <string name="context_meter_tools">Tools</string>
+  <string name="context_meter_skills">Skills</string>
+  <string name="context_meter_subagents">Sub-agents</string>
+  <string name="context_meter_summary">Summary</string>
   <string name="context_meter_conversation">Conversation</string>
   <string name="context_meter_tool_calls">Tool calls</string>
   <string name="context_meter_reserved">Reserved</string>

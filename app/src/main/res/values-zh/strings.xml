@@ -294,6 +294,9 @@
   <string name="context_meter_available">剩余 %1$d%%</string>
   <string name="context_meter_system_prompt">系统提示词</string>
   <string name="context_meter_tools">工具</string>
+  <string name="context_meter_skills">技能</string>
+  <string name="context_meter_subagents">子智能体</string>
+  <string name="context_meter_summary">历史摘要</string>
   <string name="context_meter_conversation">对话</string>
   <string name="context_meter_tool_calls">工具调用</string>
   <string name="context_meter_reserved">预留</string>

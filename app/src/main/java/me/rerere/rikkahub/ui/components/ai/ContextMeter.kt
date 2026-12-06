@@ -35,6 +35,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.data.ai.tools.local.LocalToolOption
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.model.Conversation
 import me.rerere.rikkahub.data.model.lastContextTokens
@@ -47,6 +48,9 @@ data class ContextUsage(
     val total: Int,
     val systemPrompt: Int,
     val tools: Int,
+    val skills: Int,
+    val subAgents: Int,
+    val summary: Int,
     val conversation: Int,
     val toolCalls: Int,
     val reserved: Int,
@@ -72,15 +76,39 @@ fun rememberContextUsage(
     val systemTokens = (systemText.length / 4).coerceAtMost(used)
     val toolDefinitionTokens = (
         (assistant?.localTools?.size ?: 0) * 120 +
-            (assistant?.mcpServers?.size ?: 0) * 80 +
-            (assistant?.enabledSkills?.size ?: 0) * 100
+            (assistant?.mcpServers?.size ?: 0) * 80
         ).coerceAtMost((used - systemTokens).coerceAtLeast(0))
+    val skillTokens = ((assistant?.enabledSkills?.size ?: 0) * 200)
+        .coerceAtMost((used - systemTokens - toolDefinitionTokens).coerceAtLeast(0))
+    val subAgentTokens = (
+        if (assistant?.localTools?.contains(LocalToolOption.SubAgents) == true) {
+            (
+                me.rerere.rikkahub.subagent.SubAgentDefaults.DEFAULT_SYSTEM_PROMPT.length +
+                    assistant?.subAgentSystemPrompt.orEmpty().length
+                ) / 4
+        } else {
+            0
+        }
+        ).coerceAtMost(
+        (used - systemTokens - toolDefinitionTokens - skillTokens).coerceAtLeast(0)
+    )
+    val summaryTokens = conversation.currentMessages
+        .lastOrNull { it.isContextCheckpoint }
+        ?.parts
+        ?.filterIsInstance<UIMessagePart.Text>()
+        ?.sumOf { it.text.length / 4 }
+        ?: 0
+    val summaryClamped = summaryTokens.coerceAtMost(
+        (used - systemTokens - toolDefinitionTokens - skillTokens - subAgentTokens)
+            .coerceAtLeast(0)
+    )
     val toolTokens = conversation.currentMessages.sumOf { message ->
         message.parts.filterIsInstance<UIMessagePart.Tool>().sumOf { tool ->
             tool.output.filterIsInstance<UIMessagePart.Text>().sumOf { it.text.length / 4 }
         }
     }.coerceAtMost(
-        (used - systemTokens - toolDefinitionTokens).coerceAtLeast(0)
+        (used - systemTokens - toolDefinitionTokens - skillTokens - subAgentTokens - summaryClamped)
+            .coerceAtLeast(0)
     )
     val reserved = (assistant?.maxTokens ?: 0)
         .coerceAtLeast(0)
@@ -90,7 +118,11 @@ fun rememberContextUsage(
         total = total,
         systemPrompt = systemTokens,
         tools = toolDefinitionTokens,
-        conversation = (used - systemTokens - toolDefinitionTokens - toolTokens).coerceAtLeast(0),
+        skills = skillTokens,
+        subAgents = subAgentTokens,
+        summary = summaryClamped,
+        conversation = (used - systemTokens - toolDefinitionTokens - skillTokens -
+            subAgentTokens - summaryClamped - toolTokens).coerceAtLeast(0),
         toolCalls = toolTokens,
         reserved = reserved,
     )
@@ -160,6 +192,9 @@ fun ContextUsageOverlay(
     val colors = listOf(
         Color(0xFF8AB4F8),
         Color(0xFFFFD166),
+        Color(0xFFC69AF7),
+        Color(0xFF4DD0E1),
+        Color(0xFF7ED99B),
         MaterialTheme.colorScheme.primary,
         Color(0xFFFF8A80),
         MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
@@ -167,6 +202,9 @@ fun ContextUsageOverlay(
     val segments = listOf(
         stringResource(R.string.context_meter_system_prompt) to usage.systemPrompt,
         stringResource(R.string.context_meter_tools) to usage.tools,
+        stringResource(R.string.context_meter_skills) to usage.skills,
+        stringResource(R.string.context_meter_subagents) to usage.subAgents,
+        stringResource(R.string.context_meter_summary) to usage.summary,
         stringResource(R.string.context_meter_conversation) to usage.conversation,
         stringResource(R.string.context_meter_tool_calls) to usage.toolCalls,
         stringResource(R.string.context_meter_reserved) to usage.reserved,
