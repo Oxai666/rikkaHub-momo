@@ -122,7 +122,7 @@ fun ChatMessageNerdLine(
                                 append(
                                     stringResource(
                                         R.string.tokens_format,
-                                        lastUsage.promptTokens.formatNumber(),
+                                        (lastUsage.promptTokens + lastUsage.completionTokens).formatNumber(),
                                     )
                                 )
                                 if (lastUsage.cachedTokens > 0) {
