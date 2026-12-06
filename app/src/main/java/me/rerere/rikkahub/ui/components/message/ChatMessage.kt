@@ -374,7 +374,8 @@ private fun MessagePartsBlock(
                     ChainOfThought(
                         modifier = Modifier.animateContentSize(),
                         steps = block.steps,
-                        defaultExpanded = loading,
+                        // 等待审批时不能自动收起，否则审批按钮会被藏起来
+                        defaultExpanded = loading || firstPendingIndex != -1,
                         collapsedVisibleCount = collapsedVisibleCount,
                         collapsedAdaptiveWidth = false,
                         cardColors = CardDefaults.cardColors(
