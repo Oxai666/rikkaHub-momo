@@ -41,6 +41,7 @@ import me.rerere.rikkahub.data.model.Conversation
 import me.rerere.rikkahub.data.model.lastContextTokens
 import me.rerere.rikkahub.ui.theme.AppShapes
 import me.rerere.ai.provider.Model
+import kotlin.math.roundToInt
 
 /** 当前会话的上下文占用估算。分段只用于展示，不参与生成逻辑。 */
 data class ContextUsage(
@@ -61,7 +62,8 @@ data class ContextUsage(
     val available: Int get() = (total - used - reserved).coerceAtLeast(0)
     val fractionUsed: Float get() = if (total <= 0) 0f else (used.toFloat() / total).coerceIn(0f, 1f)
     val fractionReserved: Float get() = if (total <= 0) 0f else (reserved.toFloat() / total).coerceIn(0f, 1f)
-    val availablePercent: Int get() = (100 - ((used + reserved) * 100f / total).toInt()).coerceIn(0, 100)
+    val usedPercent: Int get() = if (total <= 0) 0 else
+        ((used * 100f / total).roundToInt()).coerceIn(0, 100)
 }
 
 fun buildContextUsage(
@@ -227,13 +229,11 @@ fun ContextUsageOverlay(
         stringResource(R.string.context_meter_cached) to usage.cached,
         stringResource(R.string.context_meter_input) to usage.input,
         stringResource(R.string.context_meter_output) to usage.output,
-        stringResource(R.string.context_meter_reserved) to usage.reserved,
     )
     val barColors = listOf(
-        Color(0xFFB69CFF),
-        Color(0xFF8AB4F8),
-        Color(0xFFFF8A80),
-        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+        MaterialTheme.colorScheme.primary,
+        MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
+        MaterialTheme.colorScheme.tertiary,
     )
     val detailSegments = listOf(
         stringResource(R.string.context_meter_system_prompt) to usage.systemPrompt,
@@ -243,6 +243,7 @@ fun ContextUsageOverlay(
         stringResource(R.string.context_meter_summary) to usage.summary,
         stringResource(R.string.context_meter_conversation) to usage.conversation,
         stringResource(R.string.context_meter_tool_calls) to usage.toolCalls,
+        stringResource(R.string.context_meter_reserved) to usage.reserved,
     )
     Box(
         modifier = Modifier
@@ -279,8 +280,8 @@ fun ContextUsageOverlay(
                     )
                     Text(
                         text = stringResource(
-                            R.string.context_meter_available,
-                            usage.availablePercent,
+                            R.string.context_meter_used_percent,
+                            usage.usedPercent,
                         ),
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -304,8 +305,9 @@ fun ContextUsageOverlay(
                             )
                         }
                     }
-                    if (usage.available > 0) {
-                        Spacer(Modifier.weight(usage.available.toFloat()).fillMaxHeight())
+                    val free = (usage.total - usage.used).coerceAtLeast(0)
+                    if (free > 0) {
+                        Spacer(Modifier.weight(free.toFloat()).fillMaxHeight())
                     }
                 }
 
