@@ -294,6 +294,9 @@
   <string name="a11y_chat_options">聊天选项</string>
   <string name="context_meter_used">已用 %1$s / %2$s tokens</string>
   <string name="context_meter_available">剩余 %1$d%%</string>
+  <string name="context_meter_cached">缓存</string>
+  <string name="context_meter_input">输入</string>
+  <string name="context_meter_output">输出</string>
   <string name="context_meter_system_prompt">系统提示词</string>
   <string name="context_meter_tools">工具</string>
   <string name="context_meter_skills">技能</string>

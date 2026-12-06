@@ -46,6 +46,9 @@ import me.rerere.ai.provider.Model
 data class ContextUsage(
     val used: Int,
     val total: Int,
+    val cached: Int,
+    val input: Int,
+    val output: Int,
     val systemPrompt: Int,
     val tools: Int,
     val skills: Int,
@@ -67,13 +70,21 @@ fun buildContextUsage(
     assistant: Assistant?,
 ): ContextUsage? {
     val total = model?.contextLength?.takeIf { it > 0 } ?: return null
-    val used = conversation.lastContextTokens()?.takeIf { it > 0 } ?: return null
-    // 以下分段都是 4 字符/token 的粗估，只用于卡片展示
+    val usage = conversation.currentMessages
+        .lastOrNull { it.role == me.rerere.ai.core.MessageRole.ASSISTANT }
+        ?.lastRequestUsage()
+        ?: return null
+    val used = usage.promptTokens + usage.completionTokens
+    if (used <= 0) return null
+    val cached = usage.cachedTokens.coerceIn(0, usage.promptTokens)
+    val uncachedInput = (usage.promptTokens - cached).coerceAtLeast(0)
+    val output = usage.completionTokens.coerceAtLeast(0)
+    // 以下明细都是 4 字符/token 的粗估，只用于卡片展示；总量用真实 usage
     val systemText = buildString {
         append(assistant?.systemPrompt.orEmpty())
         append(conversation.customSystemPrompt.orEmpty())
     }
-    val systemTokens = (systemText.length / 4).coerceAtMost(used)
+    val systemTokens = (systemText.length / 4).coerceAtMost(usage.promptTokens)
     // 常驻任务工具：update_plan / get_goal / create_goal / update_goal，
     // 不依赖 localTools，每个请求都会带上；纯净模式把它们全部裁掉
     val pureMode = assistant?.pureMode == true
@@ -87,9 +98,9 @@ fun buildContextUsage(
                 (assistant?.localTools?.size ?: 0) * 120 +
                 (assistant?.mcpServers?.size ?: 0) * 80
         }
-        ).coerceAtMost((used - systemTokens).coerceAtLeast(0))
+        ).coerceAtMost((usage.promptTokens - systemTokens).coerceAtLeast(0))
     val skillTokens = (if (pureMode) 0 else (assistant?.enabledSkills?.size ?: 0) * 200)
-        .coerceAtMost((used - systemTokens - toolDefinitionTokens).coerceAtLeast(0))
+        .coerceAtMost((usage.promptTokens - systemTokens - toolDefinitionTokens).coerceAtLeast(0))
     val subAgentTokens = (
         if (!pureMode && assistant?.localTools?.contains(LocalToolOption.SubAgents) == true) {
             (
@@ -100,7 +111,7 @@ fun buildContextUsage(
             0
         }
         ).coerceAtMost(
-        (used - systemTokens - toolDefinitionTokens - skillTokens).coerceAtLeast(0)
+        (usage.promptTokens - systemTokens - toolDefinitionTokens - skillTokens).coerceAtLeast(0)
     )
     val summaryTokens = conversation.currentMessages
         .lastOrNull { it.isContextCheckpoint }
@@ -109,7 +120,7 @@ fun buildContextUsage(
         ?.sumOf { it.text.length / 4 }
         ?: 0
     val summaryClamped = summaryTokens.coerceAtMost(
-        (used - systemTokens - toolDefinitionTokens - skillTokens - subAgentTokens)
+        (usage.promptTokens - systemTokens - toolDefinitionTokens - skillTokens - subAgentTokens)
             .coerceAtLeast(0)
     )
     val toolTokens = conversation.currentMessages.sumOf { message ->
@@ -117,7 +128,7 @@ fun buildContextUsage(
             tool.output.filterIsInstance<UIMessagePart.Text>().sumOf { it.text.length / 4 }
         }
     }.coerceAtMost(
-        (used - systemTokens - toolDefinitionTokens - skillTokens - subAgentTokens - summaryClamped)
+        (usage.promptTokens - systemTokens - toolDefinitionTokens - skillTokens - subAgentTokens - summaryClamped)
             .coerceAtLeast(0)
     )
     val reserved = (assistant?.maxTokens ?: 0)
@@ -126,12 +137,15 @@ fun buildContextUsage(
     return ContextUsage(
         used = used,
         total = total,
+        cached = cached,
+        input = uncachedInput,
+        output = output,
         systemPrompt = systemTokens,
         tools = toolDefinitionTokens,
         skills = skillTokens,
         subAgents = subAgentTokens,
         summary = summaryClamped,
-        conversation = (used - systemTokens - toolDefinitionTokens - skillTokens -
+        conversation = (usage.promptTokens - systemTokens - toolDefinitionTokens - skillTokens -
             subAgentTokens - summaryClamped - toolTokens).coerceAtLeast(0),
         toolCalls = toolTokens,
         reserved = reserved,
@@ -209,7 +223,19 @@ fun ContextUsageOverlay(
         Color(0xFFFF8A80),
         MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
     )
-    val segments = listOf(
+    val barSegments = listOf(
+        stringResource(R.string.context_meter_cached) to usage.cached,
+        stringResource(R.string.context_meter_input) to usage.input,
+        stringResource(R.string.context_meter_output) to usage.output,
+        stringResource(R.string.context_meter_reserved) to usage.reserved,
+    )
+    val barColors = listOf(
+        Color(0xFFB69CFF),
+        Color(0xFF8AB4F8),
+        Color(0xFFFF8A80),
+        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+    )
+    val detailSegments = listOf(
         stringResource(R.string.context_meter_system_prompt) to usage.systemPrompt,
         stringResource(R.string.context_meter_tools) to usage.tools,
         stringResource(R.string.context_meter_skills) to usage.skills,
@@ -217,7 +243,6 @@ fun ContextUsageOverlay(
         stringResource(R.string.context_meter_summary) to usage.summary,
         stringResource(R.string.context_meter_conversation) to usage.conversation,
         stringResource(R.string.context_meter_tool_calls) to usage.toolCalls,
-        stringResource(R.string.context_meter_reserved) to usage.reserved,
     )
     Box(
         modifier = Modifier
@@ -269,13 +294,13 @@ fun ContextUsageOverlay(
                         .clip(RoundedCornerShape(999.dp))
                         .background(MaterialTheme.colorScheme.surfaceContainerHighest),
                 ) {
-                    segments.forEachIndexed { index, (_, value) ->
+                    barSegments.forEachIndexed { index, (_, value) ->
                         if (value > 0) {
                             Spacer(
                                 Modifier
                                     .weight(value.toFloat())
                                     .fillMaxHeight()
-                                    .background(colors[index]),
+                                    .background(barColors[index]),
                             )
                         }
                     }
@@ -288,13 +313,13 @@ fun ContextUsageOverlay(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    segments.forEachIndexed { index, (label, value) ->
+                    barSegments.forEachIndexed { index, (label, value) ->
                         if (value > 0) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Box(
                                     Modifier
                                         .size(8.dp)
-                                        .background(colors[index], RoundedCornerShape(999.dp))
+                                        .background(barColors[index], RoundedCornerShape(999.dp))
                                 )
                                 Spacer(Modifier.width(5.dp))
                                 Text(
@@ -302,6 +327,21 @@ fun ContextUsageOverlay(
                                     style = MaterialTheme.typography.labelMedium,
                                 )
                             }
+                        }
+                    }
+                }
+
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    detailSegments.forEach { (label, value) ->
+                        if (value > 0) {
+                            Text(
+                                text = "$label ${compactTokenCount(value)}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
                     }
                 }

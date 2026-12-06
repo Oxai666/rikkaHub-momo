@@ -347,7 +347,7 @@ private fun ChatPageContent(
     var previewMode by rememberSaveable { mutableStateOf(false) }
     var showContextMeter by remember { mutableStateOf(false) }
     // 只在最后一次请求的 usage 变化时重算，避免每个流式 token 都遍历全部消息
-    val contextUsageAnchor = conversation.messageNodes.lastOrNull()?.currentMessage?.usage
+    val contextUsageAnchor = conversation.messageNodes.lastOrNull()?.currentMessage?.lastRequestUsage()
     val contextUsage = remember(
         conversation.id,
         contextUsageAnchor,
