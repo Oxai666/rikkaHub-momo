@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -100,15 +101,23 @@ internal fun EditedFilesList(
 
     var selectedPath by remember { mutableStateOf<String?>(null) }
     var previewCode by remember(selectedPath) { mutableStateOf<String?>(null) }
+    var previewLoading by remember(selectedPath) { mutableStateOf(false) }
     LaunchedEffect(selectedPath) {
         val path = selectedPath ?: return@LaunchedEffect
+        previewLoading = true
         previewCode = withContext(Dispatchers.IO) {
             runCatching {
-                workspaceRepository.resolveAbsoluteFile(workspaceId, path)
+                val local = workspaceRepository.resolveAbsoluteFile(workspaceId, path)
                     ?.takeIf { it.length() <= 512 * 1024 }
                     ?.readText()
+                local ?: workspaceRepository.readTextForPreview(
+                    id = workspaceId,
+                    area = me.rerere.workspace.WorkspaceStorageArea.LINUX,
+                    path = path,
+                ).takeIf { it.length <= 512 * 1024 }
             }.getOrNull()
         }
+        previewLoading = false
     }
     var expanded by remember { mutableStateOf(false) }
     val visibleFiles = if (expanded) editedFiles else editedFiles.take(DEFAULT_VISIBLE_COUNT)
@@ -213,13 +222,24 @@ internal fun EditedFilesList(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                previewCode?.takeIf { it.isNotBlank() }?.let { code ->
-                    HighlightCodeBlock(
-                        code = code,
-                        language = fileName.substringAfterLast('.', ""),
-                        modifier = Modifier.fillMaxWidth(),
-                        initiallyExpanded = false,
-                    )
+                if (previewLoading) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(56.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CircularProgressIndicator(modifier = Modifier.size(22.dp))
+                    }
+                } else {
+                    previewCode?.takeIf { it.isNotBlank() }?.let { code ->
+                        HighlightCodeBlock(
+                            code = code,
+                            language = fileName.substringAfterLast('.', ""),
+                            modifier = Modifier.fillMaxWidth(),
+                            initiallyExpanded = false,
+                        )
+                    }
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
