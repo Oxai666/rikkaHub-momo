@@ -99,7 +99,7 @@ fun ChatMessageNerdLine(
         ProvideTextStyle(MaterialTheme.typography.labelSmall.copy(color = color)) {
             CompositionLocalProvider(LocalContentColor provides color) {
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
