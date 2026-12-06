@@ -41,6 +41,7 @@ import me.rerere.rikkahub.BuildConfig
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.datastore.DisplaySetting
 import me.rerere.rikkahub.ui.components.nav.BackButton
+import me.rerere.rikkahub.ui.components.nav.OneUITopAppBar
 import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.components.ui.ConnectedChoiceButtons
 import me.rerere.rikkahub.ui.components.ui.ConnectedChoiceLabel
@@ -97,19 +98,14 @@ fun SettingPreferencesNotificationPage(vm: SettingVM = koinViewModel()) {
 
     Scaffold(
         topBar = {
-            LargeFlexibleTopAppBar(
-                title = {
-                    Text(stringResource(R.string.setting_page_preferences_notification))
-                },
-                navigationIcon = {
-                    BackButton()
-                },
+            OneUITopAppBar(
+                title = stringResource(R.string.setting_page_preferences_notification),
                 scrollBehavior = scrollBehavior,
-                colors = CustomColors.topBarColors
+                navigationIcon = { BackButton() },
             )
         },
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = CustomColors.topBarColors.containerColor
+        containerColor = MaterialTheme.colorScheme.surface
     ) { contentPadding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
