@@ -76,6 +76,8 @@ fun ChatMessageNerdLine(
     if (!settings.displaySetting.showTokenUsage || usage == null) return
 
     val stats = remember(message) { message.nerdStats(usage) }
+    // 行内只显示最后一次请求的上下文占用；usage 是多步累计值，会看起来随机跳
+    val lastUsage = stats.lastUsage
     // 消息里的模型快照不带上下文窗口，只能从设置里按 ID 找；模型被删了就不显示窗口大小
     val contextLength = remember(settings.providers, message.modelId) {
         settings.findModelById(message.modelId)?.contextLength?.takeIf { it > 0 }
@@ -120,14 +122,14 @@ fun ChatMessageNerdLine(
                                 append(
                                     stringResource(
                                         R.string.tokens_format,
-                                        usage.promptTokens.formatNumber(),
+                                        lastUsage.promptTokens.formatNumber(),
                                     )
                                 )
-                                if (usage.cachedTokens > 0) {
+                                if (lastUsage.cachedTokens > 0) {
                                     append(
                                         stringResource(
                                             R.string.tokens_cached_suffix,
-                                            usage.cachedTokens.formatNumber(),
+                                            lastUsage.cachedTokens.formatNumber(),
                                         )
                                     )
                                 }
@@ -146,7 +148,7 @@ fun ChatMessageNerdLine(
                         Text(
                             text = stringResource(
                                 R.string.tokens_format,
-                                usage.completionTokens.formatNumber(),
+                                lastUsage.completionTokens.formatNumber(),
                             )
                         )
                     }
