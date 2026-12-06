@@ -74,8 +74,12 @@ fun buildContextUsage(
         append(conversation.customSystemPrompt.orEmpty())
     }
     val systemTokens = (systemText.length / 4).coerceAtMost(used)
+    // 常驻任务工具：update_plan / get_goal / create_goal / update_goal，
+    // 不依赖 localTools，每个请求都会带上
+    val builtInToolTokens = 4 * 120
     val toolDefinitionTokens = (
-        (assistant?.localTools?.size ?: 0) * 120 +
+        builtInToolTokens +
+            (assistant?.localTools?.size ?: 0) * 120 +
             (assistant?.mcpServers?.size ?: 0) * 80
         ).coerceAtMost((used - systemTokens).coerceAtLeast(0))
     val skillTokens = ((assistant?.enabledSkills?.size ?: 0) * 200)
