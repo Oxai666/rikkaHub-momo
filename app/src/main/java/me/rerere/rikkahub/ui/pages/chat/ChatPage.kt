@@ -56,6 +56,11 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import me.rerere.rikkahub.ui.components.ai.ContextMeterButton
+import me.rerere.rikkahub.ui.components.ai.ContextUsageOverlay
+import me.rerere.rikkahub.ui.components.ai.rememberContextUsage
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -341,6 +346,10 @@ private fun ChatPageContent(
     val sessionActivity by vm.sessionActivity.collectAsStateWithLifecycle()
 
     var previewMode by rememberSaveable { mutableStateOf(false) }
+    var showContextMeter by remember { mutableStateOf(false) }
+    val contextUsage = remember(conversation.messageNodes, currentChatModel, assistant) {
+        rememberContextUsage(conversation, currentChatModel, assistant)
+    }
     val selectionState = rememberChatSelectionState()
     val hazeState = rememberHazeState()
     var showFilesSheet by remember { mutableStateOf(false) }
@@ -408,6 +417,8 @@ private fun ChatPageContent(
                     bigScreen = bigScreen,
                     drawerState = drawerState,
                     previewMode = previewMode,
+                    contextUsage = contextUsage,
+                    onClickContextMeter = { showContextMeter = true },
                     onNewChat = {
                         navigateToChatPage(navController)
                     },
@@ -590,6 +601,18 @@ private fun ChatPageContent(
 
 
     }
+
+    if (showContextMeter && contextUsage != null) {
+        Dialog(
+            onDismissRequest = { showContextMeter = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            ContextUsageOverlay(
+                usage = contextUsage,
+                onDismiss = { showContextMeter = false },
+            )
+        }
+    }
 }
 
 @Composable
@@ -657,6 +680,8 @@ private fun TopBar(
     drawerState: DrawerState,
     bigScreen: Boolean,
     previewMode: Boolean,
+    contextUsage: me.rerere.rikkahub.ui.components.ai.ContextUsage?,
+    onClickContextMeter: () -> Unit,
     onNewChat: () -> Unit,
     onToggleOverview: () -> Unit,
     onUpdateTitle: (String) -> Unit
@@ -704,6 +729,13 @@ private fun TopBar(
             }
         },
         actions = {
+            contextUsage?.let { usage ->
+                ContextMeterButton(
+                    usage = usage,
+                    onClick = onClickContextMeter,
+                )
+                Spacer(Modifier.width(4.dp))
+            }
             IconButton(onClick = onToggleOverview) {
                 Icon(
                     imageVector = if (previewMode) Icons.Rounded.Close else Icons.Rounded.Search,
