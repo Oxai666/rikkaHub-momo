@@ -150,18 +150,21 @@ fun <T> ChainOfThought(
             val lineColor = MaterialTheme.colorScheme.outlineVariant
             // 每个步骤只绘制自己的连线分段并在节点处留空，
             // 避免使用离屏合成 + BlendMode.Clear（离屏层过大时部分设备会退化，节点区域被清成黑块）。
-            Column {
-                visibleSteps.fastForEachIndexed { index, step ->
-                    val isFirst = index == 0
-                    val isLast = index == visibleSteps.lastIndex
-                    val scope = remember(isFirst, isLast, lineColor) {
-                        ChainOfThoughtScopeImpl(
-                            isFirst = isFirst,
-                            isLast = isLast,
-                            lineColor = lineColor,
-                        )
+            // 折叠时不要留下一个空的 Column，否则 spacedBy 会在底部多出 6dp，把“展开”顶偏。
+            if (visibleSteps.isNotEmpty()) {
+                Column {
+                    visibleSteps.fastForEachIndexed { index, step ->
+                        val isFirst = index == 0
+                        val isLast = index == visibleSteps.lastIndex
+                        val scope = remember(isFirst, isLast, lineColor) {
+                            ChainOfThoughtScopeImpl(
+                                isFirst = isFirst,
+                                isLast = isLast,
+                                lineColor = lineColor,
+                            )
+                        }
+                        scope.content(step)
                     }
-                    scope.content(step)
                 }
             }
         }
@@ -366,10 +369,12 @@ private class ChainOfThoughtScopeImpl(
                         .fillMaxHeight(),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
+                    // 固定 26dp 槽位，让 14dp 图标和首行文字（24dp 行高 + 上下 1dp padding）同轴居中。
+                    // 之前用 padding(top = 5.75.dp) 会让灯泡比文字低约 2dp。
                     Box(
                         modifier = Modifier
-                            .padding(top = 5.75.dp)
-                            .size(18.dp),
+                            .width(18.dp)
+                            .height(26.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         if (icon != null) {
