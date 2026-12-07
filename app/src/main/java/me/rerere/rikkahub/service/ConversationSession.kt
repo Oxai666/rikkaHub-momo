@@ -278,7 +278,11 @@ class ConversationSession(
     @Synchronized
     fun setJob(job: Job?, cancelPrevious: Boolean = true, activity: SessionActivity = SessionActivity.Generating) {
         val previous = _generationJob.value
-        if (job != null) generationStartedAt.value = System.currentTimeMillis()
+        if (job != null) {
+            generationStartedAt.value = System.currentTimeMillis()
+            // 新一轮开始，先清掉上一轮的“可续写”状态；本轮失败时各 catch 会重新置 true。
+            lastRunInterrupted = false
+        }
         // 先于任务槽更新，界面看到新任务时类型已经对了
         _activity.value = activity.takeIf { job != null }
         _generationJob.value = job

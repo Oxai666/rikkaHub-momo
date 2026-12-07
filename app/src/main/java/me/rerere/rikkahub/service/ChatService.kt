@@ -241,8 +241,10 @@ class ChatService(
         if (cause == null) {
             appScope.launch { accumulateGoalTokens(session.id) }
         }
-        // 记下这一轮是不是被打断的（喊停 / 出错 / 断联），续写按钮据此显示
-        session.lastRunInterrupted = cause != null
+        // 记下这一轮是不是被打断的（喊停 / 出错 / 断联），续写按钮据此显示。
+        // runTurn 的失败路径会自己吃掉异常并返回 Failed，此时 cause 是 null，
+        // 所以不能只看 cause，否则断网/余额不足结束后永远不出「续写」。
+        session.lastRunInterrupted = cause != null || session.lastRunInterrupted
         // 取消只来自停止（已自行暂停）或删除，这里再暂停会盖掉停止后用户发送时恢复的队列
         if (cause != null && cause !is CancellationException) session.inbox.pause()
         if (session.state.value.isAwaitingToolApproval) {
@@ -662,6 +664,7 @@ class ChatService(
     // 发送、重新生成和审批失败时报告错误并暂停队列，排队的消息等用户处理完再继续
     private fun reportFailure(session: ConversationSession, error: Exception, @StringRes title: Int) {
         if (error is CancellationException) throw error
+        session.lastRunInterrupted = true
         session.inbox.pause()
         addError(error, session.id, title = context.getString(title))
     }
@@ -893,6 +896,7 @@ class ChatService(
             appEventBus.tryEmit(AppEvent.ChatGenerationEnded(conversationId, senderName, null))
             throw e
         } catch (e: InvalidMcpServerNamesException) {
+            session.lastRunInterrupted = true
             session.inbox.pause()
             addError(
                 error = IllegalStateException(
@@ -904,6 +908,7 @@ class ChatService(
         } catch (e: Exception) {
             // 兜底取消 Live Update 通知（生成开始前失败时上面的 finally 不会执行）
             appEventBus.tryEmit(AppEvent.ChatGenerationEnded(conversationId, senderName, null))
+            session.lastRunInterrupted = true
             session.inbox.pause()
             e.printStackTrace()
             addError(e, conversationId, title = context.getString(R.string.error_title_generation))
@@ -915,6 +920,7 @@ class ChatService(
             // 不接住就只会落到 AppScope 打日志，界面看不到任何错误 (#2365)。
             // 抛出后那块大分配已随栈展开释放，可以继续运行
             appEventBus.tryEmit(AppEvent.ChatGenerationEnded(conversationId, senderName, null))
+            session.lastRunInterrupted = true
             session.inbox.pause()
             Log.e(TAG, "runTurn: out of memory", e)
             Logging.log(TAG, "runTurn: $e")
