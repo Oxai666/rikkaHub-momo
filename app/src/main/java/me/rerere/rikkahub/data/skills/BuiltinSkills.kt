@@ -40,11 +40,21 @@ internal object BuiltinSkills {
         }
         staging.resolve(VERSION_FILE).writeText(stamp)
 
-        targetDir.deleteRecursively()
+        // 先把旧目录改名备份，再换上新目录；替换失败时恢复旧目录。
+        // 不能先 deleteRecursively：一旦后面的 rename 失败，内置技能就真的没了。
+        val backup = targetDir.resolveSibling(".${targetDir.name}.backup")
+        backup.deleteRecursively()
+        val hadTarget = targetDir.exists()
+        if (hadTarget && !targetDir.renameTo(backup)) {
+            staging.deleteRecursively()
+            error("Failed to backup builtin skills at ${targetDir.absolutePath}")
+        }
         if (!staging.renameTo(targetDir)) {
             staging.deleteRecursively()
+            if (hadTarget) backup.renameTo(targetDir)
             error("Failed to move builtin skills into ${targetDir.absolutePath}")
         }
+        backup.deleteRecursively()
     }
 
     private fun AssetManager.copyTree(assetPath: String, target: File) {

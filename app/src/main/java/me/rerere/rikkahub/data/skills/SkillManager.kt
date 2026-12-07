@@ -40,12 +40,14 @@ class SkillManager(
         if (builtinExtracted) return
         synchronized(builtinLock) {
             if (builtinExtracted) return
-            runCatching {
+            val extracted = runCatching {
                 BuiltinSkills.extractIfNeeded(context, getBuiltinSkillsDir())
             }.onFailure {
                 Log.w(TAG, "ensureBuiltinSkillsExtracted: Failed to extract builtin skills", it)
-            }
-            builtinExtracted = true
+            }.isSuccess
+            // 解压失败时不要置位，否则这个进程里内置技能会一直是空的；
+            // 下一次 listSkills 会重试，避免安装/更新瞬间的 IO 失败把技能“弄丢”。
+            builtinExtracted = extracted
         }
     }
 
@@ -138,6 +140,9 @@ class SkillManager(
      */
     suspend fun pruneOrphanedEnabledSkills(): List<SkillMetadata> = withContext(Dispatchers.IO) {
         val skills = listSkills()
+        // 一个技能都读不到时不要清理：可能是内置技能正在解压、文件系统暂时不可用，
+        // 或者用户刚把技能目录挪走。此时把 enabledSkills 全删掉是不可逆的数据丢失。
+        if (skills.isEmpty()) return@withContext skills
         val existing = skills.mapTo(HashSet()) { it.name }
         settingsStore.update { settings ->
             var changed = false
