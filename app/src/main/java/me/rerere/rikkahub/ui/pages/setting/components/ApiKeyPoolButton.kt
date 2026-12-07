@@ -63,11 +63,11 @@ fun ApiKeyPoolButton(
         label = "ApiKeyPoolButtonColor",
     )
     val iconColor by animateColorAsState(
-        targetValue = if (hasKeys) Color.White else MaterialTheme.colorScheme.primary,
+        targetValue = if (hasKeys) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary,
         label = "ApiKeyPoolButtonIconColor",
     )
     val textColor by animateColorAsState(
-        targetValue = if (hasKeys) Color.White else MaterialTheme.colorScheme.onSurface,
+        targetValue = MaterialTheme.colorScheme.onSurface,
         label = "ApiKeyPoolButtonTextColor",
     )
     val circleColor by animateColorAsState(
@@ -127,7 +127,7 @@ fun ApiKeyPoolButton(
                             text = pool.count { it.enabled }.toString(),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
-                            color = Color.White,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
