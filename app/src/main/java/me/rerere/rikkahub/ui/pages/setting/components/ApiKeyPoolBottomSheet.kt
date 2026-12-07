@@ -117,6 +117,7 @@ fun ApiKeyPoolBottomSheet(
             }
         },
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
         Column(
             modifier = Modifier
@@ -148,7 +149,7 @@ fun ApiKeyPoolBottomSheet(
                         Icon(
                             imageVector = HugeIcons.Setting07,
                             contentDescription = stringResource(R.string.key_pool_strategy_title),
-                            tint = Color.White,
+                            tint = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.size(24.dp),
                         )
                     }
@@ -156,7 +157,7 @@ fun ApiKeyPoolBottomSheet(
                         Icon(
                             imageVector = HugeIcons.Add01,
                             contentDescription = stringResource(R.string.key_pool_add),
-                            tint = Color.White,
+                            tint = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.size(28.dp),
                         )
                     }
