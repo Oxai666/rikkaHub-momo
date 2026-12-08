@@ -80,6 +80,11 @@ public final class RootPtyTransport implements TerminalTransport {
         return mOutputStream;
     }
 
+    /** The direct child pid, or 0/-1 when not started/exited. Used for root-side cleanup. */
+    public synchronized int getPid() {
+        return mPid;
+    }
+
     @Override
     public synchronized void setWindowSize(int columns, int rows) {
         if (mPid > 0 && mTerminalFileDescriptor != null) {

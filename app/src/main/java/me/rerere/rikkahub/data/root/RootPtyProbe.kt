@@ -32,6 +32,8 @@ object RootPtyProbe {
         )
         val session = TerminalSession(transport, 2_000, client)
         val startedAt = SystemClock.elapsedRealtime()
+        var finalScreen = ""
+        var exit = "running"
         try {
             session.updateSize(COLS, ROWS)
             var screen = ""
@@ -47,20 +49,25 @@ object RootPtyProbe {
             val idCommand = "id\n".toByteArray(Charsets.UTF_8)
             session.write(idCommand, 0, idCommand.size)
             delay(700)
-            val finalScreen = snapshot(session).ifBlank { screen }
-            val exit = if (session.isRunning) "running" else session.exitStatus.toString()
-            buildString {
-                append("$ ")
-                append(invocation.display)
-                append('\n')
-                append(finalScreen.ifBlank { "(no screen output)" }.take(MAX_OUTPUT_CHARS))
-                append("\n[exit ")
-                append(exit)
-                append(']')
-            }
+            finalScreen = snapshot(session).ifBlank { screen }
         } finally {
+            val pid = transport.pid
             session.finishIfRunning()
-            delay(250)
+            // App 进程通常没有权限 SIGKILL root 子进程；再用 root 杀一次整个 session。
+            if (session.isRunning && pid > 0) {
+                RootShell.exec("kill -9 -$pid 2>/dev/null || true", 4_000)
+            }
+            delay(500)
+            exit = if (session.isRunning) "running" else session.exitStatus.toString()
+        }
+        buildString {
+            append("$ ")
+            append(invocation.display)
+            append('\n')
+            append(finalScreen.ifBlank { "(no screen output)" }.take(MAX_OUTPUT_CHARS))
+            append("\n[exit ")
+            append(exit)
+            append(']')
         }
     }
 
