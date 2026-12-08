@@ -17,10 +17,22 @@ RikkaHub momo（内部代号 BDCC）是一个 Android LLM 客户端。底座用 
 
 ## 界面
 
-| 聊天 | 输入栏 · 附件与模式面板 | 设置 | 提供商 |
-| :---: | :---: | :---: | :---: |
-| <img src="docs/screenshots/chat.png" width="200" alt="聊天页：思考卡片、token 明细行、消息工具栏" /> | <img src="docs/screenshots/input.png" width="200" alt="输入栏折叠面板：拍摄/图片/表情/文件四宫格，计划模式与目标，网络搜索、工作区、MCP 服务器" /> | <img src="docs/screenshots/settings.png" width="200" alt="设置页：分区卡片、右侧取值、通知卡" /> | <img src="docs/screenshots/provider.png" width="200" alt="提供商详情：密钥池、Base URL、余额、胶囊保存条" /> |
-| 思考卡片可收起，下面一行是 **961 tokens（640 cached）· 67 输出 · 146 tok/s** | 一个加号展开四宫格附件、计划模式、目标、工作区与 MCP | 分区卡片流，不用分隔线列表 | 密钥池、余额、胶囊保存条与底部胶囊导航 |
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/chat.png" width="185" alt="聊天页：思考卡片、token 明细行、消息工具栏" /></td>
+    <td align="center"><img src="docs/screenshots/input.png" width="185" alt="输入栏折叠面板：拍摄/图片/表情/文件四宫格，计划模式与目标" /></td>
+    <td align="center"><img src="docs/screenshots/input-list.png" width="185" alt="同一面板下半部：网络搜索、工作区、MCP 服务器、扩展管理、压缩历史" /></td>
+    <td align="center"><img src="docs/screenshots/settings.png" width="185" alt="设置页：分区卡片、右侧取值、通知卡" /></td>
+    <td align="center"><img src="docs/screenshots/provider.png" width="185" alt="提供商详情：密钥池、Base URL、余额、胶囊保存条" /></td>
+  </tr>
+  <tr>
+    <td align="center">思考卡片 + token 明细行<br/><code>961 tokens · 640 cached · 67 输出 · 146 tok/s</code></td>
+    <td align="center">一个加号展开<br/>拍摄 / 图片 / 表情 / 文件</td>
+    <td align="center">同一面板往下<br/>网络搜索 · 工作区 · MCP · 扩展 · 压缩历史</td>
+    <td align="center">分区卡片流<br/>不用分隔线列表</td>
+    <td align="center">密钥池 · 余额 · 胶囊保存条<br/>底部胶囊导航</td>
+  </tr>
+</table>
 
 手感的几个数字：外层 **35dp** / 内层 **28dp** 的双层胶囊、**`tonalElevation 8dp`** 抬升、加号按下缩到 **0.85** 并旋转 **45°**、发送键在模型 logo 与箭头之间换脸。
 
