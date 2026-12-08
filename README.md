@@ -1,6 +1,6 @@
 <div align="center">
   <img src="docs/icon.png" width="96" alt="BDCC" />
-  <h1>RikkaHub momo</h1>
+  <h1>BDCC</h1>
   <p><b>你要的聊天手感，加一个真能碰到手机的 Agent 运行时。</b></p>
   <p>Android 8.0+ · Kotlin / Jetpack Compose · AGPL-3.0</p>
 
@@ -11,15 +11,14 @@
 
 ## 这是什么
 
-BDCC 是一个 Android LLM 客户端。底座用 [RikkaHub](https://github.com/rikkahub/rikkahub) 3.3.4 的模块化架构（保留 `ui`、`material3`、`web`、`terminal`、`workspace` 等十五个模块），界面语言按 [FLIT](https://github.com/54xzh/FLIT) 的思路在 3.3.4 上重写，往内加了浏览器、系统级工具与 Agent 运行时。
+RikkaHub momo（内部代号 BDCC）是一个 Android LLM 客户端。底座用 [RikkaHub](https://github.com/rikkahub/rikkahub) 3.3.4 的模块化架构（保留 `ui`、`material3`、`web`、`terminal`、`workspace` 等十五个模块），界面语言按 [FLIT](https://github.com/54xzh/FLIT) 的思路在 3.3.4 上重写，往内加了浏览器、系统级工具与 Agent 运行时。
 
 同类产品通常只能选一边：工具面板做得足的，聊天区像遥控器；聊天手感好的，碰不到沙盒、Shizuku、root。这一版两边都要——**19.7 万行里，一半是 agent，一半是手感。**
 
 ## 界面
 
-![聊天页](docs/screenshots/chat.png)
-![输入栏](docs/screenshots/input.png)
-![设置页](docs/screenshots/settings.png)
+<!-- 截图待补：把 chat.png / input.png / settings.png 放进 docs/screenshots/ 后取消下一行注释 -->
+<!-- ![聊天页](docs/screenshots/chat.png) ![输入栏](docs/screenshots/input.png) ![设置页](docs/screenshots/settings.png) -->
 
 手感不是形容词，是这几个数：
 
