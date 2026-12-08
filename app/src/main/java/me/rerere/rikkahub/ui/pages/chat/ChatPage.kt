@@ -357,9 +357,22 @@ private fun ChatPageContent(
         assistant?.localTools,
         assistant?.mcpServers,
         assistant?.enabledSkills,
+        assistant?.modeInjectionIds,
+        assistant?.lorebookIds,
+        assistant?.presetMessages,
+        setting.modeInjections,
+        setting.lorebooks,
+        setting.autoCompressThreshold,
         conversation.customSystemPrompt,
+        conversation.currentMessages.size,
     ) {
-        buildContextUsage(conversation, currentChatModel, assistant)
+        buildContextUsage(
+            conversation = conversation,
+            model = currentChatModel,
+            assistant = assistant,
+            settings = setting,
+            autoCompressThreshold = setting.autoCompressThreshold,
+        )
     }
     val selectionState = rememberChatSelectionState()
     val hazeState = rememberHazeState()

@@ -2435,4 +2435,13 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="pty_tool_write_title">Root 终端输入</string>
   <string name="pty_tool_read_title">Root 终端输出</string>
   <string name="pty_tool_close_title">已结束 Root 终端</string>
+
+  <string name="context_meter_title">上下文用量</string>
+  <string name="context_meter_used_short">%1$d%% 已用</string>
+  <string name="context_meter_tokens_summary">~%1$s / %2$s Tokens</string>
+  <string name="context_meter_compaction_threshold">达到 %1$s（按 %2$d%%）时自动压缩历史</string>
+  <string name="context_meter_tool_definitions">工具定义</string>
+  <string name="context_meter_rules">规则规范</string>
+  <string name="context_meter_mcp">MCP 与动态工具</string>
+  <string name="context_meter_actual_usage">最近请求：%1$s（缓存 %2$s）</string>
 </resources>
