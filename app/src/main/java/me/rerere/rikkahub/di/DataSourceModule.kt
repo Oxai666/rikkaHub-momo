@@ -134,6 +134,14 @@ val dataSourceModule = module {
     }
 
     single {
+        get<AppDatabase>().workflowDao()
+    }
+
+    single {
+        get<AppDatabase>().workflowRunDao()
+    }
+
+    single {
         UsageRecorder(dao = get(), scope = get<AppScope>())
     }
 
