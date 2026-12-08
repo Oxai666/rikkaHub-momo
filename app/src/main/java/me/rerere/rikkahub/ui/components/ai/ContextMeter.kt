@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -39,8 +40,11 @@ import me.rerere.rikkahub.data.ai.tools.local.LocalToolOption
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.model.Conversation
 import me.rerere.rikkahub.data.model.lastContextTokens
+import me.rerere.rikkahub.ui.components.ui.AutoAIIcon
 import me.rerere.rikkahub.ui.theme.AppShapes
 import me.rerere.ai.provider.Model
+import me.rerere.ai.provider.ProviderSetting
+import me.rerere.ai.provider.supportsQuota
 import kotlin.math.roundToInt
 
 /** 当前会话的上下文占用估算。分段只用于展示，不参与生成逻辑。 */
@@ -213,6 +217,7 @@ fun ContextMeterButton(
 @Composable
 fun ContextUsageOverlay(
     usage: ContextUsage,
+    provider: ProviderSetting?,
     onDismiss: () -> Unit,
 ) {
     val colors = listOf(
@@ -329,6 +334,35 @@ fun ContextUsageOverlay(
                                     style = MaterialTheme.typography.labelMedium,
                                 )
                             }
+                        }
+                    }
+                }
+
+                if (provider != null) {
+                    HorizontalDivider(
+                        modifier = Modifier.padding(top = 4.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        AutoAIIcon(
+                            name = provider.name,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Text(
+                            text = provider.name,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (provider.supportsQuota) {
+                            ProviderQuotaText(
+                                providerSetting = provider,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
                     }
                 }

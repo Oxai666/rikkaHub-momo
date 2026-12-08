@@ -614,6 +614,7 @@ private fun ChatPageContent(
         ) {
             ContextUsageOverlay(
                 usage = contextUsage,
+                provider = currentChatModel?.findProvider(setting.providers),
                 onDismiss = { showContextMeter = false },
             )
         }
