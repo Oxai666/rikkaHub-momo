@@ -109,6 +109,6 @@ fun WorkflowsScreen(vm: WorkflowsViewModel = koinViewModel()) {
 
 private fun summary(loaded: WorkflowRepository.Loaded): String {
     val trigger = loaded.definition.trigger::class.simpleName ?: "manual"
-    val actions = loaded.definition.actions.size
-    return "$trigger · $actions action(s)"
+    val actions = loaded.definition.actions.size + loaded.definition.nodes.size
+    return "$trigger · $actions step(s)"
 }

@@ -91,6 +91,14 @@ fun workflowCreateTool(
             ACTIONS: each is { tool: <existing tool name>, args: { ... }, timeout_seconds?: int }.
             Use any tool currently registered for this assistant. workflow_run is NOT allowed
             as an action (no chaining in v1).
+
+            OPTIONAL GRAPH (Operit-compatible): instead of actions you may pass
+            nodes + connections. Node: { id, type: action|condition|logic|extract,
+            action_type, action_args, left, right, operator, logic, source, expression,
+            default_value }. Connection: { source_node_id, target_node_id,
+            condition: success|error|true|false|<regex> }. Nodes with no incoming edge
+            run first; {{node_id}} placeholders in action_args are replaced by the source
+            node output. Graph mode ignores actions when nodes is non-empty.
             """.trimIndent(),
         parameters = {
             InputSchema.Obj(
@@ -127,7 +135,7 @@ fun workflowCreateTool(
                     // Headless authorisation, checked after parse so shape /
                     // unknown-tool errors win over the authorisation error.
                     me.rerere.rikkahub.data.ai.tools.ToolApprovalDefaults.headlessAuthorizationDetail(
-                        parsed.definition.actions.map { it.tool }, approvalSnapshot(), "workflow",
+                        parsed.definition.actionToolNames(), approvalSnapshot(), "workflow",
                     )?.let { return@Tool errorResponse("authorization_required", it) }
                     // Stamp the authoring assistant from the caller context — the engine reads
                     // this back at fire time to resolve the right tool surface deterministically.
@@ -334,7 +342,7 @@ fun workflowUpdateTool(
                     // Headless authorisation — same check as workflow_create:
                     // an unauthorised action must not be smuggled in via update.
                     me.rerere.rikkahub.data.ai.tools.ToolApprovalDefaults.headlessAuthorizationDetail(
-                        parsed.definition.actions.map { it.tool }, approvalSnapshot(), "workflow",
+                        parsed.definition.actionToolNames(), approvalSnapshot(), "workflow",
                     )?.let { return@Tool errorResponse("authorization_required", it) }
                     val existing =
                         repository.getById(parsed.definition.id)
@@ -522,6 +530,11 @@ fun workflowRunTool(
             )
         },
     )
+
+private fun WorkflowDefinition.actionToolNames(): List<String> =
+    actions.map { it.tool } + nodes
+        .filter { it.type == "action" || it.type == "execute" }
+        .map { it.actionType }
 
 private fun triggerTypeKey(def: WorkflowDefinition): String {
     val flat = WorkflowJson.encode(def)

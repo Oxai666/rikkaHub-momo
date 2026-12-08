@@ -18,6 +18,43 @@ data class WorkflowAction(
 )
 
 /**
+ * Optional node-graph execution layer (Operit-compatible shape). If [WorkflowDefinition.nodes]
+ * is non-empty the engine runs the graph after trigger conditions pass; otherwise it runs
+ * [WorkflowDefinition.actions] as a linear sequence.
+ */
+@Serializable
+data class WorkflowNodeSpec(
+    val id: String,
+    /** trigger | action | execute | condition | logic | extract */
+    val type: String,
+    val name: String = "",
+    /** action/execute */
+    val actionType: String = "",
+    val actionArgs: JsonObject = JsonObject(emptyMap()),
+    /** condition */
+    val left: String = "",
+    val right: String = "",
+    val operator: String = "EQ",
+    /** logic */
+    val logic: String = "AND",
+    /** extract */
+    val source: String = "",
+    val expression: String = "",
+    val defaultValue: String = "",
+    val positionX: Float = 0f,
+    val positionY: Float = 0f,
+)
+
+@Serializable
+data class WorkflowConnectionSpec(
+    val id: String = "",
+    val sourceNodeId: String,
+    val targetNodeId: String,
+    /** success | error | true | false | regex */
+    val condition: String? = null,
+)
+
+/**
  * Outcome of one workflow fire.
  *  - SUCCESS / FAILED — actually ran
  *  - SKIPPED_CONDITIONS — at least one condition evaluated false
@@ -62,6 +99,9 @@ data class WorkflowDefinition(
      * always have this set via the ToolInvocationContext propagation in workflow_create.
      */
     val authoringAssistantId: String? = null,
+    /** Operit-style graph. Empty = use [actions] as a linear sequence. */
+    val nodes: List<WorkflowNodeSpec> = emptyList(),
+    val connections: List<WorkflowConnectionSpec> = emptyList(),
 )
 
 /**

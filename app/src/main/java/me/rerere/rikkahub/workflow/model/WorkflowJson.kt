@@ -152,11 +152,69 @@ object WorkflowJson {
             conditions += cond
         }
 
-        val actionsArr =
-            obj["actions"]?.jsonArray
-                ?: return ParseResult.Err("missing_actions", "actions array is required")
-        if (actionsArr.isEmpty()) {
-            return ParseResult.Err("empty_actions", "actions must be non-empty")
+        val nodes = mutableListOf<WorkflowNodeSpec>()
+        obj["nodes"]?.jsonArray?.let { nodesArr ->
+            if (nodesArr.size > 64) {
+                return ParseResult.Err("too_many_nodes", "nodes must be ≤ 64")
+            }
+            for ((idx, el) in nodesArr.withIndex()) {
+                val no = el as? JsonObject
+                    ?: return ParseResult.Err("bad_node_shape", "node $idx is not an object")
+                val nodeId = no["id"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+                    ?: return ParseResult.Err("missing_node_id", "node $idx missing id")
+                val type = no["type"]?.jsonPrimitive?.contentOrNull
+                    ?: return ParseResult.Err("missing_node_type", "node $idx missing type")
+                val actionType = no["action_type"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                if (type in setOf("action", "execute")) {
+                    if (actionType.isBlank()) {
+                        return ParseResult.Err("missing_action_type", "node $idx action_type is required")
+                    }
+                    if (knownToolNames.isNotEmpty() && actionType !in knownToolNames) {
+                        return ParseResult.Err("unknown_tool", "node $idx tool '$actionType' is not registered")
+                    }
+                    if (actionType in FORBIDDEN_ACTION_TOOLS) {
+                        return ParseResult.Err("workflow_chaining_disabled", "node $idx: '$actionType' cannot be used as an action")
+                    }
+                }
+                nodes += WorkflowNodeSpec(
+                    id = nodeId,
+                    type = type,
+                    name = no["name"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                    actionType = actionType,
+                    actionArgs = no["action_args"] as? JsonObject ?: buildJsonObject { },
+                    left = no["left"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                    right = no["right"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                    operator = no["operator"]?.jsonPrimitive?.contentOrNull ?: "EQ",
+                    logic = no["logic"]?.jsonPrimitive?.contentOrNull ?: "AND",
+                    source = no["source"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                    expression = no["expression"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                    defaultValue = no["default_value"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                    positionX = no["position"]?.jsonObject?.get("x")?.jsonPrimitive?.contentOrNull?.toFloatOrNull() ?: 0f,
+                    positionY = no["position"]?.jsonObject?.get("y")?.jsonPrimitive?.contentOrNull?.toFloatOrNull() ?: 0f,
+                )
+            }
+        }
+        val connections = mutableListOf<WorkflowConnectionSpec>()
+        obj["connections"]?.jsonArray?.let { conns ->
+            if (conns.size > 128) return ParseResult.Err("too_many_connections", "connections must be ≤ 128")
+            for ((idx, el) in conns.withIndex()) {
+                val co = el as? JsonObject
+                    ?: return ParseResult.Err("bad_connection_shape", "connection $idx is not an object")
+                val source = co["source_node_id"]?.jsonPrimitive?.contentOrNull
+                    ?: return ParseResult.Err("missing_source", "connection $idx missing source_node_id")
+                val target = co["target_node_id"]?.jsonPrimitive?.contentOrNull
+                    ?: return ParseResult.Err("missing_target", "connection $idx missing target_node_id")
+                connections += WorkflowConnectionSpec(
+                    id = co["id"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                    sourceNodeId = source,
+                    targetNodeId = target,
+                    condition = co["condition"]?.jsonPrimitive?.contentOrNull,
+                )
+            }
+        }
+        val actionsArr = obj["actions"]?.jsonArray ?: buildJsonArray { }
+        if (actionsArr.isEmpty() && nodes.isEmpty()) {
+            return ParseResult.Err("empty_actions", "actions or nodes must be non-empty")
         }
         if (actionsArr.size > WorkflowConstants.MAX_ACTIONS) {
             return ParseResult.Err(
@@ -257,6 +315,8 @@ object WorkflowJson {
                         ?.jsonPrimitive
                         ?.contentOrNull
                         ?.takeIf { it.isNotBlank() },
+                nodes = nodes,
+                connections = connections,
             ),
         )
     }
@@ -290,6 +350,55 @@ object WorkflowJson {
                         }
                     },
                 )
+                if (definition.nodes.isNotEmpty()) {
+                    put(
+                        "nodes",
+                        buildJsonArray {
+                            for (n in definition.nodes) {
+                                add(
+                                    buildJsonObject {
+                                        put("id", JsonPrimitive(n.id))
+                                        put("type", JsonPrimitive(n.type))
+                                        if (n.name.isNotBlank()) put("name", JsonPrimitive(n.name))
+                                        if (n.actionType.isNotBlank()) put("action_type", JsonPrimitive(n.actionType))
+                                        if (n.actionArgs.isNotEmpty()) put("action_args", n.actionArgs)
+                                        if (n.left.isNotBlank()) put("left", JsonPrimitive(n.left))
+                                        if (n.right.isNotBlank()) put("right", JsonPrimitive(n.right))
+                                        put("operator", JsonPrimitive(n.operator))
+                                        put("logic", JsonPrimitive(n.logic))
+                                        if (n.source.isNotBlank()) put("source", JsonPrimitive(n.source))
+                                        if (n.expression.isNotBlank()) put("expression", JsonPrimitive(n.expression))
+                                        if (n.defaultValue.isNotBlank()) put("default_value", JsonPrimitive(n.defaultValue))
+                                        put(
+                                            "position",
+                                            buildJsonObject {
+                                                put("x", JsonPrimitive(n.positionX))
+                                                put("y", JsonPrimitive(n.positionY))
+                                            },
+                                        )
+                                    },
+                                )
+                            }
+                        },
+                    )
+                }
+                if (definition.connections.isNotEmpty()) {
+                    put(
+                        "connections",
+                        buildJsonArray {
+                            for (c in definition.connections) {
+                                add(
+                                    buildJsonObject {
+                                        if (c.id.isNotBlank()) put("id", JsonPrimitive(c.id))
+                                        put("source_node_id", JsonPrimitive(c.sourceNodeId))
+                                        put("target_node_id", JsonPrimitive(c.targetNodeId))
+                                        if (c.condition != null) put("condition", JsonPrimitive(c.condition))
+                                    },
+                                )
+                            }
+                        },
+                    )
+                }
                 put("cooldown_seconds", JsonPrimitive(definition.cooldownSeconds))
                 if (definition.maxRunsPerDay != null) {
                     put("max_runs_per_day", JsonPrimitive(definition.maxRunsPerDay))
@@ -325,15 +434,49 @@ object WorkflowJson {
             (obj["conditions"]?.jsonArray ?: buildJsonArray { }).mapNotNull { el ->
                 (el as? JsonObject)?.let { (decodeCondition(it, lenient) as? DecodeOk)?.value as? ConditionSpec }
             }
+        val nodes =
+            (obj["nodes"]?.jsonArray ?: buildJsonArray { }).mapNotNull { el ->
+                val no = el as? JsonObject ?: return@mapNotNull null
+                val nodeId = no["id"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+                val type = no["type"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+                WorkflowNodeSpec(
+                    id = nodeId,
+                    type = type,
+                    name = no["name"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                    actionType = no["action_type"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                    actionArgs = no["action_args"] as? JsonObject ?: buildJsonObject { },
+                    left = no["left"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                    right = no["right"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                    operator = no["operator"]?.jsonPrimitive?.contentOrNull ?: "EQ",
+                    logic = no["logic"]?.jsonPrimitive?.contentOrNull ?: "AND",
+                    source = no["source"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                    expression = no["expression"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                    defaultValue = no["default_value"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                    positionX = no["position"]?.jsonObject?.get("x")?.jsonPrimitive?.contentOrNull?.toFloatOrNull() ?: 0f,
+                    positionY = no["position"]?.jsonObject?.get("y")?.jsonPrimitive?.contentOrNull?.toFloatOrNull() ?: 0f,
+                )
+            }
+        val connections =
+            (obj["connections"]?.jsonArray ?: buildJsonArray { }).mapNotNull { el ->
+                val co = el as? JsonObject ?: return@mapNotNull null
+                val source = co["source_node_id"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+                val target = co["target_node_id"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+                WorkflowConnectionSpec(
+                    id = co["id"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                    sourceNodeId = source,
+                    targetNodeId = target,
+                    condition = co["condition"]?.jsonPrimitive?.contentOrNull,
+                )
+            }
         val actions =
-            (obj["actions"]?.jsonArray ?: return null).mapNotNull { el ->
+            (obj["actions"]?.jsonArray ?: buildJsonArray { }).mapNotNull { el ->
                 val ao = el as? JsonObject ?: return@mapNotNull null
                 val toolName = ao["tool"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
                 val args = ao["args"] as? JsonObject ?: buildJsonObject { }
                 val timeout = ao["timeout_seconds"]?.jsonPrimitive?.intOrNull ?: 60
                 WorkflowAction(tool = toolName, args = args, timeoutSeconds = timeout)
             }
-        if (actions.isEmpty()) return null
+        if (actions.isEmpty() && nodes.isEmpty()) return null
         val cooldown = obj["cooldown_seconds"]?.jsonPrimitive?.intOrNull ?: 0
         val maxRunsPerDay = obj["max_runs_per_day"]?.jsonPrimitive?.intOrNull
         val id =
@@ -359,6 +502,8 @@ object WorkflowJson {
                     ?.jsonPrimitive
                     ?.contentOrNull
                     ?.takeIf { it.isNotBlank() },
+            nodes = nodes,
+            connections = connections,
         )
     }
 

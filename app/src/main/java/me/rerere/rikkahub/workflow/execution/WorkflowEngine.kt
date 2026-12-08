@@ -67,6 +67,7 @@ class WorkflowEngine(
     private val contextProvider: ContextProvider,
     private val actionRunner: WorkflowActionRunner,
 ) {
+    private val graphRunner = WorkflowGraphRunner(actionRunner)
 
     /**
      * [LocalTools] is resolved lazily via Koin to break the construction cycle:
@@ -267,7 +268,11 @@ class WorkflowEngine(
         // Execute the action sequence. ActionRunner enforces per-action timeout +
         // HARDLINE + headless authorisation (unauthorised actions are skipped
         // and named in the summary; all-skipped fires record FAILED).
-        val result = actionRunner.run(def.actions, tools)
+        val result = if (def.nodes.isNotEmpty()) {
+            graphRunner.run(def.nodes, def.connections, tools)
+        } else {
+            actionRunner.run(def.actions, tools)
+        }
         val status = if (result.success) WorkflowRunStatus.SUCCESS else WorkflowRunStatus.FAILED
         return persistAndReturn(workflowId, firedAtMs, started, status, result.error, result.summary, ledgerId)
     }
