@@ -5,11 +5,24 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/ioctl.h>
+#include <sys/syscall.h>
 #include <sys/types.h>
 #include <sys/wait.h>
 #include <termios.h>
 #include <unistd.h>
 #include <vector>
+
+// fork() 会复制 App 进程的所有 fd，子进程 exec 后这些 fd 会继续存在：
+// root shell 可以通过 /proc/self/fd 读写 App 的数据库、DataStore、网络 socket。
+// 关闭 3 以上的全部 fd，优先用 close_range，老内核退回逐个 close。
+static void close_inherited_fds() {
+#if defined(SYS_close_range)
+    if (syscall(SYS_close_range, 3, ~0U, 0) == 0) return;
+#endif
+    long max_fd = sysconf(_SC_OPEN_MAX);
+    int limit = (max_fd > 0 && max_fd <= (1 << 20)) ? static_cast<int>(max_fd) : 1024;
+    for (int fd = 3; fd < limit; ++fd) close(fd);
+}
 
 #define LOG_TAG "RikkaTermuxJni"
 
@@ -112,6 +125,7 @@ Java_com_termux_terminal_JNI_createSubprocess(
         dup2(slave, STDERR_FILENO);
         if (slave > STDERR_FILENO) close(slave);
         close(master);
+        close_inherited_fds();
 
         if (working_dir != nullptr && working_dir[0] != '\0') {
             chdir(working_dir);

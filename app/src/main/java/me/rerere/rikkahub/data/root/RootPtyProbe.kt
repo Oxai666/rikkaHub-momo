@@ -55,9 +55,17 @@ object RootPtyProbe {
             session.finishIfRunning()
             // App 进程通常没有权限 SIGKILL root 子进程；再用 root 杀一次整个 session。
             if (session.isRunning && pid > 0) {
-                RootShell.exec("kill -9 -$pid 2>/dev/null || true", 4_000)
+                // TERM first, then KILL. The child is a session leader after setsid(), so the
+                // negative pid targets the whole root shell process group.
+                RootShell.exec(
+                    "kill -TERM -$pid 2>/dev/null; sleep 0.2; kill -KILL -$pid 2>/dev/null || true",
+                    4_000,
+                )
             }
-            delay(500)
+            val waitUntil = SystemClock.elapsedRealtime() + 3_000
+            while (session.isRunning && SystemClock.elapsedRealtime() < waitUntil) {
+                delay(50)
+            }
             exit = if (session.isRunning) "running" else session.exitStatus.toString()
         }
         buildString {
