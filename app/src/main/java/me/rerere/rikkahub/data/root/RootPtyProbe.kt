@@ -1,10 +1,12 @@
 package me.rerere.rikkahub.data.root
 
+import android.content.Context
 import android.os.SystemClock
 import android.util.Log
 import com.termux.terminal.RootPtyTransport
 import com.termux.terminal.TerminalSession
 import com.termux.terminal.TerminalSessionClient
+import me.rerere.rikkahub.service.RootPtyForegroundService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -20,7 +22,7 @@ object RootPtyProbe {
     private const val ROWS = 24
     private const val MAX_OUTPUT_CHARS = 8 * 1024
 
-    suspend fun run(timeoutMs: Long = 15_000): String = withContext(Dispatchers.Main.immediate) {
+    suspend fun run(context: Context, timeoutMs: Long = 15_000): String = withContext(Dispatchers.Main.immediate) {
         val invocation = RootShell.ptyInvocation()
             ?: return@withContext "su not found: ${RootPreferences.suCommand()}"
         val client = ProbeClient()
@@ -31,6 +33,8 @@ object RootPtyProbe {
             buildEnv(),
         )
         val session = TerminalSession(transport, 2_000, client)
+        val serviceSessionId = "probe-${System.currentTimeMillis()}"
+        RootPtyForegroundService.acquire(context, serviceSessionId, "root probe")
         val startedAt = SystemClock.elapsedRealtime()
         var finalScreen = ""
         var exit = "running"
@@ -67,6 +71,7 @@ object RootPtyProbe {
                 delay(50)
             }
             exit = if (session.isRunning) "running" else session.exitStatus.toString()
+            RootPtyForegroundService.release(context, serviceSessionId)
         }
         buildString {
             append("$ ")

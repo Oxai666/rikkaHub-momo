@@ -2393,3 +2393,8 @@
   <string name="setting_display_page_chat_scroll_mode_pin">Pin my message</string>
   <string name="setting_display_page_chat_scroll_mode_follow">Follow reply</string>
 </resources>
+
+  <string name="root_pty_notification_channel">Root terminal</string>
+  <string name="root_pty_notification_channel_desc">Keeps interactive root shell sessions alive</string>
+  <string name="root_pty_notification_title">Root terminal running</string>
+  <string name="root_pty_notification_stop">Stop</string>

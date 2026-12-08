@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -65,6 +66,7 @@ import me.rerere.rikkahub.ui.theme.CustomColors
 @Composable
 fun SettingRootPage() {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     var probing by remember { mutableStateOf(true) }
@@ -207,7 +209,7 @@ fun SettingRootPage() {
                     scope.launch {
                         ptyTestRunning = true
                         try {
-                            ptyTestOutput = RootPtyProbe.run()
+                            ptyTestOutput = RootPtyProbe.run(context)
                         } finally {
                             ptyTestRunning = false
                         }

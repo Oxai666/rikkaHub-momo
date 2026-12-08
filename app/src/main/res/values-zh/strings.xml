@@ -2395,3 +2395,8 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="setting_display_page_chat_scroll_mode_pin">置顶我的消息</string>
   <string name="setting_display_page_chat_scroll_mode_follow">跟随回复</string>
 </resources>
+
+  <string name="root_pty_notification_channel">Root 终端</string>
+  <string name="root_pty_notification_channel_desc">保持交互式 root shell 会话存活</string>
+  <string name="root_pty_notification_title">Root 终端运行中</string>
+  <string name="root_pty_notification_stop">结束</string>
