@@ -6,8 +6,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -274,6 +277,7 @@ private data class Category(
     val color: Color,
 )
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ContextUsageOverlay(
     usage: ContextUsage,
@@ -301,7 +305,6 @@ fun ContextUsageOverlay(
         Category(stringResource(R.string.context_meter_conversation), usage.breakdown.conversation, palette[7]),
     )
     val trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
-    val markerColor = MaterialTheme.colorScheme.onSurface
 
     Box(
         modifier = Modifier
@@ -321,117 +324,78 @@ fun ContextUsageOverlay(
         ) {
             Column(
                 modifier = Modifier.padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text(
-                    text = stringResource(R.string.context_meter_title),
-                    style = MaterialTheme.typography.titleMedium,
-                )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = stringResource(R.string.context_meter_used_short, usage.usedPercent),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    Spacer(Modifier.weight(1f))
-                    Text(
                         text = stringResource(
-                            R.string.context_meter_tokens_summary,
+                            R.string.context_meter_used,
                             usage.used.formatNumber(),
                             usage.total.formatNumber(),
                         ),
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        text = stringResource(
+                            R.string.context_meter_used_percent,
+                            usage.usedPercent,
+                        ),
+                        style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Text(
-                    text = stringResource(
-                        R.string.context_meter_compaction_threshold,
-                        usage.threshold.formatNumber(),
-                        usage.thresholdPercent,
-                    ),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
 
-                Canvas(
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(8.dp)
+                        .height(18.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(trackColor),
                 ) {
-                    val gap = 2.dp.toPx()
-                    val radius = CornerRadius(size.height / 2)
-                    val visible = categories.mapIndexedNotNull { index, category ->
-                        if (category.tokens > 0) Triple(index, category.tokens, category.color) else null
+                    categories.forEach { category ->
+                        if (category.tokens > 0) {
+                            Spacer(
+                                Modifier
+                                    .weight(category.tokens.toFloat())
+                                    .fillMaxHeight()
+                                    .background(category.color),
+                            )
+                        }
                     }
                     val free = (usage.total - usage.used).coerceAtLeast(0)
-                    val gaps = if (free > 0) visible.size else (visible.size - 1).coerceAtLeast(0)
-                    val available = size.width - gap * gaps
-                    var x = 0f
-                    visible.forEach { (_, tokens, color) ->
-                        if (x >= size.width) return@forEach
-                        val width = (tokens.toFloat() / usage.total * available)
-                            .coerceAtLeast(size.height)
-                        drawRoundRect(
-                            color = color,
-                            topLeft = Offset(x, 0f),
-                            size = Size(width.coerceAtMost(size.width - x), size.height),
-                            cornerRadius = radius,
-                        )
-                        x += width + gap
-                    }
-                    if (free > 0 && x < size.width) {
-                        drawRoundRect(
-                            color = trackColor,
-                            topLeft = Offset(x, 0f),
-                            size = Size(size.width - x, size.height),
-                            cornerRadius = radius,
-                        )
-                    }
-                    if (usage.threshold in 1 until usage.total) {
-                        val markerX = size.width * usage.fractionThreshold
-                        drawLine(
-                            color = markerColor,
-                            start = Offset(markerX, -2.dp.toPx()),
-                            end = Offset(markerX, size.height + 2.dp.toPx()),
-                            strokeWidth = 2.dp.toPx(),
-                        )
+                    if (free > 0) {
+                        Spacer(Modifier.weight(free.toFloat()).fillMaxHeight())
                     }
                 }
 
-                categories.forEach { category ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(10.dp)
-                                .clip(RoundedCornerShape(2.dp))
-                                .background(category.color)
-                        )
-                        Text(
-                            text = category.label,
-                            style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier
-                                .weight(1f)
-                                .padding(start = 10.dp),
-                        )
-                        Text(
-                            text = category.tokens.formatNumber(),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    categories.forEach { category ->
+                        if (category.tokens > 0) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    Modifier
+                                        .size(8.dp)
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(category.color)
+                                )
+                                Spacer(Modifier.width(5.dp))
+                                Text(
+                                    text = "${category.label} ${category.tokens.formatNumber()}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                )
+                            }
+                        }
                     }
                 }
 
                 if (usage.actualUsed > 0) {
-                    HorizontalDivider(
-                        modifier = Modifier.padding(top = 4.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                    )
                     Text(
                         text = stringResource(
                             R.string.context_meter_actual_usage,
@@ -444,10 +408,12 @@ fun ContextUsageOverlay(
                 }
 
                 if (provider != null) {
+                    HorizontalDivider(
+                        modifier = Modifier.padding(top = 4.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                    )
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 4.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
@@ -468,6 +434,15 @@ fun ContextUsageOverlay(
                             )
                         }
                     }
+                }
+
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        text = stringResource(R.string.context_meter_estimated),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
         }
