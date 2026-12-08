@@ -13,14 +13,17 @@ class WorkflowTimeWorker(
     params: WorkerParameters,
 ) : CoroutineWorker(appContext, params), KoinComponent {
     private val engine: WorkflowEngine by inject()
+    private val scheduler: WorkflowScheduler by inject()
 
     override suspend fun doWork(): Result {
         val id = inputData.getString(KEY_WORKFLOW_ID) ?: return Result.success()
         return runCatching {
             engine.fire(id)
+            scheduler.scheduleById(id)
             Result.success()
         }.getOrElse {
-            // Leave the next periodic run in place; a failed fire is recorded in workflow_runs.
+            // Still roll the schedule forward; a failed fire is recorded in workflow_runs.
+            runCatching { scheduler.scheduleById(id) }
             Result.success()
         }
     }

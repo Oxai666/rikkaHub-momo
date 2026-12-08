@@ -116,6 +116,19 @@ class RikkaHubApp : Application() {
         runCatching {
             get<me.rerere.rikkahub.workflow.trigger.WorkflowScheduler>().start()
         }.onFailure { Log.w(TAG, "startWorkflowScheduler failed", it) }
+        runCatching {
+            val filter = android.content.IntentFilter().apply {
+                addAction(android.content.Intent.ACTION_SCREEN_ON)
+                addAction(android.content.Intent.ACTION_SCREEN_OFF)
+                addAction(android.content.Intent.ACTION_BATTERY_CHANGED)
+            }
+            androidx.core.content.ContextCompat.registerReceiver(
+                this,
+                me.rerere.rikkahub.workflow.trigger.WorkflowBroadcastReceiver(),
+                filter,
+                androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
+            )
+        }.onFailure { Log.w(TAG, "registerWorkflowReceiver failed", it) }
 
         // set cursor window size to 32MB
         DatabaseUtil.setCursorWindowSize(32 * 1024 * 1024)

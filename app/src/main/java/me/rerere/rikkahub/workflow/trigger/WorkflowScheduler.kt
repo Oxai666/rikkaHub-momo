@@ -2,6 +2,8 @@ package me.rerere.rikkahub.workflow.trigger
 
 import android.content.Context
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.workDataOf
@@ -54,26 +56,52 @@ class WorkflowScheduler(
         val time = trigger.timeOfDay?.trim()?.takeIf { it.isNotBlank() }?.let {
             runCatching { LocalTime.parse(it) }.getOrNull()
         }
-        if (time == null) {
-            // Five-field cron / @every is not wired yet; leave it manual-runnable.
+        if (time != null) {
+            val now = ZonedDateTime.now()
+            var next = now.withHour(time.hour).withMinute(time.minute).withSecond(0).withNano(0)
+            if (!next.isAfter(now)) next = next.plusDays(1)
+            val delay = Duration.between(now, next).toMillis().coerceAtLeast(0)
+            val request = PeriodicWorkRequestBuilder<WorkflowTimeWorker>(24, TimeUnit.HOURS)
+                .setInitialDelay(delay, TimeUnit.MILLISECONDS)
+                .setInputData(workDataOf(WorkflowTimeWorker.KEY_WORKFLOW_ID to workflowId))
+                .addTag(workflowId)
+                .build()
+            workManager.enqueueUniquePeriodicWork(
+                workName(workflowId),
+                ExistingPeriodicWorkPolicy.UPDATE,
+                request,
+            )
+            return true
+        }
+
+        val cron = trigger.cron?.trim()?.takeIf { it.isNotBlank() }
+        val next = cron?.let { CronSchedule.next(it, ZonedDateTime.now()) }
+        if (next == null) {
             cancel(workflowId)
             return false
         }
-        val now = ZonedDateTime.now()
-        var next = now.withHour(time.hour).withMinute(time.minute).withSecond(0).withNano(0)
-        if (!next.isAfter(now)) next = next.plusDays(1)
-        val delay = Duration.between(now, next).toMillis().coerceAtLeast(0)
-        val request = PeriodicWorkRequestBuilder<WorkflowTimeWorker>(24, TimeUnit.HOURS)
+        val delay = Duration.between(ZonedDateTime.now(), next).toMillis().coerceAtLeast(0)
+        val request = OneTimeWorkRequestBuilder<WorkflowTimeWorker>()
             .setInitialDelay(delay, TimeUnit.MILLISECONDS)
             .setInputData(workDataOf(WorkflowTimeWorker.KEY_WORKFLOW_ID to workflowId))
             .addTag(workflowId)
             .build()
-        workManager.enqueueUniquePeriodicWork(
+        workManager.enqueueUniqueWork(
             workName(workflowId),
-            ExistingPeriodicWorkPolicy.UPDATE,
+            ExistingWorkPolicy.REPLACE,
             request,
         )
         return true
+    }
+
+    /** Called by the worker after a fire so a cron/one-shot schedule rolls to the next slot. */
+    suspend fun scheduleById(workflowId: String) {
+        val loaded = repository.getById(workflowId) ?: return
+        if (!loaded.entity.enabled) return
+        val trigger = loaded.definition.trigger as? TriggerSpec.TimeCron ?: return
+        if (trigger.timeOfDay.isNullOrBlank()) {
+            schedule(workflowId, loaded.definition)
+        }
     }
 
     private fun cancel(workflowId: String) {
