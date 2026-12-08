@@ -113,6 +113,9 @@ class RikkaHubApp : Application() {
             modules(appModule, viewModelModule, dataSourceModule, repositoryModule)
         }
         this.createNotificationChannel()
+        runCatching {
+            get<me.rerere.rikkahub.workflow.trigger.WorkflowScheduler>().start()
+        }.onFailure { Log.w(TAG, "startWorkflowScheduler failed", it) }
 
         // set cursor window size to 32MB
         DatabaseUtil.setCursorWindowSize(32 * 1024 * 1024)

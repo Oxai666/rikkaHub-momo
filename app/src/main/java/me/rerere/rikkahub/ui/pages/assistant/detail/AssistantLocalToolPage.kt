@@ -45,6 +45,7 @@ import me.rerere.hugeicons.stroke.Earth
 import me.rerere.hugeicons.stroke.MagicWand01
 import me.rerere.hugeicons.stroke.JavaScript
 import me.rerere.hugeicons.stroke.MessageQuestion
+import me.rerere.hugeicons.stroke.Route01
 import me.rerere.hugeicons.stroke.SmartPhone01
 import me.rerere.hugeicons.stroke.Tap01
 import me.rerere.hugeicons.stroke.VolumeHigh
@@ -349,6 +350,12 @@ private fun AssistantLocalToolContent(
                 icon = HugeIcons.ComputerTerminal01,
                 title = R.string.assistant_page_local_tools_termux_title,
                 description = R.string.assistant_page_local_tools_termux_desc,
+            )
+            toolItem(
+                option = LocalToolOption.Workflows,
+                icon = HugeIcons.Route01,
+                title = R.string.assistant_page_local_tools_workflows_title,
+                description = R.string.assistant_page_local_tools_workflows_desc,
             )
             toolItem(
                 option = LocalToolOption.SubAgents,

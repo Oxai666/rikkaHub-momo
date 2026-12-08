@@ -2444,4 +2444,19 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="context_meter_rules">规则规范</string>
   <string name="context_meter_mcp">MCP 与动态工具</string>
   <string name="context_meter_actual_usage">最近请求：%1$s（缓存 %2$s）</string>
+
+  <string name="workflows_title">工作流</string>
+  <string name="workflows_empty">还没有工作流。让助手创建一个。</string>
+  <string name="workflows_run_now">立即运行</string>
+  <string name="workflows_history">运行历史</string>
+  <string name="workflows_no_history">还没有运行记录。</string>
+  <string name="workflows_delete">删除</string>
+  <string name="workflows_delete_title">删除工作流？</string>
+  <string name="workflows_delete_message">会删除工作流及其运行历史。</string>
+
+  <string name="setting_page_workflows">工作流</string>
+  <string name="setting_page_workflows_desc">事件驱动自动化：触发器、条件与工具动作。</string>
+
+  <string name="assistant_page_local_tools_workflows_title">工作流</string>
+  <string name="assistant_page_local_tools_workflows_desc">创建事件驱动工作流：触发器、条件与工具动作。工作流在无人值守下运行，动作工具必须事先授权。</string>
 </resources>

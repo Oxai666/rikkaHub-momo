@@ -1,0 +1,114 @@
+package me.rerere.rikkahub.workflow.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.LargeFlexibleTopAppBar
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import me.rerere.rikkahub.R
+import me.rerere.rikkahub.Screen
+import me.rerere.rikkahub.ui.components.nav.BackButton
+import me.rerere.rikkahub.ui.context.LocalNavController
+import me.rerere.rikkahub.ui.theme.CustomColors
+import me.rerere.rikkahub.ui.theme.AppShapes
+import me.rerere.rikkahub.workflow.repository.WorkflowRepository
+import me.rerere.rikkahub.workflow.tools.WorkflowApprovalRenderer
+import org.koin.androidx.compose.koinViewModel
+
+@Composable
+fun WorkflowsScreen(vm: WorkflowsViewModel = koinViewModel()) {
+    val workflows by vm.workflows.collectAsStateWithLifecycle()
+    val nav = LocalNavController.current
+    val scrollBehavior =
+        androidx.compose.material3.TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+
+    Scaffold(
+        topBar = {
+            LargeFlexibleTopAppBar(
+                title = { Text(stringResource(R.string.workflows_title)) },
+                navigationIcon = { BackButton() },
+                scrollBehavior = scrollBehavior,
+                colors = CustomColors.topBarColors,
+            )
+        },
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        containerColor = CustomColors.topBarColors.containerColor,
+    ) { padding ->
+        if (workflows.isEmpty()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .padding(24.dp),
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text(
+                    text = stringResource(R.string.workflows_empty),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    top = padding.calculateTopPadding() + 8.dp,
+                    bottom = padding.calculateBottomPadding() + 16.dp,
+                    start = 16.dp,
+                    end = 16.dp,
+                ),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                items(workflows, key = { it.entity.id }) { loaded ->
+                    Surface(
+                        onClick = { nav.navigate(Screen.WorkflowDetail(loaded.entity.id)) },
+                        shape = AppShapes.CardLarge,
+                        color = CustomColors.listItemColors.containerColor,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        ListItem(
+                            colors = CustomColors.listItemColors,
+                            headlineContent = { Text(loaded.entity.name) },
+                            supportingContent = {
+                                Text(
+                                    text = summary(loaded),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    maxLines = 2,
+                                )
+                            },
+                            trailingContent = {
+                                Switch(
+                                    checked = loaded.entity.enabled,
+                                    onCheckedChange = { vm.setEnabled(loaded.entity.id, it) },
+                                )
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun summary(loaded: WorkflowRepository.Loaded): String {
+    val trigger = loaded.definition.trigger::class.simpleName ?: "manual"
+    val actions = loaded.definition.actions.size
+    return "$trigger · $actions action(s)"
+}

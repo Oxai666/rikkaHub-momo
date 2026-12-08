@@ -23,6 +23,9 @@ class LocalTools(
     private val skillManager: me.rerere.rikkahub.data.skills.SkillManager,
     private val browserPreferences: me.rerere.rikkahub.browser.BrowserPreferences,
     private val rootPtyRegistry: me.rerere.rikkahub.data.pty.RootPtySessionRegistry,
+    private val workflowRepository: me.rerere.rikkahub.workflow.repository.WorkflowRepository,
+    private val workflowEngine: me.rerere.rikkahub.workflow.execution.WorkflowEngine,
+    private val toolApprovalPreferences: me.rerere.rikkahub.data.preferences.ToolApprovalPreferences,
 ) {
     val javascriptTool by lazy { buildJavascriptTool() }
 
@@ -173,6 +176,30 @@ class LocalTools(
         }
         if (options.contains(LocalToolOption.RootPty)) {
             tools.addAll(ptyTools(rootPtyRegistry))
+        }
+        if (options.contains(LocalToolOption.Workflows)) {
+            val knownNames = tools.map { it.name }
+            val approvalSnapshot: suspend () -> me.rerere.rikkahub.data.ai.tools.ToolApprovalDefaults.HeadlessApprovalSnapshot = {
+                me.rerere.rikkahub.data.ai.tools.ToolApprovalDefaults.HeadlessApprovalSnapshot(
+                    yoloEnabled = toolApprovalPreferences.currentYolo(),
+                    alwaysAllowGrants = toolApprovalPreferences.current(),
+                )
+            }
+            tools.addAll(
+                listOf(
+                    me.rerere.rikkahub.workflow.tools.workflowCreateTool(
+                        workflowRepository, { knownNames }, invocationContext, approvalSnapshot,
+                    ),
+                    me.rerere.rikkahub.workflow.tools.workflowListTool(workflowRepository),
+                    me.rerere.rikkahub.workflow.tools.workflowGetTool(workflowRepository),
+                    me.rerere.rikkahub.workflow.tools.workflowUpdateTool(
+                        workflowRepository, { knownNames }, invocationContext, approvalSnapshot,
+                    ),
+                    me.rerere.rikkahub.workflow.tools.workflowDeleteTool(workflowRepository),
+                    me.rerere.rikkahub.workflow.tools.workflowSetEnabledTool(workflowRepository),
+                    me.rerere.rikkahub.workflow.tools.workflowRunTool(workflowEngine, workflowRepository),
+                )
+            )
         }
         if (options.contains(LocalToolOption.Shizuku)) {
             tools.addAll(shizukuTools)

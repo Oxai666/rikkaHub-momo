@@ -56,6 +56,11 @@ sealed class LocalToolOption {
     @SerialName("root_pty")
     data object RootPty : LocalToolOption()
 
+    /** workflows：LLM 通过 workflow_* 工具创建/管理事件驱动自动化。 */
+    @Serializable
+    @SerialName("workflows")
+    data object Workflows : LocalToolOption()
+
     /**
      * shizuku_exec 加上一批应用管理工具。
      *

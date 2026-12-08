@@ -2442,4 +2442,19 @@
   <string name="context_meter_rules">Rules &amp; instructions</string>
   <string name="context_meter_mcp">MCP &amp; dynamic tools</string>
   <string name="context_meter_actual_usage">Last request: %1$s (cached %2$s)</string>
+
+  <string name="workflows_title">Workflows</string>
+  <string name="workflows_empty">No workflows yet. Ask the assistant to create one.</string>
+  <string name="workflows_run_now">Run now</string>
+  <string name="workflows_history">Run history</string>
+  <string name="workflows_no_history">No runs recorded yet.</string>
+  <string name="workflows_delete">Delete</string>
+  <string name="workflows_delete_title">Delete workflow?</string>
+  <string name="workflows_delete_message">This removes the workflow and its run history.</string>
+
+  <string name="setting_page_workflows">Workflows</string>
+  <string name="setting_page_workflows_desc">Event-driven automation: trigger, conditions, and tool actions.</string>
+
+  <string name="assistant_page_local_tools_workflows_title">Workflows</string>
+  <string name="assistant_page_local_tools_workflows_desc">Create event-driven workflows with triggers, conditions, and tool actions. Workflow actions run headless and require prior authorization.</string>
 </resources>

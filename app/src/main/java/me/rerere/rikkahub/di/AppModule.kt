@@ -10,6 +10,12 @@ import me.rerere.rikkahub.data.ai.tools.ChatToolFactory
 import me.rerere.rikkahub.data.ai.tools.local.LocalTools
 import me.rerere.rikkahub.data.event.AppEventBus
 import me.rerere.rikkahub.data.pty.RootPtySessionRegistry
+import me.rerere.rikkahub.data.ai.tools.ToolApprovalDefaults
+import me.rerere.rikkahub.workflow.condition.ContextProvider
+import me.rerere.rikkahub.workflow.execution.WorkflowActionRunner
+import me.rerere.rikkahub.workflow.execution.WorkflowEngine
+import me.rerere.rikkahub.workflow.repository.WorkflowRepository
+import me.rerere.rikkahub.workflow.trigger.WorkflowScheduler
 import me.rerere.rikkahub.phoneuse.PhoneUseManager
 import me.rerere.rikkahub.service.BackgroundShellManager
 import me.rerere.rikkahub.service.ChatFloatingTracker
@@ -59,6 +65,37 @@ val appModule = module {
     }
 
     single {
+        WorkflowRepository(get(), get())
+    }
+
+    single {
+        WorkflowActionRunner {
+            val prefs: me.rerere.rikkahub.data.preferences.ToolApprovalPreferences = get()
+            ToolApprovalDefaults.HeadlessApprovalSnapshot(
+                yoloEnabled = prefs.currentYolo(),
+                alwaysAllowGrants = prefs.current(),
+            )
+        }
+    }
+
+    single {
+        WorkflowEngine(
+            repository = get(),
+            settingsStore = get(),
+            contextProvider = ContextProvider(androidContext()),
+            actionRunner = get(),
+        )
+    }
+
+    single {
+        WorkflowScheduler(
+            context = androidContext(),
+            repository = get(),
+            scope = get(),
+        )
+    }
+
+    single {
         LocalTools(
             context = get(),
             eventBus = get(),
@@ -72,6 +109,9 @@ val appModule = module {
             skillManager = get(),
             browserPreferences = get(),
             rootPtyRegistry = get(),
+            workflowRepository = get(),
+            workflowEngine = get(),
+            toolApprovalPreferences = get(),
         )
     }
 
