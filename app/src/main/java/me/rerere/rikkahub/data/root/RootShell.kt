@@ -165,6 +165,37 @@ object RootShell {
         val detail: String,
     )
 
+    /** PTY 终端启动所需的最小 argv。与应用内一次性命令共用同一套 su 模板。 */
+    data class PtyInvocation(
+        val shellPath: String,
+        val args: Array<String>,
+    ) {
+        val display: String get() = (listOf(shellPath) + args).joinToString(" ")
+    }
+
+    /**
+     * 把当前 su 模板转换成 PTY 子进程的 argv。
+     *
+     * 模板模式继续交给 /system/bin/sh 解释（和 [buildInvocation] 完全一致），
+     * 前缀模式直接 exec 解析后的 su。不要在这里另写一套模板解析。
+     */
+    fun ptyInvocation(): PtyInvocation? {
+        val raw = RootPreferences.suCommand()
+        if ("{command}" in raw) {
+            val invocation = raw.replace("{command}", shellQuote(PTY_SHELL_COMMAND))
+            return PtyInvocation("/system/bin/sh", arrayOf("-c", invocation))
+        }
+        val argv = resolveCommand() ?: return null
+        return PtyInvocation(
+            shellPath = argv.first(),
+            args = (argv.drop(1) + listOf("-c", PTY_SHELL_COMMAND)).toTypedArray(),
+        )
+    }
+
+    /** 交互式 root shell 的启动命令：先把 TERM/HOME 写死，再 exec sh。 */
+    private const val PTY_SHELL_COMMAND =
+        "export TERM=xterm-256color; export COLORTERM=truecolor; export HOME=/; exec sh"
+
     /**
      * 当前配置的可读形式：模板模式直接显示原文，前缀模式显示解析后的绝对路径。
      */

@@ -49,6 +49,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.root.RootPreferences
+import me.rerere.rikkahub.data.root.RootPtyProbe
 import me.rerere.rikkahub.data.root.RootShell
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.theme.CustomColors
@@ -70,6 +71,8 @@ fun SettingRootPage() {
     var probe by remember { mutableStateOf<RootShell.Probe?>(null) }
     var testOutput by remember { mutableStateOf<String?>(null) }
     var testRunning by remember { mutableStateOf(false) }
+    var ptyTestOutput by remember { mutableStateOf<String?>(null) }
+    var ptyTestRunning by remember { mutableStateOf(false) }
     var suCommandInput by remember { mutableStateOf(RootPreferences.suCommand()) }
     var refreshJob by remember { mutableStateOf<Job?>(null) }
 
@@ -199,8 +202,29 @@ fun SettingRootPage() {
                 }
             }
 
+            Button(
+                onClick = {
+                    scope.launch {
+                        ptyTestRunning = true
+                        try {
+                            ptyTestOutput = RootPtyProbe.run()
+                        } finally {
+                            ptyTestRunning = false
+                        }
+                    }
+                },
+                enabled = !ptyTestRunning && probe?.available == true,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+            ) {
+                Text(
+                    if (ptyTestRunning) stringResource(R.string.setting_root_test_terminal_running)
+                    else stringResource(R.string.setting_root_test_terminal)
+                )
+            }
+
             // ── 终端风格输出 ──────────────────────────────────────
-            testOutput?.let { output ->
+            (ptyTestOutput ?: testOutput)?.let { output ->
                 Text(
                     text = output,
                     style = MaterialTheme.typography.bodySmall,

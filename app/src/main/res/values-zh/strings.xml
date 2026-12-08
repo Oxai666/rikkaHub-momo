@@ -1483,6 +1483,8 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="setting_root_recheck">重新检测</string>
   <string name="setting_root_test">执行测试命令</string>
   <string name="setting_root_testing">执行中…</string>
+  <string name="setting_root_test_terminal">测试终端</string>
+  <string name="setting_root_test_terminal_running">正在测试终端…</string>
   <string name="setting_root_tool_hint">Root 可用后，助手 → 本地工具里会出现「Root 命令」开关。默认关闭，每次调用都要你批一次。</string>
     <string name="setting_virtual_screen_title">虚拟屏幕</string>
   <string name="setting_virtual_screen_start">启动</string>

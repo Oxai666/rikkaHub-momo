@@ -149,6 +149,36 @@ public final class TerminalBuffer {
         return mActiveTranscriptRows + mScreenRows;
     }
 
+    /** One visible row, with a cheap style fingerprint for screen-diff consumers. */
+    public static final class ScreenRow {
+        public final int row;
+        public final String text;
+        public final long styleHash;
+
+        ScreenRow(int row, String text, long styleHash) {
+            this.row = row;
+            this.text = text;
+            this.styleHash = styleHash;
+        }
+    }
+
+    /**
+     * Snapshot the visible screen as plain text rows. Must be called on the terminal main thread:
+     * {@link TerminalEmulator#append(byte[], int)} mutates the same rows on that thread.
+     */
+    public java.util.List<ScreenRow> snapshotVisibleRows() {
+        java.util.ArrayList<ScreenRow> rows = new java.util.ArrayList<>(mScreenRows);
+        for (int row = 0; row < mScreenRows; row++) {
+            String text = getSelectedText(0, row, mColumns, row);
+            long hash = 1125899906842597L;
+            for (int column = 0; column < mColumns; column++) {
+                hash = 31 * hash + getStyleAt(row, column);
+            }
+            rows.add(new ScreenRow(row, text, hash));
+        }
+        return rows;
+    }
+
     /**
      * Convert a row value from the public external coordinate system to our internal private coordinate system.
      *

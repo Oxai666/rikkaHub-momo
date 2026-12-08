@@ -1482,6 +1482,8 @@
   <string name="setting_root_recheck">Check again</string>
   <string name="setting_root_test">Run test command</string>
   <string name="setting_root_testing">Running…</string>
+  <string name="setting_root_test_terminal">Test terminal</string>
+  <string name="setting_root_test_terminal_running">Testing terminal…</string>
   <string name="setting_root_tool_hint">Once root is available, a "Root shell" switch appears under Assistant → Local tools. It is off by default, and every call asks for your approval.</string>
     <string name="setting_virtual_screen_title">Virtual Screen</string>
   <string name="setting_virtual_screen_start">Start</string>
