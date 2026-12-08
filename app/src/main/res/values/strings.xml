@@ -2457,4 +2457,9 @@
 
   <string name="assistant_page_local_tools_workflows_title">Workflows</string>
   <string name="assistant_page_local_tools_workflows_desc">Create event-driven workflows with triggers, conditions, and tool actions. Workflow actions run headless and require prior authorization.</string>
+
+  <string name="workflows_notification_access">Notification access is off. Notification-triggered workflows cannot fire.</string>
+  <string name="workflows_notification_access_action">Open notification access settings</string>
+
+  <string name="workflows_graph">Node graph · %1$d nodes / %2$d edges</string>
 </resources>

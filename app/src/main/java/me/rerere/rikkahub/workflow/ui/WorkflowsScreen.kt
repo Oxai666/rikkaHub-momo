@@ -15,10 +15,12 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -29,13 +31,18 @@ import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.ui.theme.AppShapes
 import me.rerere.rikkahub.workflow.repository.WorkflowRepository
-import me.rerere.rikkahub.workflow.tools.WorkflowApprovalRenderer
+import me.rerere.rikkahub.workflow.model.TriggerSpec
+import me.rerere.rikkahub.workflow.trigger.WorkflowNotificationAccess
 import org.koin.androidx.compose.koinViewModel
 
 @Composable
 fun WorkflowsScreen(vm: WorkflowsViewModel = koinViewModel()) {
     val workflows by vm.workflows.collectAsStateWithLifecycle()
     val nav = LocalNavController.current
+    val context = LocalContext.current
+    val needsNotificationAccess =
+        workflows.any { it.definition.trigger is TriggerSpec.NotificationReceived }
+    val notificationAccess = WorkflowNotificationAccess.isEnabled(context)
     val scrollBehavior =
         androidx.compose.material3.TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
@@ -76,6 +83,27 @@ fun WorkflowsScreen(vm: WorkflowsViewModel = koinViewModel()) {
                 ),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
+                if (needsNotificationAccess && !notificationAccess) {
+                    item(key = "notification-access") {
+                        Surface(
+                            shape = AppShapes.CardLarge,
+                            color = MaterialTheme.colorScheme.errorContainer,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(modifier = Modifier.padding(16.dp)) {
+                                Text(
+                                    text = stringResource(R.string.workflows_notification_access),
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                                TextButton(
+                                    onClick = { WorkflowNotificationAccess.openSettings(context) },
+                                ) {
+                                    Text(stringResource(R.string.workflows_notification_access_action))
+                                }
+                            }
+                        }
+                    }
+                }
                 items(workflows, key = { it.entity.id }) { loaded ->
                     Surface(
                         onClick = { nav.navigate(Screen.WorkflowDetail(loaded.entity.id)) },

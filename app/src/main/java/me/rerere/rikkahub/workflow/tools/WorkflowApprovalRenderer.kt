@@ -70,6 +70,23 @@ object WorkflowApprovalRenderer {
         for ((idx, action) in def.actions.withIndex()) {
             sb.appendLine("  ${idx + 1}. ${actionSummary(action)}")
         }
+        if (def.nodes.isNotEmpty()) {
+            sb.appendLine()
+            sb.appendLine("Graph:")
+            def.nodes.forEach { node ->
+                val detail = when (node.type) {
+                    "action", "execute" -> " ${node.actionType}"
+                    "condition" -> " ${node.left} ${node.operator} ${node.right}"
+                    "extract" -> " ${node.expression}"
+                    "logic" -> " ${node.logic}"
+                    else -> ""
+                }
+                sb.appendLine("  - ${node.type}: ${node.name.ifBlank { node.id }}$detail")
+            }
+            def.connections.forEach { edge ->
+                sb.appendLine("    ${edge.sourceNodeId} -> ${edge.targetNodeId}${edge.condition?.let { " [$it]" } ?: ""}")
+            }
+        }
         sb.appendLine()
         sb.appendLine(
             "Cooldown: ${
@@ -117,6 +134,16 @@ object WorkflowApprovalRenderer {
             sb.appendLine(
                 "  ${idx + 1}. <code>${escapeHtml(action.tool)}</code>(${escapeHtml(actionArgsHint(action))})",
             )
+        }
+        if (def.nodes.isNotEmpty()) {
+            sb.appendLine()
+            sb.appendLine("<b>Graph:</b>")
+            def.nodes.forEach { node ->
+                sb.appendLine("  - ${escapeHtml(node.type)}: ${escapeHtml(node.name.ifBlank { node.id })}")
+            }
+            def.connections.forEach { edge ->
+                sb.appendLine("    ${escapeHtml(edge.sourceNodeId)} -&gt; ${escapeHtml(edge.targetNodeId)}")
+            }
         }
         sb.appendLine()
         sb.appendLine(

@@ -119,6 +119,44 @@ fun WorkflowDetailScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            if (current.definition.nodes.isNotEmpty()) {
+                item {
+                    Text(
+                        text = stringResource(
+                            R.string.workflows_graph,
+                            current.definition.nodes.size,
+                            current.definition.connections.size,
+                        ),
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                    Column(
+                        modifier = Modifier.padding(top = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        current.definition.nodes.take(40).forEach { node ->
+                            Text(
+                                text = "• ${node.type} ${node.name.ifBlank { node.id }}" +
+                                    when (node.type) {
+                                        "action", "execute" -> " · ${node.actionType}"
+                                        "condition" -> " · ${node.left} ${node.operator} ${node.right}"
+                                        "extract" -> " · ${node.expression}"
+                                        "logic" -> " · ${node.logic}"
+                                        else -> ""
+                                    },
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                        current.definition.connections.take(60).forEach { edge ->
+                            Text(
+                                text = "  ${edge.sourceNodeId} → ${edge.targetNodeId}" +
+                                    (edge.condition?.let { " [$it]" } ?: ""),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
             item {
                 Text(
                     text = stringResource(R.string.workflows_history),

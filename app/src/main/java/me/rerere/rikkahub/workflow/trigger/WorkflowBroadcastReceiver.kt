@@ -3,6 +3,9 @@ package me.rerere.rikkahub.workflow.trigger
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.net.wifi.WifiManager
 import android.os.BatteryManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -45,10 +48,27 @@ class WorkflowBroadcastReceiver : BroadcastReceiver(), KoinComponent {
         if (batteryLevel != null) BatteryTransitionStore.remember(context, batteryLevel)
         if (action == Intent.ACTION_BATTERY_CHANGED && previous == null) return
 
+        val wifiState = if (action == ConnectivityManager.CONNECTIVITY_ACTION) {
+            WifiState(
+                connected = isWifiConnected(context),
+                ssid = currentWifiSsid(context),
+            )
+        } else null
+        val previousWifi = if (wifiState != null) WifiStateStore.previous(context) else null
+        if (wifiState != null) WifiStateStore.remember(context, wifiState)
+
         val workflows = repository.listEnabled()
         workflows.forEach { loaded ->
             val spec = loaded.definition.trigger
-            if (!WorkflowTriggerMatcher.matches(spec, action, batteryLevel, previous)) return@forEach
+            if (!WorkflowTriggerMatcher.matches(
+                    spec = spec,
+                    action = action,
+                    batteryLevel = batteryLevel,
+                    previousLevel = previous,
+                    wifiState = wifiState,
+                    previousWifiState = previousWifi,
+                )
+            ) return@forEach
             engine.fire(loaded.entity.id)
         }
     }
@@ -71,12 +91,53 @@ private object BatteryTransitionStore {
     }
 }
 
-object WorkflowTriggerMatcher {
+internal data class WifiState(val connected: Boolean, val ssid: String?)
+
+private object WifiStateStore {
+    private const val PREFS = "workflow_wifi"
+    private const val KEY_CONNECTED = "connected"
+    private const val KEY_SSID = "ssid"
+
+    fun previous(context: Context): WifiState? {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (!prefs.contains(KEY_CONNECTED)) return null
+        return WifiState(
+            connected = prefs.getBoolean(KEY_CONNECTED, false),
+            ssid = prefs.getString(KEY_SSID, null),
+        )
+    }
+
+    fun remember(context: Context, state: WifiState) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_CONNECTED, state.connected)
+            .putString(KEY_SSID, state.ssid)
+            .apply()
+    }
+}
+
+private fun isWifiConnected(context: Context): Boolean {
+    val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
+    val network = cm.activeNetwork ?: return false
+    val caps = cm.getNetworkCapabilities(network) ?: return false
+    return caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+}
+
+@Suppress("DEPRECATION")
+private fun currentWifiSsid(context: Context): String? {
+    val wifi = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager ?: return null
+    val raw = wifi.connectionInfo?.ssid ?: return null
+    return raw.trim().trim('"').takeIf { it.isNotBlank() && it != "<unknown ssid>" }
+}
+
+internal object WorkflowTriggerMatcher {
     fun matches(
         spec: TriggerSpec,
         action: String,
         batteryLevel: Int?,
         previousLevel: Int?,
+        wifiState: WifiState? = null,
+        previousWifiState: WifiState? = null,
     ): Boolean = when (spec) {
         TriggerSpec.BootCompleted -> action == Intent.ACTION_BOOT_COMPLETED
         TriggerSpec.PowerConnected -> action == Intent.ACTION_POWER_CONNECTED
@@ -96,6 +157,18 @@ object WorkflowTriggerMatcher {
                 previousLevel != null &&
                 previousLevel < spec.thresholdPercent &&
                 batteryLevel >= spec.thresholdPercent
+        }
+        is TriggerSpec.WifiConnected -> {
+            action == ConnectivityManager.CONNECTIVITY_ACTION &&
+                wifiState?.connected == true &&
+                previousWifiState?.connected != true &&
+                (spec.ssid.isNullOrBlank() || spec.ssid == wifiState.ssid)
+        }
+        is TriggerSpec.WifiDisconnected -> {
+            action == ConnectivityManager.CONNECTIVITY_ACTION &&
+                wifiState?.connected == false &&
+                previousWifiState?.connected == true &&
+                (spec.ssid.isNullOrBlank() || spec.ssid == previousWifiState.ssid)
         }
         else -> false
     }

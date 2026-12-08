@@ -2459,4 +2459,9 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
 
   <string name="assistant_page_local_tools_workflows_title">工作流</string>
   <string name="assistant_page_local_tools_workflows_desc">创建事件驱动工作流：触发器、条件与工具动作。工作流在无人值守下运行，动作工具必须事先授权。</string>
+
+  <string name="workflows_notification_access">通知使用权未开启，通知触发器不会工作。</string>
+  <string name="workflows_notification_access_action">打开通知使用权设置</string>
+
+  <string name="workflows_graph">节点图 · %1$d 个节点 / %2$d 条边</string>
 </resources>

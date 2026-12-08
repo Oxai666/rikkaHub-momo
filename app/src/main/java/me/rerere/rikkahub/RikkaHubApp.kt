@@ -121,6 +121,7 @@ class RikkaHubApp : Application() {
                 addAction(android.content.Intent.ACTION_SCREEN_ON)
                 addAction(android.content.Intent.ACTION_SCREEN_OFF)
                 addAction(android.content.Intent.ACTION_BATTERY_CHANGED)
+                addAction(android.net.ConnectivityManager.CONNECTIVITY_ACTION)
             }
             androidx.core.content.ContextCompat.registerReceiver(
                 this,
