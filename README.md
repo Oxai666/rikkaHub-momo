@@ -1,19 +1,40 @@
+> **Fork 声明**：本项目是 [RikkaHub](https://github.com/rikkahub/rikkahub) 的分支，按上游的 **AGPL-3.0** 发布，保留上游版权声明（见 `LICENSE` / `NOTICE`）。
+> 上游作者：[rikkahub](https://github.com/rikkahub)。上游的问题请提到上游仓库，本分支不代表上游。
+
 <div align="center">
   <img src="docs/icon.png" width="112" alt="RikkaHub momo" />
   <h1>RikkaHub momo</h1>
   <p><b>你要的聊天手感，加一个真能碰到手机的 Agent 运行时。</b></p>
-  <p>Android 8.0+ · Kotlin / Jetpack Compose · AGPL-3.0</p>
+  <p>Android 8.0+ · arm64-v8a / x86_64 · Kotlin + Jetpack Compose · AGPL-3.0</p>
 
-  [下载 APK](../../releases) · [从源码构建](#从源码构建) · [上游 RikkaHub](https://github.com/rikkahub/rikkahub) · [问题反馈](../../issues)
+  <img src="https://img.shields.io/github/v/release/Oxai666/rikkaHub-momo?style=flat-square" />
+  <img src="https://img.shields.io/github/downloads/Oxai666/rikkaHub-momo/total?style=flat-square" />
+  <img src="https://img.shields.io/badge/Material%203-Expressive-6750A4?style=flat-square" />
+
+  [下载 APK](../../releases) · [从源码构建](#从源码构建) · [常见问题](#常见问题) · [问题反馈](../../issues)
 </div>
 
 ---
 
-## 这是什么
+## 它是什么
 
-RikkaHub momo（内部代号 BDCC）是一个 Android LLM 客户端。底座用 [RikkaHub](https://github.com/rikkahub/rikkahub) 3.3.4 的模块化架构（保留 `ui`、`material3`、`web`、`terminal`、`workspace` 等十五个模块），界面语言按 [FLIT](https://github.com/54xzh/FLIT) 的思路在 3.3.4 上重写，往内加了浏览器、系统级工具与 Agent 运行时。
+一个 Android LLM 客户端。底座用 RikkaHub 3.3.4 的模块化架构（保留 `ui`、`material3`、`web`、`terminal`、`workspace` 等十五个模块），界面按 [FLIT](https://github.com/54xzh/FLIT) 的思路在 3.3.4 上重写，往内加了浏览器、系统级工具与 Agent 运行时。
 
-同类产品通常只能选一边：工具面板做得足的，聊天区像遥控器；聊天手感好的，碰不到沙盒、Shizuku、root。这一版两边都要——**19.7 万行里，一半是 agent，一半是手感。**
+同类产品通常只能选一边：工具面板做得足的，聊天区像遥控器；聊天手感好的，碰不到沙盒、Shizuku、root。这个分支两边都要——**19.7 万行里，一半是 agent，一半是手感。**
+
+## 和上游比，独特在哪
+
+每一条都标了上游有没有，避免你装完才发现「这不就是原版」：
+
+- **内置浏览器 + CDP 调试**（上游没有）：多标签、地址栏、阅读模式提取，自实现 WebSocket 帧编解码后接 Chrome DevTools Protocol，可附着页面做检查与脚本执行
+- **请求拦截与 Hook 注入**（上游没有）：命中规则可改写请求、读取响应体，事件走管线落入证据库
+- **Shizuku / root / Termux / 虚拟屏**（上游没有）：四条独立的提权与执行通道，各配偏好页
+- **Plan 模式与 Goal**（上游没有）：模型给出的计划会被解析成步骤条在对话里打勾，目标与模板跨会话跟进
+- **子代理与运行恢复**（上游没有）：`SubAgentEngine` 并行派发，`AgentRun` 落库，进程被杀后重启接着跑
+- **工具护栏**（上游没有）：硬命令拦截、凭据保护、DNS 守卫、token 预算、日志脱敏、审批白名单
+- **双层胶囊输入栏**（上游是单层圆角容器）：外层 35dp 装工具键、内层 28dp 装输入区、8dp 抬升、按压 0.85 回弹、加号 45° 旋转、空态把发送键换成模型 logo
+- **代码块收起只留标题栏**（上游是 10 行截断）：不截断也不留半行，展开就是全文
+- **设置页分区卡片**（上游是分隔线列表）：标题 + 一行副标题 + 右侧取值
 
 ## 界面
 
@@ -33,8 +54,6 @@ RikkaHub momo（内部代号 BDCC）是一个 Android LLM 客户端。底座用 
     <td align="center">密钥池 · 余额 · 胶囊保存条<br/>底部胶囊导航</td>
   </tr>
 </table>
-
-手感的几个数字：外层 **35dp** / 内层 **28dp** 的双层胶囊、**`tonalElevation 8dp`** 抬升、加号按下缩到 **0.85** 并旋转 **45°**、发送键在模型 logo 与箭头之间换脸。
 
 ## 特性
 
@@ -73,7 +92,7 @@ RikkaHub momo（内部代号 BDCC）是一个 Android LLM 客户端。底座用 
 
 ## 与上游的差异
 
-| 维度 | RikkaHub 3.3.4 | BDCC |
+| 维度 | RikkaHub 3.3.4 | 本分支 |
 |---|---|---|
 | 输入栏 | 单层圆角容器 | 双层胶囊 + 抬升 + 按压动效 |
 | 浏览器 | 外链 / WebView 页 | 内置多标签 + CDP 调试 + Hook |
@@ -85,7 +104,11 @@ RikkaHub momo（内部代号 BDCC）是一个 Android LLM 客户端。底座用 
 
 前往 [Releases](../../releases) 取最新 APK。
 
-> ⚠️ **当前 `applicationId` 与官方 RikkaHub 相同、签名不同，两者无法共存。** 安装前请备份并卸载官方版。
+- 架构：`arm64-v8a`、`x86_64`
+- 最低系统：Android 8.0（API 26）
+- 目标 SDK：37
+
+> ⚠️ **当前 `applicationId` 与官方 RikkaHub 相同、签名不同，两者无法共存。** 安装前请先备份数据并卸载官方版；逆向操作同理。
 
 ## 从源码构建
 
@@ -95,15 +118,29 @@ cd web-ui && pnpm install --frozen-lockfile && cd ..
 ./gradlew assembleGithubDebug
 ```
 
+## 常见问题
+
+**模型列表是空的？** 先在「提供商」里配好 Base URL 与密钥，再回「默认模型和提示词」选一次；模型清单随提供商刷新，不会自己出现。
+
+**MCP 服务器不显示？** 检查是否已保存并启用，STDIO 类型的服务需要工作区已绑定；配置错误会在扩展管理里标红。
+
+**提权工具报权限错误？** Shizuku 需要先在系统里启动服务并授权；root 通道需要 `su` 可用；Termux 会话依赖 Termux 本体安装。三者任一未就绪时，工具调用会被拦截而不是静默失败。
+
+**装了没反应 / 打不开？** 先确认没有和官方版同时安装——同 `applicationId` 不同签名会互相覆盖。
+
 ## 安全与免责
 
-root、Shizuku、Termux 都能改动系统状态。所有这类调用都要过审批卡片与上述闸门，但**最终授权由你决定**：不理解的命令不要放行。本仓库是个人向衍生版本，不代表上游，上游的问题请提到上游仓库。
+root、Shizuku、Termux 都能改动系统状态。所有这类调用都要过审批卡片与上述闸门，但**最终授权由你决定**：不理解的命令不要放行。本仓库是个人向衍生版本，不代表上游。
+
+## Built With
+
+Kotlin · Jetpack Compose · Material 3 Expressive · Room · Paging · Media3 · Navigation 3 · HugeIcons Compose · haze（毛玻璃）· Apache SSHD（SFTP）· bettertext（Markdown 与代码高亮）
 
 ## 致谢
 
 - [RikkaHub](https://github.com/rikkahub/rikkahub) — 架构与上游功能（AGPL-3.0）
 - [FLIT](https://github.com/54xzh/FLIT)、[LastChat](https://github.com/Cocolalilal/LastChat) — 界面语言与思路来源
-- HugeIcons Compose、material-color-utilities 移植
+- material-color-utilities 移植、HugeIcons Compose
 
 ## 许可证
 

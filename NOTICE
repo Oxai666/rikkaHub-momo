@@ -1,0 +1,17 @@
+RikkaHub momo
+=============
+
+This project is a fork of RikkaHub (https://github.com/rikkahub/rikkahub),
+licensed under the GNU Affero General Public License v3.0.
+
+Upstream copyright and license notices are preserved in LICENSE.
+The application UI language references FLIT (https://github.com/54xzh/FLIT)
+and LastChat (https://github.com/Cocolalilal/LastChat), both AGPL-3.0.
+
+Modifications in this fork include an in-app browser with CDP debugging,
+request interception and hook injection, Shizuku/root/Termux/virtual-screen
+tooling with approval guardrails, a plan/goal/sub-agent agent runtime, and a
+reworked chat shell (composer, code block, settings layout).
+
+Bundled third-party components keep their own licenses; see the dependency
+declarations under gradle/libs.versions.toml and the module LICENSE files.
