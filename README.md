@@ -1,6 +1,6 @@
 <div align="center">
   <img src="docs/icon.png" width="96" alt="BDCC" />
-  <h1>BDCC</h1>
+  <h1>RikkaHub momo</h1>
   <p><b>你要的聊天手感，加一个真能碰到手机的 Agent 运行时。</b></p>
   <p>Android 8.0+ · Kotlin / Jetpack Compose · AGPL-3.0</p>
 
