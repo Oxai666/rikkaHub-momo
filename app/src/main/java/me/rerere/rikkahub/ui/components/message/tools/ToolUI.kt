@@ -157,6 +157,7 @@ fun DefaultToolPreview(
             HighlightCodeBlock(
                 code = JsonInstantPretty.encodeToString(context.arguments),
                 language = "json",
+                initiallyExpanded = true,
                 style = TextStyle(fontSize = 10.sp, lineHeight = 12.sp)
             )
         }
@@ -176,6 +177,7 @@ fun DefaultToolPreview(
                                     )
                                 }.getOrElse { part.text },
                                 language = "json",
+                                initiallyExpanded = true,
                                 style = TextStyle(fontSize = 10.sp, lineHeight = 12.sp)
                             )
 

@@ -285,6 +285,7 @@ private fun FileContentPreview(path: String?, code: String) {
         HighlightCodeBlock(
             code = code,
             language = languageOf(path),
+            initiallyExpanded = true,
             modifier = Modifier.fillMaxWidth(),
         )
     }
@@ -397,6 +398,7 @@ object ShellToolUI : ToolUIRenderer {
             HighlightCodeBlock(
                 code = if (cwd.isNullOrBlank()) command else "# cwd: $cwd\n$command",
                 language = "bash",
+                initiallyExpanded = true,
                 modifier = Modifier.fillMaxWidth(),
             )
             content.getStringContent("taskId")?.let { BackgroundTaskPreviewLog(it) }
@@ -405,6 +407,7 @@ object ShellToolUI : ToolUIRenderer {
                 HighlightCodeBlock(
                     code = stdout,
                     language = "plaintext",
+                    initiallyExpanded = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -417,6 +420,7 @@ object ShellToolUI : ToolUIRenderer {
                 HighlightCodeBlock(
                     code = stderr,
                     language = "plaintext",
+                    initiallyExpanded = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
