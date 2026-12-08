@@ -82,6 +82,7 @@ class RootPtySessionRegistry(
         val lastHashes: MutableMap<Int, Long> = mutableMapOf(),
     )
 
+    val auditLog = RootPtyAuditLog(context)
     private val sessions = linkedMapOf<String, Entry>()
     private var nextId = 1
     private val _infos = MutableStateFlow<List<Info>>(emptyList())
@@ -153,6 +154,7 @@ class RootPtySessionRegistry(
         )
         publish()
         RootPtyForegroundService.acquire(context, id, "root")
+        auditLog.append("open", id, "kind=root cols=$safeCols rows=$safeRows cwd=${cwd ?: "/"}")
         OpenResult(info = info, screen = screen.take(8 * 1024), promptSeen = screen.isNotBlank())
     }
 
@@ -183,6 +185,11 @@ class RootPtySessionRegistry(
             if (bytes.isEmpty()) return@withContext WriteResult(0)
             entry.session.write(bytes, 0, bytes.size)
             entry.lastReadAtMillis = System.currentTimeMillis()
+            auditLog.append(
+                "write",
+                id,
+                if (!data.isNullOrEmpty()) "data(${bytes.size})=$data" else "keys=$keys",
+            )
             WriteResult(bytes.size)
         }
 
@@ -243,6 +250,7 @@ class RootPtySessionRegistry(
         }
         val exitCode = if (entry.session.isRunning) null else entry.session.exitStatus
         RootPtyForegroundService.release(context, id)
+        auditLog.append("close", id, "exit=${exitCode ?: "running"}")
         CloseResult(closed = !entry.session.isRunning, exitCode = exitCode)
     }
 

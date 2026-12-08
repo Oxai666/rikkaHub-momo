@@ -2413,4 +2413,7 @@
 
   <string name="assistant_page_local_tools_root_pty_title">Root PTY terminal</string>
   <string name="assistant_page_local_tools_root_pty_desc">Persistent interactive root shell over a PTY. Only one session; pty_open asks for approval, then input is not approved per keystroke.</string>
+
+  <string name="setting_root_audit_title">Audit log (last 5)</string>
+  <string name="setting_root_audit_clear">Clear audit log</string>
 </resources>

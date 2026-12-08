@@ -23,7 +23,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.data.pty.RootPtySessionRegistry
 import me.rerere.rikkahub.RouteActivity
+import org.koin.android.ext.android.inject
 
 private const val TAG = "RootPtyFgs"
 
@@ -75,6 +77,7 @@ class RootPtyForegroundService : Service() {
     }
 
     private val sessions = linkedMapOf<String, String>()
+    private val registry: RootPtySessionRegistry by inject()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var renewJob: Job? = null
     private var isForeground = false
@@ -120,6 +123,7 @@ class RootPtyForegroundService : Service() {
             ACTION_STOP_ALL -> {
                 sessions.clear()
                 stopSelf(startId)
+                scope.launch { runCatching { registry.closeAll() } }
                 return START_NOT_STICKY
             }
 

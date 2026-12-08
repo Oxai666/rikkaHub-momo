@@ -2415,4 +2415,7 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
 
   <string name="assistant_page_local_tools_root_pty_title">Root 交互终端</string>
   <string name="assistant_page_local_tools_root_pty_desc">通过 PTY 常驻的交互式 root shell。最多一个会话；打开时询问一次，之后输入不再逐条审批。</string>
+
+  <string name="setting_root_audit_title">审计日志（最近 5 条）</string>
+  <string name="setting_root_audit_clear">清空审计日志</string>
 </resources>

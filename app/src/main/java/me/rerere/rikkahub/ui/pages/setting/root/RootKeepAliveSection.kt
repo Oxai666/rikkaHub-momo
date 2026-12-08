@@ -8,6 +8,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -22,6 +23,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -29,6 +31,11 @@ import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.root.RootDiagnostics
 import me.rerere.rikkahub.data.root.RootDiagnostics.PhantomLimitState
 import me.rerere.rikkahub.data.root.RootDiagnostics.PhantomLimitStatus
+import me.rerere.rikkahub.data.pty.RootPtySessionRegistry
+import org.koin.compose.koinInject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /**
  * Root 页的保活与诊断区。
@@ -45,6 +52,9 @@ fun RootKeepAliveSection(rootAvailable: Boolean) {
     var phantomBusy by remember { mutableStateOf(false) }
     var phantomMessage by remember { mutableStateOf<String?>(null) }
     val romLabel = remember { RootDiagnostics.romLabel() }
+    val registry: RootPtySessionRegistry = koinInject()
+    val auditEntries by registry.auditLog.entries.collectAsStateWithLifecycle()
+    val timeFormat = remember { SimpleDateFormat("HH:mm:ss", Locale.getDefault()) }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         batteryExempt = RootDiagnostics.isIgnoringBatteryOptimizations(context)
@@ -171,6 +181,24 @@ fun RootKeepAliveSection(rootAvailable: Boolean) {
                 fontFamily = FontFamily.Monospace,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+
+            Text(
+                text = stringResource(R.string.setting_root_audit_title),
+                style = MaterialTheme.typography.titleSmall,
+            )
+            auditEntries.takeLast(5).forEach { entry ->
+                Text(
+                    text = "${timeFormat.format(Date(entry.timestampMillis))}  ${entry.action}  ${entry.sessionId}  ${entry.detail}",
+                    style = MaterialTheme.typography.bodySmall,
+                    fontFamily = FontFamily.Monospace,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (auditEntries.isNotEmpty()) {
+                TextButton(onClick = { scope.launch { registry.auditLog.clear() } }) {
+                    Text(stringResource(R.string.setting_root_audit_clear))
+                }
+            }
         }
     }
 }
