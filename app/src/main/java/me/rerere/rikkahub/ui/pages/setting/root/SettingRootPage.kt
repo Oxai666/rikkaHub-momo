@@ -44,16 +44,21 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.data.root.RootPreferences
+import me.rerere.rikkahub.data.pty.RootPtySessionRegistry
 import me.rerere.rikkahub.data.root.RootPtyProbe
 import me.rerere.rikkahub.data.root.RootShell
 import me.rerere.rikkahub.ui.components.nav.BackButton
+import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.theme.CustomColors
+import org.koin.compose.koinInject
 
 /**
  * Root 控制台。
@@ -67,6 +72,9 @@ import me.rerere.rikkahub.ui.theme.CustomColors
 fun SettingRootPage() {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val navController = LocalNavController.current
+    val registry: RootPtySessionRegistry = koinInject()
+    val ptyInfos by registry.infos.collectAsStateWithLifecycle()
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     var probing by remember { mutableStateOf(true) }
@@ -239,6 +247,15 @@ fun SettingRootPage() {
                         .padding(14.dp)
                         .heightIn(min = 90.dp),
                 )
+            }
+
+            Button(
+                onClick = { navController.navigate(Screen.RootTerminal) },
+                enabled = ptyInfos.isNotEmpty(),
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+            ) {
+                Text(stringResource(R.string.root_terminal_open))
             }
 
             RootKeepAliveSection(rootAvailable = probe?.available == true)

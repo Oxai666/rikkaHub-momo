@@ -2418,4 +2418,21 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
 
   <string name="setting_root_audit_title">审计日志（最近 5 条）</string>
   <string name="setting_root_audit_clear">清空审计日志</string>
+
+  <string name="root_terminal_open">打开 Root 终端</string>
+  <string name="root_terminal_empty">当前没有活动的 Root PTY 会话</string>
+  <string name="root_terminal_holder_ai">AI 正在输入</string>
+  <string name="root_terminal_holder_user">用户接管中</string>
+  <string name="root_terminal_take_over">接管</string>
+  <string name="root_terminal_hand_back">交还 AI</string>
+  <string name="root_terminal_end">结束会话</string>
+  <string name="root_terminal_end_title">结束 Root 终端？</string>
+  <string name="root_terminal_end_message">会杀掉 shell 及其整个子进程组。</string>
+  <string name="root_terminal_clear">清屏</string>
+  <string name="root_terminal_paste">粘贴</string>
+
+  <string name="pty_tool_open_title">已打开 Root 终端</string>
+  <string name="pty_tool_write_title">Root 终端输入</string>
+  <string name="pty_tool_read_title">Root 终端输出</string>
+  <string name="pty_tool_close_title">已结束 Root 终端</string>
 </resources>

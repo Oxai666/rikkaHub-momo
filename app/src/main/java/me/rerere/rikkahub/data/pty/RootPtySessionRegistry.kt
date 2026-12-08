@@ -6,6 +6,7 @@ import android.util.Log
 import com.termux.terminal.RootPtyTransport
 import com.termux.terminal.TerminalSession
 import com.termux.terminal.TerminalSessionClient
+import com.termux.view.TerminalView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -264,6 +265,32 @@ class RootPtySessionRegistry(
 
     fun info(id: String): Info? = sessions[id]?.let(::infoOf)
 
+    /** The live Termux session for the full-screen terminal page. */
+    fun session(id: String): TerminalSession? = sessions[id]?.session
+
+    fun attachView(id: String, view: TerminalView) {
+        val entry = sessions[id] ?: return
+        entry.client.terminalView = view
+        view.onScreenUpdated()
+    }
+
+    fun detachView(id: String, view: TerminalView) {
+        val entry = sessions[id] ?: return
+        if (entry.client.terminalView === view) entry.client.terminalView = null
+    }
+
+    fun takeOver(id: String) {
+        val entry = sessions[id] ?: return
+        entry.client.holder = "USER"
+        publish()
+    }
+
+    fun handBackToAi(id: String) {
+        val entry = sessions[id] ?: return
+        entry.client.holder = "AI"
+        publish()
+    }
+
     private fun requireEntry(id: String): Entry =
         sessions[id] ?: throw PtyException("pty_no_session", "No such PTY session: $id")
 
@@ -353,12 +380,18 @@ class RootPtySessionRegistry(
         var finished = false
 
         @Volatile
+        var terminalView: TerminalView? = null
+
+        @Volatile
         var failureMessage: String? = null
 
         @Volatile
         var holder: String = "AI"
 
-        override fun onTextChanged(changedSession: TerminalSession) = Unit
+        override fun onTextChanged(changedSession: TerminalSession) {
+            terminalView?.onScreenUpdated()
+        }
+
         override fun onTitleChanged(changedSession: TerminalSession) = Unit
         override fun onSessionFinished(finishedSession: TerminalSession) {
             finished = true
@@ -367,8 +400,13 @@ class RootPtySessionRegistry(
         override fun onCopyTextToClipboard(session: TerminalSession, text: String) = Unit
         override fun onPasteTextFromClipboard(session: TerminalSession) = Unit
         override fun onBell(session: TerminalSession) = Unit
-        override fun onColorsChanged(session: TerminalSession) = Unit
-        override fun onTerminalCursorStateChange(state: Boolean) = Unit
+        override fun onColorsChanged(session: TerminalSession) {
+            terminalView?.invalidate()
+        }
+
+        override fun onTerminalCursorStateChange(state: Boolean) {
+            terminalView?.invalidate()
+        }
         override fun getTerminalCursorStyle(): Int = 0
         override fun logError(tag: String, message: String) {
             Log.e(tag, message)

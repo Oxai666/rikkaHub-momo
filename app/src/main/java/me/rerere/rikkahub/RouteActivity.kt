@@ -112,6 +112,7 @@ import me.rerere.rikkahub.ui.pages.mediacreation.MediaCreationPage
 import me.rerere.rikkahub.ui.pages.mediacreation.MediaCreationSessionsPage
 import me.rerere.rikkahub.ui.pages.search.SearchPage
 import me.rerere.rikkahub.ui.pages.setting.SettingAboutPage
+import me.rerere.rikkahub.ui.pages.setting.root.RootTerminalPage
 import me.rerere.rikkahub.ui.pages.setting.root.SettingRootPage
 import me.rerere.rikkahub.ui.pages.setting.SettingPreferencesPage
 import me.rerere.rikkahub.ui.pages.setting.SettingPreferencesThemePage
@@ -501,6 +502,9 @@ class RouteActivity : ComponentActivity() {
                             entry<Screen.SettingRoot> {
                                 SettingRootPage()
                             }
+                            entry<Screen.RootTerminal> {
+                                RootTerminalPage()
+                            }
 
                             entry<Screen.SettingShizuku> {
                                 me.rerere.rikkahub.ui.pages.setting.shizuku.SettingShizukuPage()
@@ -789,6 +793,8 @@ sealed interface Screen : NavKey {
     /** Root 控制台：su 命令配置、探测状态、测试按钮 */
     @Serializable
     data object SettingRoot : Screen
+
+    data object RootTerminal : Screen
 
     /** Shizuku 控制台：安装状态、授权、启动服务 */
     @Serializable
