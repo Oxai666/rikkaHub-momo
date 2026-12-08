@@ -25,6 +25,14 @@ dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
         google()
+        // Maven Central has been rate-limiting GitHub runners with HTTP 429 for Shizuku's
+        // small artifacts. Keep the mirror scoped to that group so the rest of the dependency
+        // graph still comes from the canonical repositories.
+        maven("https://maven.aliyun.com/repository/public") {
+            content {
+                includeGroup("dev.rikka.shizuku")
+            }
+        }
         mavenCentral()
         maven("https://jitpack.io")
         mavenLocal()
