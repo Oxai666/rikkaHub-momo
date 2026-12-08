@@ -91,7 +91,7 @@ val appModule = module {
         WorkflowScheduler(
             context = androidContext(),
             repository = get(),
-            scope = get(),
+            scope = get<me.rerere.rikkahub.AppScope>(),
         )
     }
 
