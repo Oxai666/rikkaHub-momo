@@ -179,16 +179,21 @@ object RootShell {
      * 模板模式继续交给 /system/bin/sh 解释（和 [buildInvocation] 完全一致），
      * 前缀模式直接 exec 解析后的 su。不要在这里另写一套模板解析。
      */
-    fun ptyInvocation(): PtyInvocation? {
+    fun ptyInvocation(cwd: String? = null): PtyInvocation? {
+        val shellCommand = if (cwd.isNullOrBlank() || cwd == "/") {
+            PTY_SHELL_COMMAND
+        } else {
+            "cd -- ${shellQuote(cwd)} || exit 1; $PTY_SHELL_COMMAND"
+        }
         val raw = RootPreferences.suCommand()
         if ("{command}" in raw) {
-            val invocation = raw.replace("{command}", shellQuote(PTY_SHELL_COMMAND))
+            val invocation = raw.replace("{command}", shellQuote(shellCommand))
             return PtyInvocation("/system/bin/sh", arrayOf("-c", invocation))
         }
         val argv = resolveCommand() ?: return null
         return PtyInvocation(
             shellPath = argv.first(),
-            args = (argv.drop(1) + listOf("-c", PTY_SHELL_COMMAND)).toTypedArray(),
+            args = (argv.drop(1) + listOf("-c", shellCommand)).toTypedArray(),
         )
     }
 

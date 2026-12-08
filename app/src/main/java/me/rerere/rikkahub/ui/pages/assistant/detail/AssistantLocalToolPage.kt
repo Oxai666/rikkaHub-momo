@@ -333,6 +333,12 @@ private fun AssistantLocalToolContent(
                 description = R.string.assistant_page_local_tools_root_shell_desc,
             )
             toolItem(
+                option = LocalToolOption.RootPty,
+                icon = HugeIcons.ComputerTerminal01,
+                title = R.string.assistant_page_local_tools_root_pty_title,
+                description = R.string.assistant_page_local_tools_root_pty_desc,
+            )
+            toolItem(
                 option = LocalToolOption.Shizuku,
                 painter = { painterResource(R.drawable.ic_shizuku) },
                 title = R.string.assistant_page_local_tools_shizuku_title,

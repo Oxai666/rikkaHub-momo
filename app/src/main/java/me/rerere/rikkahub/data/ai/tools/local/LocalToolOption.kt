@@ -51,6 +51,11 @@ sealed class LocalToolOption {
     @SerialName("root")
     data object Root : LocalToolOption()
 
+    /** root_pty：常驻交互式 root 终端，pty_open/write/read/close。 */
+    @Serializable
+    @SerialName("root_pty")
+    data object RootPty : LocalToolOption()
+
     /**
      * shizuku_exec 加上一批应用管理工具。
      *

@@ -2394,8 +2394,6 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="setting_display_page_chat_scroll_mode_desc">将你的消息固定在顶部，或跟随回复一起滚动</string>
   <string name="setting_display_page_chat_scroll_mode_pin">置顶我的消息</string>
   <string name="setting_display_page_chat_scroll_mode_follow">跟随回复</string>
-</resources>
-
   <string name="root_pty_notification_channel">Root 终端</string>
   <string name="root_pty_notification_channel_desc">保持交互式 root shell 会话存活</string>
   <string name="root_pty_notification_title">Root 终端运行中</string>
@@ -2414,3 +2412,7 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="setting_root_phantom_unsupported">Phantom Process 限制：当前系统无需处理</string>
   <string name="setting_root_phantom_failed">解除失败，root 授权可能被拒绝。</string>
   <string name="setting_root_phantom_adb_hint">也可以在电脑上执行：</string>
+
+  <string name="assistant_page_local_tools_root_pty_title">Root 交互终端</string>
+  <string name="assistant_page_local_tools_root_pty_desc">通过 PTY 常驻的交互式 root shell。最多一个会话；打开时询问一次，之后输入不再逐条审批。</string>
+</resources>

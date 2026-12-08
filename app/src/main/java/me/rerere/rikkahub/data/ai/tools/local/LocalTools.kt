@@ -22,6 +22,7 @@ class LocalTools(
     private val okHttpClient: okhttp3.OkHttpClient,
     private val skillManager: me.rerere.rikkahub.data.skills.SkillManager,
     private val browserPreferences: me.rerere.rikkahub.browser.BrowserPreferences,
+    private val rootPtyRegistry: me.rerere.rikkahub.data.pty.RootPtySessionRegistry,
 ) {
     val javascriptTool by lazy { buildJavascriptTool() }
 
@@ -169,6 +170,9 @@ class LocalTools(
         }
         if (options.contains(LocalToolOption.Root)) {
             tools.add(rootShellTool())
+        }
+        if (options.contains(LocalToolOption.RootPty)) {
+            tools.addAll(ptyTools(rootPtyRegistry))
         }
         if (options.contains(LocalToolOption.Shizuku)) {
             tools.addAll(shizukuTools)

@@ -9,6 +9,7 @@ import me.rerere.rikkahub.data.ai.ChatRequestFactory
 import me.rerere.rikkahub.data.ai.tools.ChatToolFactory
 import me.rerere.rikkahub.data.ai.tools.local.LocalTools
 import me.rerere.rikkahub.data.event.AppEventBus
+import me.rerere.rikkahub.data.pty.RootPtySessionRegistry
 import me.rerere.rikkahub.phoneuse.PhoneUseManager
 import me.rerere.rikkahub.service.BackgroundShellManager
 import me.rerere.rikkahub.service.ChatFloatingTracker
@@ -54,6 +55,10 @@ val appModule = module {
     }
 
     single {
+        RootPtySessionRegistry(androidContext())
+    }
+
+    single {
         LocalTools(
             context = get(),
             eventBus = get(),
@@ -66,6 +71,7 @@ val appModule = module {
             okHttpClient = get(),
             skillManager = get(),
             browserPreferences = get(),
+            rootPtyRegistry = get(),
         )
     }
 
