@@ -17,16 +17,12 @@ RikkaHub momo（内部代号 BDCC）是一个 Android LLM 客户端。底座用 
 
 ## 界面
 
-<!-- 截图待补：把 chat.png / input.png / settings.png 放进 docs/screenshots/ 后取消下一行注释 -->
-<!-- ![聊天页](docs/screenshots/chat.png) ![输入栏](docs/screenshots/input.png) ![设置页](docs/screenshots/settings.png) -->
+| 聊天 | 输入栏 | 设置 |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/chat.png" width="250" alt="聊天页：用户气泡、模型标识与消息工具栏" /> | <img src="docs/screenshots/input.png" width="250" alt="输入栏：双层胶囊、加号与推理胶囊，空态显示模型 logo" /> | <img src="docs/screenshots/settings.png" width="250" alt="设置页：分区卡片、标题与副标题、右侧取值" /> |
+| 用户气泡 + 模型名 + 工具栏 | 双层胶囊 + 空态换脸 | 分区卡片，不用分隔线列表 |
 
-手感不是形容词，是这几个数：
-
-- **输入栏双层胶囊**：外层 35dp 装工具键，内层 28dp 装输入区，`tonalElevation 8dp` 浮在消息之上
-- **按压有回话**：加号按下缩到 0.85、透明度 0.7（spring 0.4/400），展开时旋转 45° 变 ✕
-- **空态不摆箭头**：没有文字时右侧是模型 logo，不是一颗灰死的发送键；发送键在 logo、上箭头、停止之间换脸
-- **代码块收起即标题栏**：不截断、不留半行，展开就是全文，靠内部滚动
-- **设置页是卡片流**：标题 + 一行副标题 + 右箭头，不是分隔线列表
+手感的三个数字：外层 **35dp** / 内层 **28dp** 的双层胶囊、**`tonalElevation 8dp`** 抬升、加号按下缩到 **0.85** 并旋转 **45°**。
 
 ## 特性
 
