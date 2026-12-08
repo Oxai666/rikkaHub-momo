@@ -241,6 +241,8 @@ fun SettingRootPage() {
                 )
             }
 
+            RootKeepAliveSection(rootAvailable = probe?.available == true)
+
             Text(
                 text = stringResource(R.string.setting_root_tool_hint),
                 style = MaterialTheme.typography.bodySmall,

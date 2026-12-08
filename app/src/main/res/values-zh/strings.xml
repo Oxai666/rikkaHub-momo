@@ -2400,3 +2400,17 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="root_pty_notification_channel_desc">保持交互式 root shell 会话存活</string>
   <string name="root_pty_notification_title">Root 终端运行中</string>
   <string name="root_pty_notification_stop">结束</string>
+
+  <string name="setting_root_keepalive_title">保活与诊断</string>
+  <string name="setting_root_battery_exempt">电池优化：已豁免</string>
+  <string name="setting_root_battery_not_exempt">电池优化：未豁免，点此申请</string>
+  <string name="setting_root_oem_autostart">%1$s 自启动设置</string>
+  <string name="setting_root_phantom_query">查询子进程限制</string>
+  <string name="setting_root_phantom_remove">一键解除</string>
+  <string name="setting_root_phantom_busy">处理中…</string>
+  <string name="setting_root_phantom_removed">Phantom Process 限制：已解除</string>
+  <string name="setting_root_phantom_active">Phantom Process 限制：仍生效</string>
+  <string name="setting_root_phantom_unavailable">Phantom Process 限制：无法检测</string>
+  <string name="setting_root_phantom_unsupported">Phantom Process 限制：当前系统无需处理</string>
+  <string name="setting_root_phantom_failed">解除失败，root 授权可能被拒绝。</string>
+  <string name="setting_root_phantom_adb_hint">也可以在电脑上执行：</string>

@@ -2398,3 +2398,17 @@
   <string name="root_pty_notification_channel_desc">Keeps interactive root shell sessions alive</string>
   <string name="root_pty_notification_title">Root terminal running</string>
   <string name="root_pty_notification_stop">Stop</string>
+
+  <string name="setting_root_keepalive_title">Keep-alive & diagnostics</string>
+  <string name="setting_root_battery_exempt">Battery optimization: exempt</string>
+  <string name="setting_root_battery_not_exempt">Battery optimization: not exempt, tap to request</string>
+  <string name="setting_root_oem_autostart">%1$s autostart settings</string>
+  <string name="setting_root_phantom_query">Check child-process limit</string>
+  <string name="setting_root_phantom_remove">Remove limit</string>
+  <string name="setting_root_phantom_busy">Working…</string>
+  <string name="setting_root_phantom_removed">Phantom process limit: removed</string>
+  <string name="setting_root_phantom_active">Phantom process limit: still active</string>
+  <string name="setting_root_phantom_unavailable">Phantom process limit: unavailable</string>
+  <string name="setting_root_phantom_unsupported">Phantom process limit: not needed on this Android version</string>
+  <string name="setting_root_phantom_failed">Failed to remove the limit. Root permission may have been denied.</string>
+  <string name="setting_root_phantom_adb_hint">You can also run this from a computer:</string>
