@@ -794,6 +794,7 @@ sealed interface Screen : NavKey {
     @Serializable
     data object SettingRoot : Screen
 
+    @Serializable
     data object RootTerminal : Screen
 
     /** Shizuku 控制台：安装状态、授权、启动服务 */
