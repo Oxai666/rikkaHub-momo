@@ -3,11 +3,17 @@ package me.rerere.rikkahub.workflow.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
@@ -15,26 +21,37 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.ui.theme.AppShapes
+import me.rerere.rikkahub.workflow.model.WorkflowAction
+import me.rerere.rikkahub.workflow.model.WorkflowDefinition
 import me.rerere.rikkahub.workflow.repository.WorkflowRepository
 import me.rerere.rikkahub.workflow.model.TriggerSpec
 import me.rerere.rikkahub.workflow.trigger.WorkflowAppMonitor
@@ -47,6 +64,8 @@ fun WorkflowsScreen(vm: WorkflowsViewModel = koinViewModel()) {
     val nav = LocalNavController.current
     val context = LocalContext.current
     var accessTick by remember { mutableIntStateOf(0) }
+    var showCreate by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     val locationPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { accessTick++ }
@@ -84,6 +103,13 @@ fun WorkflowsScreen(vm: WorkflowsViewModel = koinViewModel()) {
         },
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = CustomColors.topBarColors.containerColor,
+        floatingActionButton = {
+            ExtendedFloatingActionButton(
+                onClick = { showCreate = true },
+                icon = { Icon(Icons.Rounded.Add, contentDescription = null) },
+                text = { Text(stringResource(R.string.workflows_create)) },
+            )
+        },
     ) { padding ->
         if (workflows.isEmpty()) {
             Column(
@@ -92,12 +118,19 @@ fun WorkflowsScreen(vm: WorkflowsViewModel = koinViewModel()) {
                     .padding(padding)
                     .padding(24.dp),
                 verticalArrangement = Arrangement.Center,
+                horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
             ) {
                 Text(
                     text = stringResource(R.string.workflows_empty),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                Button(
+                    onClick = { showCreate = true },
+                    modifier = Modifier.padding(top = 16.dp),
+                ) {
+                    Text(stringResource(R.string.workflows_create))
+                }
             }
         } else {
             LazyColumn(
@@ -212,10 +245,136 @@ fun WorkflowsScreen(vm: WorkflowsViewModel = koinViewModel()) {
             }
         }
     }
+
+    if (showCreate) {
+        CreateWorkflowDialog(
+            onDismiss = { showCreate = false },
+            onCreate = { definition ->
+                scope.launch {
+                    vm.save(definition)
+                    showCreate = false
+                }
+            },
+        )
+    }
 }
 
 private fun summary(loaded: WorkflowRepository.Loaded): String {
     val trigger = loaded.definition.trigger::class.simpleName ?: "manual"
-    val actions = loaded.definition.actions.size + loaded.definition.nodes.size
-    return "$trigger · $actions step(s)"
+    val steps = loaded.definition.actions.size + loaded.definition.nodes.size
+    return "$trigger · $steps step(s)"
+}
+
+@Composable
+private fun CreateWorkflowDialog(
+    onDismiss: () -> Unit,
+    onCreate: (WorkflowDefinition) -> Unit,
+) {
+    var name by remember { mutableStateOf("") }
+    var daily by remember { mutableStateOf(false) }
+    var time by remember { mutableStateOf("08:00") }
+    var tool by remember { mutableStateOf("get_time_info") }
+    var args by remember { mutableStateOf("{}") }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.workflows_create)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text(stringResource(R.string.workflows_create_name)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = !daily,
+                        onClick = { daily = false },
+                        label = { Text(stringResource(R.string.workflows_create_manual)) },
+                    )
+                    FilterChip(
+                        selected = daily,
+                        onClick = { daily = true },
+                        label = { Text(stringResource(R.string.workflows_create_daily)) },
+                    )
+                }
+                if (daily) {
+                    OutlinedTextField(
+                        value = time,
+                        onValueChange = { time = it },
+                        label = { Text(stringResource(R.string.workflows_create_time)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                OutlinedTextField(
+                    value = tool,
+                    onValueChange = { tool = it },
+                    label = { Text(stringResource(R.string.workflows_create_tool)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = args,
+                    onValueChange = { args = it },
+                    label = { Text(stringResource(R.string.workflows_create_args)) },
+                    minLines = 2,
+                    modifier = Modifier.fillMaxWidth(),
+                    textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                )
+                error?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    if (name.isBlank()) {
+                        error = "name is required"
+                        return@TextButton
+                    }
+                    if (tool.isBlank()) {
+                        error = "tool is required"
+                        return@TextButton
+                    }
+                    if (daily && runCatching { java.time.LocalTime.parse(time) }.isFailure) {
+                        error = "time must be HH:mm"
+                        return@TextButton
+                    }
+                    val parsed = runCatching { Json.parseToJsonElement(args) as? JsonObject }
+                        .getOrNull()
+                    if (parsed == null) {
+                        error = "args must be a JSON object"
+                        return@TextButton
+                    }
+                    onCreate(
+                        WorkflowDefinition(
+                            id = java.util.UUID.randomUUID().toString(),
+                            name = name.trim(),
+                            enabled = true,
+                            trigger = if (daily) {
+                                TriggerSpec.TimeCron(timeOfDay = time.trim())
+                            } else {
+                                TriggerSpec.Manual
+                            },
+                            actions = listOf(
+                                WorkflowAction(
+                                    tool = tool.trim(),
+                                    args = parsed,
+                                    timeoutSeconds = 60,
+                                ),
+                            ),
+                        ),
+                    )
+                },
+            ) { Text(stringResource(R.string.workflows_create_confirm)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }
+        },
+    )
 }

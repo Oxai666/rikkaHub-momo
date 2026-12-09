@@ -2488,4 +2488,13 @@
 
   <string name="workflows_canvas_undo">Undo</string>
   <string name="workflows_canvas_redo">Redo</string>
+
+  <string name="workflows_create">New workflow</string>
+  <string name="workflows_create_name">Name</string>
+  <string name="workflows_create_manual">Manual</string>
+  <string name="workflows_create_daily">Daily</string>
+  <string name="workflows_create_time">Time (HH:mm)</string>
+  <string name="workflows_create_tool">Tool</string>
+  <string name="workflows_create_args">Args JSON</string>
+  <string name="workflows_create_confirm">Create</string>
 </resources>

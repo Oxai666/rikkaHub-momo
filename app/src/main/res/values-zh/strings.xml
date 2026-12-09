@@ -2490,4 +2490,13 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
 
   <string name="workflows_canvas_undo">撤销</string>
   <string name="workflows_canvas_redo">重做</string>
+
+  <string name="workflows_create">新建工作流</string>
+  <string name="workflows_create_name">名称</string>
+  <string name="workflows_create_manual">手动</string>
+  <string name="workflows_create_daily">每天</string>
+  <string name="workflows_create_time">时间（HH:mm）</string>
+  <string name="workflows_create_tool">工具</string>
+  <string name="workflows_create_args">参数 JSON</string>
+  <string name="workflows_create_confirm">创建</string>
 </resources>
