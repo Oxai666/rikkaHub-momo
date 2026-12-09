@@ -96,11 +96,17 @@ fun workflowCreateTool(
 
             OPTIONAL GRAPH (Operit-compatible): instead of actions you may pass
             nodes + connections. Node: { id, type: action|condition|logic|extract,
-            action_type, action_args, left, right, operator, logic, source, expression,
-            default_value }. Connection: { source_node_id, target_node_id,
-            condition: success|error|true|false|<regex> }. Nodes with no incoming edge
-            run first; {{node_id}} placeholders in action_args are replaced by the source
-            node output. Graph mode ignores actions when nodes is non-empty.
+            name, action_type, action_args, left, right, operator, logic, source,
+            expression, default_value, position: {x,y} }. Connection: { id,
+            source_node_id, target_node_id, condition: success|error|true|false|<regex> }.
+            Nodes with no incoming edge run first; {{node_id}} placeholders in action_args
+            are replaced by the source node output. Graph mode ignores actions when nodes
+            is non-empty. Example:
+            nodes=[{id:"a",type:"action",name:"Search",action_type:"search_web",
+            action_args:{query:"news"},position:{x:48,y:72}},
+            {id:"b",type:"action",name:"Notify",action_type:"send_notification",
+            action_args:{message:"{{a}}"},position:{x:300,y:72}}],
+            connections=[{source_node_id:"a",target_node_id:"b",condition:"success"}].
             """.trimIndent(),
         parameters = {
             InputSchema.Obj(
@@ -235,8 +241,9 @@ fun workflowGetTool(repository: WorkflowRepository): Tool =
         name = "workflow_get",
         description =
             """
-            Fetch the full definition of one workflow plus its last 10 runs. Use this when the
-            user asks to inspect or edit a specific workflow.
+            Fetch the full definition of one workflow plus its last 10 runs. The definition
+            includes nodes + connections for canvas workflows; use it before workflow_update
+            when the user asks to edit the canvas.
             """.trimIndent().replace("\n", " "),
         parameters = {
             InputSchema.Obj(
@@ -308,11 +315,11 @@ fun workflowUpdateTool(
         description =
             """
             Replace an existing workflow's full definition. The id field must match an existing
-            workflow; otherwise the call is rejected. Same trigger / condition / action schema
-            as workflow_create — see that tool's description for the full enumeration of
-            supported trigger types (time_cron, wifi_*, bluetooth_*, headphones_*, power_*,
-            battery_*, geofence_*, app_*, notification_received, boot_completed, screen_*,
-            manual) and condition types.
+            workflow; otherwise the call is rejected. Same trigger / condition / action / graph
+            schema as workflow_create — use nodes + connections to edit the canvas, or actions
+            for a linear workflow. See workflow_create for the full trigger/condition list and
+            the node/connection example. Use workflow_get first, modify only the needed parts,
+            then send the complete definition back.
             """.trimIndent().replace("\n", " "),
         parameters = {
             InputSchema.Obj(
