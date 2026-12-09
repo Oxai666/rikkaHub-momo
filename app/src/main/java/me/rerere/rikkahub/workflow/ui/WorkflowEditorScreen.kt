@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -18,6 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
@@ -86,6 +88,19 @@ fun WorkflowEditorScreen(
     var editingAction by remember { mutableStateOf<WorkflowAction?>(null) }
     var addingAction by remember { mutableStateOf(false) }
     var showTriggerMenu by remember { mutableStateOf(false) }
+    var showConversationDialog by remember { mutableStateOf(false) }
+    var recentConversations by remember { mutableStateOf<List<me.rerere.rikkahub.data.model.Conversation>>(emptyList()) }
+    var conversationSendAllowed by remember { mutableStateOf(false) }
+
+    LaunchedEffect(showConversationDialog) {
+        if (showConversationDialog) {
+            recentConversations = runCatching { vm.recentConversations() }.getOrDefault(emptyList())
+        }
+    }
+
+    LaunchedEffect(workflowId, actions.size) {
+        conversationSendAllowed = vm.isConversationSendAllowed()
+    }
 
     LaunchedEffect(workflowId) {
         val item = vm.get(workflowId) ?: return@LaunchedEffect
@@ -228,8 +243,56 @@ fun WorkflowEditorScreen(
                 Button(onClick = { addingAction = true }, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.workflows_edit_add_action))
                 }
+                Button(
+                    onClick = { showConversationDialog = true },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(stringResource(R.string.workflows_edit_add_conversation_message))
+                }
+                if (actions.any { it.tool == WorkflowsViewModel.CONVERSATION_SEND_TOOL }) {
+                    Surface(
+                        shape = AppShapes.CardMedium,
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(14.dp),
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(R.string.workflows_allow_background_send),
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                                Text(
+                                    text = stringResource(R.string.workflows_allow_background_send_desc),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Switch(
+                                checked = conversationSendAllowed,
+                                onCheckedChange = { allowed ->
+                                    conversationSendAllowed = allowed
+                                    scope.launch { vm.setConversationSendAllowed(allowed) }
+                                },
+                            )
+                        }
+                    }
+                }
             }
         }
+    }
+
+    if (showConversationDialog) {
+        ConversationMessageDialog(
+            conversations = recentConversations,
+            onDismiss = { showConversationDialog = false },
+            onSave = { action ->
+                actions.add(action)
+                showConversationDialog = false
+            },
+        )
     }
 
     if (addingAction || editingAction != null) {
@@ -247,6 +310,94 @@ fun WorkflowEditorScreen(
             },
         )
     }
+}
+
+@Composable
+private fun ConversationMessageDialog(
+    conversations: List<me.rerere.rikkahub.data.model.Conversation>,
+    onDismiss: () -> Unit,
+    onSave: (WorkflowAction) -> Unit,
+) {
+    var selectedId by remember { mutableStateOf(conversations.firstOrNull()?.id?.toString()) }
+    var message by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    val messageRequired = stringResource(R.string.workflow_error_message_required)
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.workflows_edit_add_conversation_message)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = stringResource(R.string.workflows_edit_pick_conversation),
+                    style = MaterialTheme.typography.labelMedium,
+                )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 220.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    conversations.take(20).forEach { conversation ->
+                        Surface(
+                            onClick = { selectedId = conversation.id.toString() },
+                            shape = AppShapes.CardSmall,
+                            color = if (selectedId == conversation.id.toString()) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainer
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(modifier = Modifier.padding(10.dp)) {
+                                Text(conversation.title.ifBlank { "未命名对话" }, style = MaterialTheme.typography.bodySmall)
+                                Text(
+                                    conversation.id.toString(),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    }
+                }
+                OutlinedTextField(
+                    value = message,
+                    onValueChange = { message = it },
+                    label = { Text(stringResource(R.string.workflows_edit_message)) },
+                    minLines = 2,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall) }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val id = selectedId
+                if (id == null) {
+                    error = "请选择一个对话"
+                    return@TextButton
+                }
+                if (message.isBlank()) {
+                    error = messageRequired
+                    return@TextButton
+                }
+                onSave(
+                    WorkflowAction(
+                        tool = "conversation_send_message",
+                        args = kotlinx.serialization.json.buildJsonObject {
+                            put("conversation_id", kotlinx.serialization.json.JsonPrimitive(id))
+                            put("message", kotlinx.serialization.json.JsonPrimitive(message.trim()))
+                        },
+                    ),
+                )
+            }) { Text(stringResource(R.string.workflows_save)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }
+        },
+    )
 }
 
 @Composable

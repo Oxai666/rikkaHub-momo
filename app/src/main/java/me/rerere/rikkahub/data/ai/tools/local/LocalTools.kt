@@ -178,6 +178,7 @@ class LocalTools(
             tools.addAll(ptyTools(rootPtyRegistry))
         }
         if (options.contains(LocalToolOption.Workflows)) {
+            tools.add(me.rerere.rikkahub.workflow.tools.conversationSendMessageTool())
             val knownNames = tools.map { it.name }
             val approvalSnapshot: suspend () -> me.rerere.rikkahub.data.ai.tools.ToolApprovalDefaults.HeadlessApprovalSnapshot = {
                 me.rerere.rikkahub.data.ai.tools.ToolApprovalDefaults.HeadlessApprovalSnapshot(

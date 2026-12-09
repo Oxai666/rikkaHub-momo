@@ -2570,4 +2570,12 @@
   <string name="workflow_status_success">Success</string>
   <string name="workflow_status_failed">Failed</string>
   <string name="workflow_status_skipped">Skipped</string>
+
+  <string name="workflows_edit_add_conversation_message">Add message action</string>
+  <string name="workflows_edit_pick_conversation">Pick a conversation</string>
+  <string name="workflows_edit_message">Message</string>
+  <string name="workflow_error_message_required">Message is required</string>
+
+  <string name="workflows_allow_background_send">Allow unattended sending</string>
+  <string name="workflows_allow_background_send_desc">Grant Always Allow for conversation_send_message so a scheduled workflow can send without a prompt.</string>
 </resources>

@@ -51,6 +51,11 @@ interface ConversationDAO {
     suspend fun getRecentConversationsOfAssistant(assistantId: String, limit: Int): List<ConversationEntity>
 
     @Query(
+        "SELECT * FROM conversationentity ORDER BY is_pinned DESC, update_at DESC LIMIT :limit"
+    )
+    suspend fun getRecentConversations(limit: Int): List<ConversationEntity>
+
+    @Query(
         "SELECT * FROM conversationentity WHERE title LIKE '%' || :searchText || '%' ORDER BY is_pinned DESC, update_at DESC"
     )
     fun searchConversations(searchText: String): Flow<List<ConversationEntity>>

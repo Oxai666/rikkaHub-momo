@@ -44,6 +44,9 @@ object ToolApprovalDefaults {
 
         // Shizuku-privileged shell (shell UID, adb-shell level)
         "shizuku_exec",
+        // Workflow scheduled chat message: can spend tokens and make the target
+        // assistant run its own tools. Headless requires an explicit grant.
+        "conversation_send_message",
         // Shizuku 应用管理组（批次 A，写类全部审批；appops_get 纯读不在此列）
         "app_force_stop",
         "app_disable",
