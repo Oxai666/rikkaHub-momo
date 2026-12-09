@@ -1,6 +1,12 @@
 package me.rerere.rikkahub.workflow.trigger
 
+import android.Manifest
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.location.LocationManager
+import androidx.core.content.ContextCompat
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
@@ -30,15 +36,23 @@ class WorkflowScheduler(
 ) {
     private val workManager = WorkManager.getInstance(context.applicationContext)
     private var knownIds: Set<String> = emptySet()
+    private var knownGeofenceIds: Set<String> = emptySet()
 
     fun start() {
         scope.launch {
             repository.observeAll().collectLatest { workflows ->
                 val enabledTimeIds = mutableSetOf<String>()
+                val enabledGeofenceIds = mutableSetOf<String>()
                 workflows.forEach { loaded ->
                     val id = loaded.entity.id
                     if (loaded.entity.enabled && loaded.definition.trigger is TriggerSpec.TimeCron) {
                         if (schedule(id, loaded.definition)) enabledTimeIds += id
+                    }
+                    if (loaded.entity.enabled &&
+                        (loaded.definition.trigger is TriggerSpec.GeofenceEnter ||
+                            loaded.definition.trigger is TriggerSpec.GeofenceExit)
+                    ) {
+                        if (scheduleGeofence(id, loaded.definition)) enabledGeofenceIds += id
                     }
                 }
                 // Cancel schedules for workflows that were deleted, disabled, or no longer time-based.
@@ -47,6 +61,8 @@ class WorkflowScheduler(
                 }
                 (knownIds - enabledTimeIds).forEach(::cancel)
                 knownIds = enabledTimeIds
+                (knownGeofenceIds - enabledGeofenceIds).forEach(::removeGeofence)
+                knownGeofenceIds = enabledGeofenceIds
             }
         }
     }
@@ -102,6 +118,53 @@ class WorkflowScheduler(
         if (trigger.timeOfDay.isNullOrBlank()) {
             schedule(workflowId, loaded.definition)
         }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun scheduleGeofence(workflowId: String, definition: WorkflowDefinition): Boolean {
+        val (lat, lng, radiusM) = when (val t = definition.trigger) {
+            is TriggerSpec.GeofenceEnter -> Triple(t.lat, t.lng, t.radiusM)
+            is TriggerSpec.GeofenceExit -> Triple(t.lat, t.lng, t.radiusM)
+            else -> return false
+        }
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            return false
+        }
+        val manager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return false
+        val intent = Intent(context, WorkflowGeofenceReceiver::class.java)
+            .putExtra(WorkflowGeofenceReceiver.EXTRA_WORKFLOW_ID, workflowId)
+        val pending = PendingIntent.getBroadcast(
+            context,
+            workflowId.hashCode(),
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        return runCatching {
+            manager.addProximityAlert(
+                lat,
+                lng,
+                radiusM.toFloat(),
+                -1L,
+                pending,
+            )
+            true
+        }.getOrDefault(false)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun removeGeofence(workflowId: String) {
+        val manager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return
+        val intent = Intent(context, WorkflowGeofenceReceiver::class.java)
+            .putExtra(WorkflowGeofenceReceiver.EXTRA_WORKFLOW_ID, workflowId)
+        val pending = PendingIntent.getBroadcast(
+            context,
+            workflowId.hashCode(),
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        runCatching { manager.removeProximityAlert(pending) }
     }
 
     private fun cancel(workflowId: String) {

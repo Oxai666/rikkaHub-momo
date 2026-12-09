@@ -2462,4 +2462,9 @@
   <string name="workflows_notification_access_action">Open notification access settings</string>
 
   <string name="workflows_graph">Node graph · %1$d nodes / %2$d edges</string>
+
+  <string name="workflows_location_access">Location permission is off. Geofence workflows cannot fire.</string>
+  <string name="workflows_location_access_action">Grant location permission</string>
+  <string name="workflows_usage_access">Usage access is off. App-launched/closed workflows cannot fire.</string>
+  <string name="workflows_usage_access_action">Open usage access settings</string>
 </resources>

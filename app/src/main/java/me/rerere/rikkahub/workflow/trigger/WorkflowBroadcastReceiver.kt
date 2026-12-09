@@ -6,6 +6,8 @@ import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.wifi.WifiManager
+import android.bluetooth.BluetoothDevice
+import android.media.AudioManager
 import android.os.BatteryManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -56,6 +58,11 @@ class WorkflowBroadcastReceiver : BroadcastReceiver(), KoinComponent {
         } else null
         val previousWifi = if (wifiState != null) WifiStateStore.previous(context) else null
         if (wifiState != null) WifiStateStore.remember(context, wifiState)
+        val bluetoothAddress = runCatching {
+            @Suppress("DEPRECATION")
+            (intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE) as? BluetoothDevice)?.address
+        }.getOrNull()
+        val headsetState = intent.getIntExtra("state", -1).takeIf { it in 0..1 }
 
         val workflows = repository.listEnabled()
         workflows.forEach { loaded ->
@@ -67,6 +74,8 @@ class WorkflowBroadcastReceiver : BroadcastReceiver(), KoinComponent {
                     previousLevel = previous,
                     wifiState = wifiState,
                     previousWifiState = previousWifi,
+                    bluetoothAddress = bluetoothAddress,
+                    headsetState = headsetState,
                 )
             ) return@forEach
             engine.fire(loaded.entity.id)
@@ -138,6 +147,8 @@ internal object WorkflowTriggerMatcher {
         previousLevel: Int?,
         wifiState: WifiState? = null,
         previousWifiState: WifiState? = null,
+        bluetoothAddress: String? = null,
+        headsetState: Int? = null,
     ): Boolean = when (spec) {
         TriggerSpec.BootCompleted -> action == Intent.ACTION_BOOT_COMPLETED
         TriggerSpec.PowerConnected -> action == Intent.ACTION_POWER_CONNECTED
@@ -170,6 +181,16 @@ internal object WorkflowTriggerMatcher {
                 previousWifiState?.connected == true &&
                 (spec.ssid.isNullOrBlank() || spec.ssid == previousWifiState.ssid)
         }
+        is TriggerSpec.BluetoothDeviceConnected -> {
+            action == BluetoothDevice.ACTION_ACL_CONNECTED &&
+                (spec.deviceAddress.isNullOrBlank() || spec.deviceAddress == bluetoothAddress)
+        }
+        is TriggerSpec.BluetoothDeviceDisconnected -> {
+            action == BluetoothDevice.ACTION_ACL_DISCONNECTED &&
+                (spec.deviceAddress.isNullOrBlank() || spec.deviceAddress == bluetoothAddress)
+        }
+        TriggerSpec.HeadphonesPlugged -> action == AudioManager.ACTION_HEADSET_PLUG && headsetState == 1
+        TriggerSpec.HeadphonesUnplugged -> action == AudioManager.ACTION_HEADSET_PLUG && headsetState == 0
         else -> false
     }
 }

@@ -16,6 +16,7 @@ import me.rerere.rikkahub.workflow.execution.WorkflowActionRunner
 import me.rerere.rikkahub.workflow.execution.WorkflowEngine
 import me.rerere.rikkahub.workflow.repository.WorkflowRepository
 import me.rerere.rikkahub.workflow.trigger.WorkflowScheduler
+import me.rerere.rikkahub.workflow.trigger.WorkflowAppMonitor
 import me.rerere.rikkahub.phoneuse.PhoneUseManager
 import me.rerere.rikkahub.service.BackgroundShellManager
 import me.rerere.rikkahub.service.ChatFloatingTracker
@@ -91,6 +92,15 @@ val appModule = module {
         WorkflowScheduler(
             context = androidContext(),
             repository = get(),
+            scope = get<me.rerere.rikkahub.AppScope>(),
+        )
+    }
+
+    single {
+        WorkflowAppMonitor(
+            context = androidContext(),
+            repository = get(),
+            engine = get(),
             scope = get<me.rerere.rikkahub.AppScope>(),
         )
     }

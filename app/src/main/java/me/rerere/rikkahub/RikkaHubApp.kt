@@ -117,11 +117,17 @@ class RikkaHubApp : Application() {
             get<me.rerere.rikkahub.workflow.trigger.WorkflowScheduler>().start()
         }.onFailure { Log.w(TAG, "startWorkflowScheduler failed", it) }
         runCatching {
+            get<me.rerere.rikkahub.workflow.trigger.WorkflowAppMonitor>().start()
+        }.onFailure { Log.w(TAG, "startWorkflowAppMonitor failed", it) }
+        runCatching {
             val filter = android.content.IntentFilter().apply {
                 addAction(android.content.Intent.ACTION_SCREEN_ON)
                 addAction(android.content.Intent.ACTION_SCREEN_OFF)
                 addAction(android.content.Intent.ACTION_BATTERY_CHANGED)
                 addAction(android.net.ConnectivityManager.CONNECTIVITY_ACTION)
+                addAction(android.bluetooth.BluetoothDevice.ACTION_ACL_CONNECTED)
+                addAction(android.bluetooth.BluetoothDevice.ACTION_ACL_DISCONNECTED)
+                addAction(android.media.AudioManager.ACTION_HEADSET_PLUG)
             }
             androidx.core.content.ContextCompat.registerReceiver(
                 this,
