@@ -9,6 +9,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -28,6 +29,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
@@ -86,7 +89,10 @@ import me.rerere.rikkahub.workflow.model.WorkflowNodeSpec
 import me.rerere.rikkahub.workflow.repository.WorkflowRepository
 import org.koin.androidx.compose.koinViewModel
 import java.util.UUID
+import kotlin.math.atan2
+import kotlin.math.cos
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 private val NODE_WIDTH = 190.dp
 private val NODE_HEIGHT = 96.dp
@@ -94,6 +100,11 @@ private val NODE_GAP_X = 250.dp
 private val NODE_GAP_Y = 140.dp
 
 private data class NodeType(val id: String, val label: String)
+
+private data class GraphSnapshot(
+    val nodes: List<WorkflowNodeSpec>,
+    val connections: List<WorkflowConnectionSpec>,
+)
 
 private val NODE_TYPES = listOf(
     NodeType("action", "Action"),
@@ -123,7 +134,10 @@ fun WorkflowCanvasScreen(
     var connectMode by remember { mutableStateOf(false) }
     var connectFrom by remember { mutableStateOf<String?>(null) }
     var showAdd by remember { mutableStateOf(false) }
+    var showEdges by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<WorkflowNodeSpec?>(null) }
+    var history by remember { mutableStateOf<List<GraphSnapshot>>(emptyList()) }
+    var future by remember { mutableStateOf<List<GraphSnapshot>>(emptyList()) }
 
     LaunchedEffect(workflowId) {
         val item = vm.get(workflowId)
@@ -143,6 +157,31 @@ fun WorkflowCanvasScreen(
         save(scope, vm, item, nodes, connections) { updated ->
             loaded = updated
         }
+    }
+
+    fun record() {
+        history = (history + GraphSnapshot(nodes, connections)).takeLast(40)
+        future = emptyList()
+    }
+
+    fun undo() {
+        val previous = history.lastOrNull() ?: return
+        future = (future + GraphSnapshot(nodes, connections)).takeLast(40)
+        history = history.dropLast(1)
+        nodes = previous.nodes
+        connections = previous.connections
+        selectedId = null
+        persist()
+    }
+
+    fun redo() {
+        val next = future.lastOrNull() ?: return
+        history = (history + GraphSnapshot(nodes, connections)).takeLast(40)
+        future = future.dropLast(1)
+        nodes = next.nodes
+        connections = next.connections
+        selectedId = null
+        persist()
     }
 
     Scaffold(
@@ -194,6 +233,7 @@ fun WorkflowCanvasScreen(
                         modifier = Modifier.align(Alignment.Center),
                         onConvert = {
                             val item = loaded ?: return@EmptyGraph
+                            record()
                             val converted = actionsToGraph(item.definition.actions)
                             nodes = converted.first
                             connections = converted.second
@@ -218,6 +258,7 @@ fun WorkflowCanvasScreen(
                                     selectedId = id
                                 } else if (from != id) {
                                     if (connections.none { it.sourceNodeId == from && it.targetNodeId == id }) {
+                                        record()
                                         connections = connections + WorkflowConnectionSpec(
                                             id = UUID.randomUUID().toString(),
                                             sourceNodeId = from,
@@ -235,6 +276,7 @@ fun WorkflowCanvasScreen(
                             }
                         },
                         onNodeLongPress = { editing = it },
+                        onNodeMoveStart = { record() },
                         onNodeMove = { id, dx, dy ->
                             nodes = nodes.map {
                                 if (it.id == id) {
@@ -257,14 +299,21 @@ fun WorkflowCanvasScreen(
                     selectedId = null
                 },
                 onAutoLayout = {
+                    record()
                     val layout = autoLayout(nodes, connections)
                     nodes = layout.first
                     connections = layout.second
                     persist()
                 },
                 onEdit = { selectedId?.let { id -> nodes.firstOrNull { it.id == id }?.let { editing = it } } },
+                onEdges = { showEdges = true },
+                canUndo = history.isNotEmpty(),
+                canRedo = future.isNotEmpty(),
+                onUndo = { undo() },
+                onRedo = { redo() },
                 onDelete = {
                     val id = selectedId ?: return@CanvasToolbar
+                    record()
                     nodes = nodes.filterNot { it.id == id }
                     connections = connections.filterNot { it.sourceNodeId == id || it.targetNodeId == id }
                     selectedId = null
@@ -279,6 +328,7 @@ fun WorkflowCanvasScreen(
             onDismiss = { showAdd = false },
             onPick = { type ->
                 showAdd = false
+                record()
                 val id = "node_${UUID.randomUUID().toString().take(8)}"
                 val pos = nextPosition(nodes)
                 val node = WorkflowNodeSpec(
@@ -301,8 +351,27 @@ fun WorkflowCanvasScreen(
             node = node,
             onDismiss = { editing = null },
             onSave = { updated ->
+                record()
                 nodes = nodes.map { if (it.id == updated.id) updated else it }
                 editing = null
+                persist()
+            },
+        )
+    }
+
+    if (showEdges) {
+        EdgeListDialog(
+            nodes = nodes,
+            connections = connections,
+            onDismiss = { showEdges = false },
+            onUpdate = { id, condition ->
+                record()
+                connections = connections.map { if (it.id == id) it.copy(condition = condition) else it }
+                persist()
+            },
+            onDelete = { id ->
+                record()
+                connections = connections.filterNot { it.id == id }
                 persist()
             },
         )
@@ -320,6 +389,7 @@ private fun GraphCanvas(
     connectFrom: String?,
     onNodeTap: (String) -> Unit,
     onNodeLongPress: (WorkflowNodeSpec) -> Unit,
+    onNodeMoveStart: () -> Unit,
     onNodeMove: (String, Float, Float) -> Unit,
     onNodeMoveEnd: () -> Unit,
 ) {
@@ -368,7 +438,7 @@ private fun GraphCanvas(
                     cubicTo(midX, start.y, midX, end.y, end.x, end.y)
                 }
                 drawPath(path, color = color, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round))
-                drawArrow(color, start = Offset(end.x - 2.dp.toPx(), end.y), angle = 0f)
+                drawArrow(color, start = start, end = end)
                 drawContext.canvas.nativeCanvas.apply {
                     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                         this.color = color.copy(alpha = 0.9f).toArgb()
@@ -414,6 +484,7 @@ private fun GraphCanvas(
                         detectDragGestures(
                             onDragStart = {
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onNodeMoveStart()
                             },
                             onDrag = { change, amount ->
                                 change.consume()
@@ -487,6 +558,11 @@ private fun CanvasToolbar(
     onConnect: () -> Unit,
     onAutoLayout: () -> Unit,
     onEdit: () -> Unit,
+    onEdges: () -> Unit,
+    canUndo: Boolean,
+    canRedo: Boolean,
+    onUndo: () -> Unit,
+    onRedo: () -> Unit,
     onDelete: () -> Unit,
 ) {
     Surface(
@@ -502,6 +578,8 @@ private fun CanvasToolbar(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Button(onClick = onAdd) { Text(stringResource(R.string.workflows_canvas_add)) }
+            TextButton(onClick = onUndo, enabled = canUndo) { Text(stringResource(R.string.workflows_canvas_undo)) }
+            TextButton(onClick = onRedo, enabled = canRedo) { Text(stringResource(R.string.workflows_canvas_redo)) }
             FilledTonalButton(onClick = onConnect) {
                 Text(
                     if (connectMode) stringResource(R.string.workflows_canvas_connecting)
@@ -509,6 +587,7 @@ private fun CanvasToolbar(
                 )
             }
             TextButton(onClick = onAutoLayout) { Text(stringResource(R.string.workflows_canvas_layout)) }
+            TextButton(onClick = onEdges) { Text(stringResource(R.string.workflows_canvas_edges)) }
             TextButton(onClick = onEdit, enabled = selected) { Text(stringResource(R.string.workflows_canvas_edit)) }
             TextButton(onClick = onDelete, enabled = selected) {
                 Text(
@@ -667,6 +746,81 @@ private fun EditNodeDialog(
     )
 }
 
+@Composable
+private fun EdgeListDialog(
+    nodes: List<WorkflowNodeSpec>,
+    connections: List<WorkflowConnectionSpec>,
+    onDismiss: () -> Unit,
+    onUpdate: (String, String?) -> Unit,
+    onDelete: (String) -> Unit,
+) {
+    val nodeName = nodes.associate { it.id to (it.name.ifBlank { it.id }) }
+    var expandedId by remember { mutableStateOf<String?>(null) }
+    val conditions = listOf("success", "error", "true", "false")
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.workflows_canvas_edges)) },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 420.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (connections.isEmpty()) {
+                    Text(
+                        stringResource(R.string.workflows_canvas_no_edges),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                connections.forEach { edge ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                "${nodeName[edge.sourceNodeId] ?: edge.sourceNodeId} → ${nodeName[edge.targetNodeId] ?: edge.targetNodeId}",
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                            Text(
+                                edge.condition ?: "success",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Box {
+                            TextButton(onClick = { expandedId = edge.id }) {
+                                Text(stringResource(R.string.workflows_canvas_condition))
+                            }
+                            DropdownMenu(
+                                expanded = expandedId == edge.id,
+                                onDismissRequest = { expandedId = null },
+                            ) {
+                                conditions.forEach { condition ->
+                                    DropdownMenuItem(
+                                        text = { Text(condition) },
+                                        onClick = {
+                                            expandedId = null
+                                            onUpdate(edge.id, condition)
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                        TextButton(onClick = { onDelete(edge.id) }) {
+                            Text("×", color = MaterialTheme.colorScheme.error)
+                        }
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.workflows_canvas_done)) }
+        },
+    )
+}
+
 private fun save(
     scope: kotlinx.coroutines.CoroutineScope,
     vm: WorkflowsViewModel,
@@ -785,13 +939,22 @@ private fun edgeColor(condition: String?): Color = when (condition?.lowercase())
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawArrow(
     color: Color,
     start: Offset,
-    angle: Float,
+    end: Offset,
 ) {
-    val size = 8.dp.toPx()
+    val size = 9.dp.toPx()
+    val angle = atan2((end.y - start.y).toDouble(), (end.x - start.x).toDouble()).toFloat()
+    val left = Offset(
+        end.x - size * cos(angle - 0.45f),
+        end.y - size * sin(angle - 0.45f),
+    )
+    val right = Offset(
+        end.x - size * cos(angle + 0.45f),
+        end.y - size * sin(angle + 0.45f),
+    )
     val path = Path().apply {
-        moveTo(start.x, start.y)
-        lineTo(start.x - size, start.y - size / 2f)
-        lineTo(start.x - size, start.y + size / 2f)
+        moveTo(end.x, end.y)
+        lineTo(left.x, left.y)
+        lineTo(right.x, right.y)
         close()
     }
     drawPath(path, color)

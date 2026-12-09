@@ -2482,4 +2482,12 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="workflows_canvas_delete">删除</string>
   <string name="workflows_canvas_empty">这个工作流还没有节点图。可以把线性动作转成节点，或直接添加。</string>
   <string name="workflows_canvas_convert">把动作转成节点</string>
+
+  <string name="workflows_canvas_edges">连线</string>
+  <string name="workflows_canvas_no_edges">还没有连线。</string>
+  <string name="workflows_canvas_condition">条件</string>
+  <string name="workflows_canvas_done">完成</string>
+
+  <string name="workflows_canvas_undo">撤销</string>
+  <string name="workflows_canvas_redo">重做</string>
 </resources>

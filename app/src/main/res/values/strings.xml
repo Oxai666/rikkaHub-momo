@@ -2480,4 +2480,12 @@
   <string name="workflows_canvas_delete">Delete</string>
   <string name="workflows_canvas_empty">This workflow has no graph yet. Convert its linear actions or add a node.</string>
   <string name="workflows_canvas_convert">Convert actions to nodes</string>
+
+  <string name="workflows_canvas_edges">Edges</string>
+  <string name="workflows_canvas_no_edges">No edges yet.</string>
+  <string name="workflows_canvas_condition">Condition</string>
+  <string name="workflows_canvas_done">Done</string>
+
+  <string name="workflows_canvas_undo">Undo</string>
+  <string name="workflows_canvas_redo">Redo</string>
 </resources>
