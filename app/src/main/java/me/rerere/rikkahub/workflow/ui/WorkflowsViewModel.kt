@@ -14,6 +14,9 @@ import me.rerere.rikkahub.workflow.repository.WorkflowRepository
 import me.rerere.rikkahub.data.repository.ConversationRepository
 import me.rerere.rikkahub.data.model.Conversation
 import me.rerere.rikkahub.data.preferences.ToolApprovalPreferences
+import me.rerere.rikkahub.data.datastore.SettingsStore
+import me.rerere.rikkahub.data.model.Assistant
+import me.rerere.rikkahub.data.ai.tools.local.LocalToolOption
 import me.rerere.rikkahub.workflow.repository.WorkflowRepository.Loaded
 
 class WorkflowsViewModel(
@@ -21,6 +24,7 @@ class WorkflowsViewModel(
     private val engine: WorkflowEngine,
     private val conversationRepository: ConversationRepository,
     private val toolApprovalPreferences: ToolApprovalPreferences,
+    private val settingsStore: SettingsStore,
 ) : ViewModel() {
     val workflows: StateFlow<List<Loaded>> =
         repository.observeAll().stateIn(
@@ -33,6 +37,11 @@ class WorkflowsViewModel(
 
     suspend fun recentConversations(): List<Conversation> =
         conversationRepository.getRecentConversations(30)
+
+    fun assistantsWithWorkflows(): List<Assistant> =
+        settingsStore.settingsFlow.value.assistants.filter {
+            it.localTools.contains(LocalToolOption.Workflows)
+        }
 
     suspend fun isConversationSendAllowed(): Boolean =
         toolApprovalPreferences.current().contains(CONVERSATION_SEND_TOOL)

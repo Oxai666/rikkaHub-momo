@@ -2578,4 +2578,8 @@
 
   <string name="workflows_allow_background_send">Allow unattended sending</string>
   <string name="workflows_allow_background_send_desc">Grant Always Allow for conversation_send_message so a scheduled workflow can send without a prompt.</string>
+
+  <string name="workflows_execution_assistant">Execution assistant</string>
+  <string name="workflows_no_workflow_assistant">No assistant has Workflows enabled</string>
+  <string name="workflows_change">Change</string>
 </resources>

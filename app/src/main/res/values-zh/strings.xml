@@ -2580,4 +2580,8 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
 
   <string name="workflows_allow_background_send">允许无人值守发送</string>
   <string name="workflows_allow_background_send_desc">给 conversation_send_message 持久授权，定时触发后才能不弹窗直接发送。</string>
+
+  <string name="workflows_execution_assistant">执行助手</string>
+  <string name="workflows_no_workflow_assistant">没有助手开启工作流工具</string>
+  <string name="workflows_change">更改</string>
 </resources>

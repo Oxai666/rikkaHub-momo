@@ -84,6 +84,9 @@ fun WorkflowEditorScreen(
     var name by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
     var trigger by remember { mutableStateOf<TriggerSpec>(TriggerSpec.Manual) }
+    var assistants by remember { mutableStateOf<List<me.rerere.rikkahub.data.model.Assistant>>(emptyList()) }
+    var assistantId by remember { mutableStateOf<String?>(null) }
+    var showAssistantMenu by remember { mutableStateOf(false) }
     val actions = remember { mutableStateListOf<WorkflowAction>() }
     var editingAction by remember { mutableStateOf<WorkflowAction?>(null) }
     var addingAction by remember { mutableStateOf(false) }
@@ -110,6 +113,9 @@ fun WorkflowEditorScreen(
         trigger = item.definition.trigger
         actions.clear()
         actions.addAll(item.definition.actions)
+        assistants = vm.assistantsWithWorkflows()
+        assistantId = item.definition.authoringAssistantId
+            ?: assistants.firstOrNull()?.id?.toString()
     }
 
     Scaffold(
@@ -126,6 +132,7 @@ fun WorkflowEditorScreen(
                             description = description.trim().ifBlank { null },
                             trigger = trigger,
                             actions = actions.toList(),
+                            authoringAssistantId = assistantId,
                             updatedAtMs = System.currentTimeMillis(),
                         )
                         scope.launch {
@@ -164,6 +171,49 @@ fun WorkflowEditorScreen(
                 label = { Text(stringResource(R.string.workflows_edit_description)) },
                 modifier = Modifier.fillMaxWidth(),
             )
+
+            Surface(
+                shape = AppShapes.CardLarge,
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier.padding(16.dp),
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.workflows_execution_assistant),
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                        Text(
+                            text = assistants.firstOrNull { it.id.toString() == assistantId }?.name
+                                ?: stringResource(R.string.workflows_no_workflow_assistant),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    androidx.compose.foundation.layout.Box {
+                        TextButton(onClick = { showAssistantMenu = true }) {
+                            Text(stringResource(R.string.workflows_change))
+                        }
+                        DropdownMenu(
+                            expanded = showAssistantMenu,
+                            onDismissRequest = { showAssistantMenu = false },
+                        ) {
+                            assistants.forEach { assistant ->
+                                DropdownMenuItem(
+                                    text = { Text(assistant.name) },
+                                    onClick = {
+                                        assistantId = assistant.id.toString()
+                                        showAssistantMenu = false
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
 
             Surface(
                 shape = AppShapes.CardLarge,

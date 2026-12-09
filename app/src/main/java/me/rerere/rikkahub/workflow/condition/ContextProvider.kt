@@ -8,6 +8,8 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.location.LocationManager
 import android.net.wifi.WifiManager
+import android.app.usage.UsageEvents
+import android.app.usage.UsageStatsManager
 import android.os.BatteryManager
 import android.os.PowerManager
 import androidx.core.content.ContextCompat
@@ -30,7 +32,7 @@ class ContextProvider(
         val (level, charging) = batteryStatus()
         val ssid = currentWifiSsid()
         val screenOn = isScreenOn()
-        val foregroundPackage = null
+        val foregroundPackage = currentForegroundPackage()
         val (lat, lng) = if (needsLocation) lastKnownLocation() else (null to null)
         return WorkflowContext(
             nowMs = now,
@@ -91,6 +93,30 @@ class ContextProvider(
             AppLog.w(TAG, "currentWifiSsid: lookup failed", e)
             null
         }
+
+    /**
+     * Best-effort foreground package from UsageStats. Returns null when usage access is not
+     * granted or no recent resume event exists. The app-closed/launched monitor uses the same
+     * source, so `foreground_app_is` conditions stay consistent with those triggers.
+     */
+    private fun currentForegroundPackage(): String? {
+        val manager = context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
+            ?: return null
+        val now = System.currentTimeMillis()
+        val events = manager.queryEvents(now - 15_000, now)
+        var latest: Pair<Long, String>? = null
+        val event = UsageEvents.Event()
+        while (events.hasNextEvent()) {
+            events.getNextEvent(event)
+            if (event.eventType == UsageEvents.Event.ACTIVITY_RESUMED) {
+                val current = latest
+                if (current == null || event.timeStamp >= current.first) {
+                    latest = event.timeStamp to event.packageName
+                }
+            }
+        }
+        return latest?.second
+    }
 
     private fun isScreenOn(): Boolean {
         val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return true

@@ -396,6 +396,7 @@ private fun GraphCanvas(
     val density = LocalDensity.current
     val haptic = LocalHapticFeedback.current
     val context = androidx.compose.ui.platform.LocalContext.current
+    val dotColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
     val nodeById = nodes.associateBy { it.id }
 
     fun screenX(worldX: Float) = worldX * density.density * scale + pan.x
@@ -412,7 +413,7 @@ private fun GraphCanvas(
                 var y = pan.y % gap
                 while (y < size.height) {
                     drawCircle(
-                        color = Color.Black.copy(alpha = 0.06f),
+                        color = dotColor,
                         radius = dot,
                         center = Offset(x, y),
                     )

@@ -82,7 +82,7 @@ class WorkflowGraphRunner(
         val results = mutableMapOf<String, NodeResult>()
         val outputs = mutableListOf<String>()
         val skippedTools = mutableListOf<String>()
-        var failed: String? = null
+        val failures = mutableListOf<String>()
 
         for (id in order) {
             val node = byId.getValue(id)
@@ -99,12 +99,39 @@ class WorkflowGraphRunner(
             results[id] = result
             if (result.output.isNotBlank()) outputs += "${node.name.ifBlank { node.id }}: ${result.output.take(200)}"
             if (!result.success && !result.skipped) {
-                failed = "${node.name.ifBlank { node.id }}: ${result.output.take(500)}"
+                failures += id
             }
         }
 
+        // A failed node is "handled" if it has an error edge whose target succeeded, or whose
+        // own failure is handled recursively. This is the Operit-style failure-branch rule:
+        // search failed -> error edge -> notification succeeded is still a successful run.
+        fun isHandled(nodeId: String, visiting: Set<String>): Boolean {
+            if (nodeId in visiting) return false
+            val errorEdges = connections.filter { edge ->
+                edge.sourceNodeId == nodeId && isErrorCondition(edge.condition)
+            }
+            if (errorEdges.isEmpty()) return false
+            return errorEdges.any { edge ->
+                val target = results[edge.targetNodeId] ?: return@any false
+                if (target.skipped) return@any false
+                if (target.success) return@any true
+                isHandled(edge.targetNodeId, visiting + nodeId)
+            }
+        }
+        val unhandled = failures.filterNot { isHandled(it, emptySet()) }
         val summary = buildString {
             append(outputs.joinToString("\n"))
+            if (unhandled.isNotEmpty()) {
+                if (isNotEmpty()) append('\n')
+                append("unhandled failures: ")
+                append(
+                    unhandled.joinToString("; ") { id ->
+                        val node = byId[id]
+                        "${node?.name?.ifBlank { id } ?: id}: ${results[id]?.output?.take(300).orEmpty()}"
+                    },
+                )
+            }
             if (skippedTools.isNotEmpty()) {
                 if (isNotEmpty()) append('\n')
                 append("skipped (authorization_required): ")
@@ -112,8 +139,10 @@ class WorkflowGraphRunner(
             }
         }.take(2000)
         return WorkflowActionRunner.RunResult(
-            success = failed == null,
-            error = failed,
+            success = unhandled.isEmpty(),
+            error = unhandled.firstOrNull()?.let { id ->
+                "${byId[id]?.name?.ifBlank { id } ?: id}: ${results[id]?.output?.take(500).orEmpty()}"
+            },
             summary = summary,
             skippedTools = skippedTools.distinct(),
         )
@@ -174,6 +203,9 @@ class WorkflowGraphRunner(
             else -> NodeResult(false, "unknown_node_type:${node.type}")
         }
     }
+
+    private fun isErrorCondition(condition: String?): Boolean =
+        condition?.trim()?.lowercase() in setOf("error", "failed", "on_error")
 
     private fun edgeActive(
         edge: WorkflowConnectionSpec,

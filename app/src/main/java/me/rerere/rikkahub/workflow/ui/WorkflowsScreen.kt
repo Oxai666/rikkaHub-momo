@@ -251,7 +251,13 @@ fun WorkflowsScreen(vm: WorkflowsViewModel = koinViewModel()) {
             onDismiss = { showCreate = false },
             onCreate = { definition ->
                 scope.launch {
-                    vm.save(definition)
+                    val bound = if (definition.authoringAssistantId == null) {
+                        definition.copy(
+                            authoringAssistantId = vm.assistantsWithWorkflows()
+                                .firstOrNull()?.id?.toString(),
+                        )
+                    } else definition
+                    vm.save(bound)
                     showCreate = false
                 }
             },
