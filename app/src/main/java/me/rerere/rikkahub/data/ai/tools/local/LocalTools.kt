@@ -33,6 +33,18 @@ class LocalTools(
 
     val clipboardTool by lazy { buildClipboardTool(context) }
 
+    /**
+     * Names of every tool available to the current chat, filled after ChatToolFactory
+     * finishes assembling workspace/MCP/skill tools. workflow_create uses this dynamic
+     * set instead of a snapshot taken before those tools were added.
+     */
+    private val workflowKnownNames = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    fun updateWorkflowKnownToolNames(names: Collection<String>) {
+        workflowKnownNames.clear()
+        workflowKnownNames.addAll(names)
+    }
+
     val ttsTool by lazy { buildTextToSpeechTool(eventBus, ttsManager, settingsStore) }
 
     val askUserTool by lazy { buildAskUserTool() }
@@ -179,7 +191,8 @@ class LocalTools(
         }
         if (options.contains(LocalToolOption.Workflows)) {
             tools.add(me.rerere.rikkahub.workflow.tools.conversationSendMessageTool())
-            val knownNames = tools.map { it.name }
+            workflowKnownNames.addAll(tools.map { it.name })
+            val knownNamesProvider = { workflowKnownNames.toList() }
             val approvalSnapshot: suspend () -> me.rerere.rikkahub.data.ai.tools.ToolApprovalDefaults.HeadlessApprovalSnapshot = {
                 me.rerere.rikkahub.data.ai.tools.ToolApprovalDefaults.HeadlessApprovalSnapshot(
                     yoloEnabled = toolApprovalPreferences.currentYolo(),
@@ -189,12 +202,12 @@ class LocalTools(
             tools.addAll(
                 listOf(
                     me.rerere.rikkahub.workflow.tools.workflowCreateTool(
-                        workflowRepository, { knownNames }, invocationContext, approvalSnapshot,
+                        workflowRepository, knownNamesProvider, invocationContext, approvalSnapshot,
                     ),
                     me.rerere.rikkahub.workflow.tools.workflowListTool(workflowRepository),
                     me.rerere.rikkahub.workflow.tools.workflowGetTool(workflowRepository),
                     me.rerere.rikkahub.workflow.tools.workflowUpdateTool(
-                        workflowRepository, { knownNames }, invocationContext, approvalSnapshot,
+                        workflowRepository, knownNamesProvider, invocationContext, approvalSnapshot,
                     ),
                     me.rerere.rikkahub.workflow.tools.workflowDeleteTool(workflowRepository),
                     me.rerere.rikkahub.workflow.tools.workflowSetEnabledTool(workflowRepository),
@@ -258,6 +271,7 @@ class LocalTools(
         if (options.contains(LocalToolOption.PhoneUse) && PhoneUseManager.isSupported) {
             tools.add(phoneUseTool)
         }
+        workflowKnownNames.addAll(tools.map { it.name })
         return tools
     }
 }
