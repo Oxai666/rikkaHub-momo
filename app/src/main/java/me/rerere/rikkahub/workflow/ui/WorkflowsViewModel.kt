@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import me.rerere.rikkahub.workflow.execution.WorkflowEngine
 import me.rerere.rikkahub.workflow.execution.WorkflowEngine.FireOutcome
+import me.rerere.rikkahub.workflow.model.WorkflowDefinition
 import me.rerere.rikkahub.workflow.model.WorkflowRun
 import me.rerere.rikkahub.workflow.repository.WorkflowRepository
 import me.rerere.rikkahub.workflow.repository.WorkflowRepository.Loaded
@@ -31,6 +32,10 @@ class WorkflowsViewModel(
 
     suspend fun delete(id: String) {
         repository.deleteCascading(id)
+    }
+
+    suspend fun save(definition: WorkflowDefinition) {
+        repository.upsert(definition.copy(updatedAtMs = System.currentTimeMillis()))
     }
 
     fun setEnabled(id: String, enabled: Boolean) {

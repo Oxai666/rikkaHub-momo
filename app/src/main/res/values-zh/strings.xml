@@ -2469,4 +2469,17 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="workflows_location_access_action">授予定位权限</string>
   <string name="workflows_usage_access">使用情况访问未开启，应用启动/关闭工作流不会触发。</string>
   <string name="workflows_usage_access_action">打开使用情况访问设置</string>
+
+  <string name="workflows_open_canvas">打开节点画布</string>
+
+  <string name="workflows_canvas_hint">拖动节点 · 双指缩放 · 长按编辑</string>
+  <string name="workflows_canvas_reset">重置视图</string>
+  <string name="workflows_canvas_add">添加节点</string>
+  <string name="workflows_canvas_connect">连接</string>
+  <string name="workflows_canvas_connecting">选择目标…</string>
+  <string name="workflows_canvas_layout">自动布局</string>
+  <string name="workflows_canvas_edit">编辑</string>
+  <string name="workflows_canvas_delete">删除</string>
+  <string name="workflows_canvas_empty">这个工作流还没有节点图。可以把线性动作转成节点，或直接添加。</string>
+  <string name="workflows_canvas_convert">把动作转成节点</string>
 </resources>

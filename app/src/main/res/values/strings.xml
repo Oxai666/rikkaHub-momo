@@ -2467,4 +2467,17 @@
   <string name="workflows_location_access_action">Grant location permission</string>
   <string name="workflows_usage_access">Usage access is off. App-launched/closed workflows cannot fire.</string>
   <string name="workflows_usage_access_action">Open usage access settings</string>
+
+  <string name="workflows_open_canvas">Open node canvas</string>
+
+  <string name="workflows_canvas_hint">Drag nodes · pinch to zoom · long-press to edit</string>
+  <string name="workflows_canvas_reset">Reset view</string>
+  <string name="workflows_canvas_add">Add node</string>
+  <string name="workflows_canvas_connect">Connect</string>
+  <string name="workflows_canvas_connecting">Pick target…</string>
+  <string name="workflows_canvas_layout">Auto layout</string>
+  <string name="workflows_canvas_edit">Edit</string>
+  <string name="workflows_canvas_delete">Delete</string>
+  <string name="workflows_canvas_empty">This workflow has no graph yet. Convert its linear actions or add a node.</string>
+  <string name="workflows_canvas_convert">Convert actions to nodes</string>
 </resources>
