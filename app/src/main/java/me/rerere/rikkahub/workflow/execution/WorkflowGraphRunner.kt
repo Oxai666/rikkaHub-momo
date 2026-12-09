@@ -207,7 +207,7 @@ class WorkflowGraphRunner(
 
     private fun resolveString(value: String, results: Map<String, NodeResult>): String {
         var out = value
-        Regex("\\{\\{([^}]+)}}").findAll(value).forEach { m ->
+        Regex("\\{\\{([^}]+)\\}\\}").findAll(value).forEach { m ->
             val id = m.groupValues[1].trim()
             val replacement = results[id]?.output.orEmpty()
             out = out.replace(m.value, replacement)

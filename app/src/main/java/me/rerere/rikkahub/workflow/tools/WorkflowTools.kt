@@ -104,8 +104,8 @@ fun workflowCreateTool(
             is non-empty. Example:
             nodes=[{id:"a",type:"action",name:"Search",action_type:"search_web",
             action_args:{query:"news"},position:{x:48,y:72}},
-            {id:"b",type:"action",name:"Notify",action_type:"send_notification",
-            action_args:{message:"{{a}}"},position:{x:300,y:72}}],
+            {id:"b",type:"action",name:"Notify",action_type:"conversation_send_message",
+            action_args:{conversation_id:"<existing-uuid>",message:"{{a}}"},position:{x:300,y:72}}],
             connections=[{source_node_id:"a",target_node_id:"b",condition:"success"}].
             """.trimIndent(),
         parameters = {
