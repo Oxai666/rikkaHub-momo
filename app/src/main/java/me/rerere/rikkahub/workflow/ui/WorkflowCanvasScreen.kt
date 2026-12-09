@@ -423,19 +423,40 @@ private fun GraphCanvas(
             connections.forEach { edge ->
                 val from = nodeById[edge.sourceNodeId] ?: return@forEach
                 val to = nodeById[edge.targetNodeId] ?: return@forEach
-                val start = Offset(
-                    screenX(from.positionX) + nodeWidthPx(),
-                    screenY(from.positionY) + nodeHeightPx() / 2f,
-                )
-                val end = Offset(
-                    screenX(to.positionX),
-                    screenY(to.positionY) + nodeHeightPx() / 2f,
-                )
+                val fromCenterX = screenX(from.positionX) + nodeWidthPx() / 2f
+                val fromCenterY = screenY(from.positionY) + nodeHeightPx() / 2f
+                val toCenterX = screenX(to.positionX) + nodeWidthPx() / 2f
+                val toCenterY = screenY(to.positionY) + nodeHeightPx() / 2f
+                val vertical = kotlin.math.abs(toCenterY - fromCenterY) >= kotlin.math.abs(toCenterX - fromCenterX)
+                val start: Offset
+                val end: Offset
+                if (vertical) {
+                    if (toCenterY >= fromCenterY) {
+                        start = Offset(fromCenterX, fromCenterY + nodeHeightPx() / 2f)
+                        end = Offset(toCenterX, toCenterY - nodeHeightPx() / 2f)
+                    } else {
+                        start = Offset(fromCenterX, fromCenterY - nodeHeightPx() / 2f)
+                        end = Offset(toCenterX, toCenterY + nodeHeightPx() / 2f)
+                    }
+                } else {
+                    if (toCenterX >= fromCenterX) {
+                        start = Offset(fromCenterX + nodeWidthPx() / 2f, fromCenterY)
+                        end = Offset(toCenterX - nodeWidthPx() / 2f, toCenterY)
+                    } else {
+                        start = Offset(fromCenterX - nodeWidthPx() / 2f, fromCenterY)
+                        end = Offset(toCenterX + nodeWidthPx() / 2f, toCenterY)
+                    }
+                }
                 val color = edgeColor(edge.condition)
-                val midX = (start.x + end.x) / 2f
                 val path = Path().apply {
                     moveTo(start.x, start.y)
-                    cubicTo(midX, start.y, midX, end.y, end.x, end.y)
+                    if (vertical) {
+                        val midY = (start.y + end.y) / 2f
+                        cubicTo(start.x, midY, end.x, midY, end.x, end.y)
+                    } else {
+                        val midX = (start.x + end.x) / 2f
+                        cubicTo(midX, start.y, midX, end.y, end.x, end.y)
+                    }
                 }
                 drawPath(path, color = color, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round))
                 drawArrow(color, start = start, end = end)
@@ -446,7 +467,7 @@ private fun GraphCanvas(
                         typeface = android.graphics.Typeface.DEFAULT_BOLD
                     }
                     edge.condition?.takeIf { it.isNotBlank() && it != "success" }?.let { label ->
-                        drawText(label, midX - 12.dp.toPx(), (start.y + end.y) / 2f - 6.dp.toPx(), paint)
+                        drawText(label, (start.x + end.x) / 2f - 12.dp.toPx(), (start.y + end.y) / 2f - 6.dp.toPx(), paint)
                     }
                 }
             }
