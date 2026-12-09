@@ -2584,4 +2584,33 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="workflows_execution_assistant">执行助手</string>
   <string name="workflows_no_workflow_assistant">没有助手开启工作流工具</string>
   <string name="workflows_change">更改</string>
+
+  <string name="workflows_edit_conditions">条件</string>
+  <string name="workflows_edit_add_condition">添加条件</string>
+  <string name="condition_time_between">时间段</string>
+  <string name="condition_after_sunset">日落后</string>
+  <string name="condition_before_sunrise">日出前</string>
+  <string name="condition_day_of_week">星期</string>
+  <string name="condition_wifi_is">WiFi 是</string>
+  <string name="condition_wifi_in">WiFi 属于</string>
+  <string name="condition_battery_above">电量高于</string>
+  <string name="condition_battery_below">电量低于</string>
+  <string name="condition_is_charging">正在充电</string>
+  <string name="condition_is_not_charging">未充电</string>
+  <string name="condition_foreground_is">前台应用是</string>
+  <string name="condition_foreground_in">前台应用属于</string>
+  <string name="condition_screen_on">亮屏</string>
+  <string name="condition_screen_off">灭屏</string>
+  <string name="condition_invert">反转</string>
+  <string name="condition_inverted_prefix">非 %1$s</string>
+  <string name="condition_start_time">开始时间</string>
+  <string name="condition_end_time">结束时间</string>
+  <string name="condition_offset_minutes">偏移分钟</string>
+  <string name="condition_days">星期（1=周一，逗号分隔）</string>
+  <string name="condition_percent">百分比</string>
+  <string name="condition_package">包名</string>
+  <string name="condition_no_parameters">没有参数</string>
+
+  <string name="workflows_list_never_run">从未运行</string>
+  <string name="workflows_list_last_run">上次：%1$s · %2$s</string>
 </resources>

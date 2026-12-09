@@ -44,6 +44,14 @@ fun workflowNodeTypeLabel(type: String): String = when (type) {
 }
 
 @Composable
+fun workflowRunStatusLabel(status: String?): String = when (status?.uppercase()) {
+    "SUCCESS" -> stringResource(R.string.workflow_status_success)
+    "FAILED" -> stringResource(R.string.workflow_status_failed)
+    null -> stringResource(R.string.workflows_list_never_run)
+    else -> stringResource(R.string.workflow_status_skipped)
+}
+
+@Composable
 fun workflowConditionLabel(condition: String?): String = when (condition?.lowercase()) {
     null, "", "success", "ok", "on_success" -> stringResource(R.string.workflow_condition_success)
     "error", "failed", "on_error" -> stringResource(R.string.workflow_condition_error)

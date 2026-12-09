@@ -8,7 +8,13 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import me.rerere.ai.core.Tool
 import me.rerere.rikkahub.data.ai.tools.HardlineCommandGuard
@@ -460,6 +466,14 @@ class WorkflowActionRunner(
                 out
                     .filterIsInstance<me.rerere.ai.ui.UIMessagePart.Text>()
                     .joinToString("\n") { it.text }
+            toolFailure(text)?.let { failure ->
+                return RunResult(
+                    false,
+                    "action $idx: $failure",
+                    summarize(),
+                    skipped.toList(),
+                )
+            }
             outputs += "[$idx] ${action.tool}: ${text.take(200)}"
         }
         // All actions skipped for lack of authorisation: not a success — the
@@ -486,6 +500,32 @@ class WorkflowActionRunner(
      */
     private fun logSafe(msg: String) {
         runCatching { AppLog.w(TAG, msg) }
+    }
+
+    /**
+     * Tools report business failures as JSON instead of throwing. Treat an error envelope as a
+     * failed action so graph `error` edges work for e.g. web_extract/search_web.
+     */
+    private fun toolFailure(text: String): String? {
+        val obj = runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return null
+        val code = obj["code"]?.jsonPrimitive?.intOrNull
+        if (code != null && code < 0) {
+            val message = obj["message"]?.jsonPrimitive?.contentOrNull.orEmpty()
+            val dataError = obj["data"]?.jsonObject?.get("error")?.jsonPrimitive?.contentOrNull
+            return listOfNotNull(dataError, message.ifBlank { null }).joinToString(": ").ifBlank { "tool_error" }
+        }
+        val success = obj["success"]?.jsonPrimitive?.booleanOrNull
+        if (success == false) {
+            val error = obj["error"]?.jsonPrimitive?.contentOrNull.orEmpty()
+            val message = obj["message"]?.jsonPrimitive?.contentOrNull.orEmpty()
+            return listOfNotNull(error.ifBlank { null }, message.ifBlank { null }).joinToString(": ").ifBlank { "tool_error" }
+        }
+        val ok = obj["ok"]?.jsonPrimitive?.booleanOrNull
+        if (ok == false) {
+            val error = obj["error"]?.jsonPrimitive?.contentOrNull.orEmpty()
+            return error.ifBlank { "tool_error" }
+        }
+        return null
     }
 
     companion object {

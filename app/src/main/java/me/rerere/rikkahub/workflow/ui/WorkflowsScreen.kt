@@ -268,11 +268,24 @@ fun WorkflowsScreen(vm: WorkflowsViewModel = koinViewModel()) {
 @Composable
 private fun summary(loaded: WorkflowRepository.Loaded): String {
     val steps = loaded.definition.actions.size + loaded.definition.nodes.size
-    return stringResource(
+    val trigger = stringResource(
         R.string.workflows_summary_line,
         workflowTriggerLabel(loaded.definition.trigger),
         steps,
     )
+    val last = loaded.entity.lastRunAtMs
+    val run = if (last == null) {
+        stringResource(R.string.workflows_list_never_run)
+    } else {
+        val time = java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault())
+            .format(java.util.Date(last))
+        stringResource(
+            R.string.workflows_list_last_run,
+            workflowRunStatusLabel(loaded.entity.lastRunStatus),
+            time,
+        )
+    }
+    return "$trigger\n$run"
 }
 
 @Composable

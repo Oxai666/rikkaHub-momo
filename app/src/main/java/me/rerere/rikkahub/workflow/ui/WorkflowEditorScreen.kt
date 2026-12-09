@@ -44,6 +44,7 @@ import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.theme.AppShapes
 import me.rerere.rikkahub.ui.theme.CustomColors
+import me.rerere.rikkahub.workflow.model.ConditionSpec
 import me.rerere.rikkahub.workflow.model.TriggerSpec
 import me.rerere.rikkahub.workflow.model.WorkflowAction
 import me.rerere.rikkahub.workflow.model.WorkflowDefinition
@@ -88,6 +89,9 @@ fun WorkflowEditorScreen(
     var assistantId by remember { mutableStateOf<String?>(null) }
     var showAssistantMenu by remember { mutableStateOf(false) }
     val actions = remember { mutableStateListOf<WorkflowAction>() }
+    val conditions = remember { mutableStateListOf<ConditionSpec>() }
+    var editingCondition by remember { mutableStateOf<ConditionSpec?>(null) }
+    var addingCondition by remember { mutableStateOf(false) }
     var editingAction by remember { mutableStateOf<WorkflowAction?>(null) }
     var addingAction by remember { mutableStateOf(false) }
     var showTriggerMenu by remember { mutableStateOf(false) }
@@ -113,6 +117,8 @@ fun WorkflowEditorScreen(
         trigger = item.definition.trigger
         actions.clear()
         actions.addAll(item.definition.actions)
+        conditions.clear()
+        conditions.addAll(item.definition.conditions)
         assistants = vm.assistantsWithWorkflows()
         assistantId = item.definition.authoringAssistantId
             ?: assistants.firstOrNull()?.id?.toString()
@@ -132,6 +138,7 @@ fun WorkflowEditorScreen(
                             description = description.trim().ifBlank { null },
                             trigger = trigger,
                             actions = actions.toList(),
+                            conditions = conditions.toList(),
                             authoringAssistantId = assistantId,
                             updatedAtMs = System.currentTimeMillis(),
                         )
@@ -251,6 +258,38 @@ fun WorkflowEditorScreen(
                 }
             }
 
+            Text(
+                text = stringResource(R.string.workflows_edit_conditions),
+                style = MaterialTheme.typography.titleSmall,
+            )
+            conditions.forEachIndexed { index, condition ->
+                Surface(
+                    shape = AppShapes.CardMedium,
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = conditionLabel(condition),
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(onClick = { editingCondition = condition }) {
+                            Text(stringResource(R.string.workflows_canvas_edit))
+                        }
+                        TextButton(onClick = { conditions.removeAt(index) }) {
+                            Text("×", color = MaterialTheme.colorScheme.error)
+                        }
+                    }
+                }
+            }
+            Button(onClick = { addingCondition = true }, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.workflows_edit_add_condition))
+            }
+
             if (loaded?.definition?.nodes?.isNotEmpty() == true) {
                 Text(
                     text = stringResource(R.string.workflows_edit_graph_notice),
@@ -341,6 +380,22 @@ fun WorkflowEditorScreen(
             onSave = { action ->
                 actions.add(action)
                 showConversationDialog = false
+            },
+        )
+    }
+
+    if (addingCondition || editingCondition != null) {
+        ConditionDialog(
+            condition = editingCondition,
+            onDismiss = { addingCondition = false; editingCondition = null },
+            onSave = { condition, isNew ->
+                if (isNew) conditions.add(condition)
+                else {
+                    val index = conditions.indexOf(editingCondition)
+                    if (index >= 0) conditions[index] = condition
+                }
+                addingCondition = false
+                editingCondition = null
             },
         )
     }
@@ -601,3 +656,240 @@ private fun ActionDialog(
 
 @Composable
 private fun triggerLabel(trigger: TriggerSpec): String = workflowTriggerLabel(trigger)
+
+private data class ConditionChoice(
+    val labelRes: Int,
+    val factory: () -> ConditionSpec,
+)
+
+private val CONDITION_CHOICES = listOf(
+    ConditionChoice(R.string.condition_time_between) { ConditionSpec.TimeBetween("22:00", "06:00") },
+    ConditionChoice(R.string.condition_after_sunset) { ConditionSpec.TimeAfterSunset() },
+    ConditionChoice(R.string.condition_before_sunrise) { ConditionSpec.TimeBeforeSunrise() },
+    ConditionChoice(R.string.condition_day_of_week) { ConditionSpec.DayOfWeekIn(listOf(1, 2, 3, 4, 5)) },
+    ConditionChoice(R.string.condition_wifi_is) { ConditionSpec.WifiSsidIs("") },
+    ConditionChoice(R.string.condition_wifi_in) { ConditionSpec.WifiSsidIn(emptyList()) },
+    ConditionChoice(R.string.condition_battery_above) { ConditionSpec.BatteryAbove(80) },
+    ConditionChoice(R.string.condition_battery_below) { ConditionSpec.BatteryBelow(20) },
+    ConditionChoice(R.string.condition_is_charging) { ConditionSpec.IsCharging() },
+    ConditionChoice(R.string.condition_is_not_charging) { ConditionSpec.IsNotCharging() },
+    ConditionChoice(R.string.condition_foreground_is) { ConditionSpec.ForegroundAppIs("") },
+    ConditionChoice(R.string.condition_foreground_in) { ConditionSpec.ForegroundAppIn(emptyList()) },
+    ConditionChoice(R.string.condition_screen_on) { ConditionSpec.ScreenIsOn() },
+    ConditionChoice(R.string.condition_screen_off) { ConditionSpec.ScreenIsOff() },
+)
+
+@Composable
+private fun ConditionDialog(
+    condition: ConditionSpec?,
+    onDismiss: () -> Unit,
+    onSave: (ConditionSpec, Boolean) -> Unit,
+) {
+    var current by remember {
+        mutableStateOf(condition ?: ConditionSpec.TimeBetween("22:00", "06:00"))
+    }
+    var showMenu by remember { mutableStateOf(false) }
+    val typeLabel = conditionLabel(current)
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                if (condition == null) stringResource(R.string.workflows_edit_add_condition)
+                else stringResource(R.string.workflows_canvas_edit),
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                androidx.compose.foundation.layout.Box {
+                    TextButton(onClick = { showMenu = true }) {
+                        Text(typeLabel)
+                    }
+                    DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                        CONDITION_CHOICES.forEach { choice ->
+                            DropdownMenuItem(
+                                text = { Text(stringResource(choice.labelRes)) },
+                                onClick = {
+                                    val invert = current.invert
+                                    current = choice.factory().withInvert(invert)
+                                    showMenu = false
+                                },
+                            )
+                        }
+                    }
+                }
+                ConditionFields(current) { current = it }
+                Row(
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(stringResource(R.string.condition_invert), modifier = Modifier.weight(1f))
+                    Switch(
+                        checked = current.invert,
+                        onCheckedChange = { current = current.withInvert(it) },
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(current, condition == null) }) {
+                Text(stringResource(R.string.workflows_save))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }
+        },
+    )
+}
+
+@Composable
+private fun ConditionFields(condition: ConditionSpec, onChange: (ConditionSpec) -> Unit) {
+    when (condition) {
+        is ConditionSpec.TimeBetween -> {
+            OutlinedTextField(
+                value = condition.start,
+                onValueChange = { onChange(condition.copy(start = it)) },
+                label = { Text(stringResource(R.string.condition_start_time)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = condition.end,
+                onValueChange = { onChange(condition.copy(end = it)) },
+                label = { Text(stringResource(R.string.condition_end_time)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        is ConditionSpec.TimeAfterSunset -> {
+            OutlinedTextField(
+                value = condition.offsetMinutes.toString(),
+                onValueChange = { it.toIntOrNull()?.let { v -> onChange(condition.copy(offsetMinutes = v)) } },
+                label = { Text(stringResource(R.string.condition_offset_minutes)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        is ConditionSpec.TimeBeforeSunrise -> {
+            OutlinedTextField(
+                value = condition.offsetMinutes.toString(),
+                onValueChange = { it.toIntOrNull()?.let { v -> onChange(condition.copy(offsetMinutes = v)) } },
+                label = { Text(stringResource(R.string.condition_offset_minutes)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        is ConditionSpec.DayOfWeekIn -> {
+            OutlinedTextField(
+                value = condition.days.joinToString(","),
+                onValueChange = { text ->
+                    onChange(condition.copy(days = text.split(',').mapNotNull { it.trim().toIntOrNull() }.filter { it in 1..7 }))
+                },
+                label = { Text(stringResource(R.string.condition_days)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        is ConditionSpec.WifiSsidIs -> {
+            OutlinedTextField(
+                value = condition.ssid,
+                onValueChange = { onChange(condition.copy(ssid = it)) },
+                label = { Text("SSID") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        is ConditionSpec.WifiSsidIn -> {
+            OutlinedTextField(
+                value = condition.ssids.joinToString(","),
+                onValueChange = { onChange(condition.copy(ssids = it.split(',').map(String::trim).filter(String::isNotBlank))) },
+                label = { Text("SSID") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        is ConditionSpec.BatteryAbove -> {
+            OutlinedTextField(
+                value = condition.percent.toString(),
+                onValueChange = { it.toIntOrNull()?.takeIf { v -> v in 1..100 }?.let { v -> onChange(condition.copy(percent = v)) } },
+                label = { Text(stringResource(R.string.condition_percent)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        is ConditionSpec.BatteryBelow -> {
+            OutlinedTextField(
+                value = condition.percent.toString(),
+                onValueChange = { it.toIntOrNull()?.takeIf { v -> v in 1..100 }?.let { v -> onChange(condition.copy(percent = v)) } },
+                label = { Text(stringResource(R.string.condition_percent)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        is ConditionSpec.ForegroundAppIs -> {
+            OutlinedTextField(
+                value = condition.packageName,
+                onValueChange = { onChange(condition.copy(packageName = it)) },
+                label = { Text(stringResource(R.string.condition_package)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        is ConditionSpec.ForegroundAppIn -> {
+            OutlinedTextField(
+                value = condition.packageNames.joinToString(","),
+                onValueChange = { onChange(condition.copy(packageNames = it.split(',').map(String::trim).filter(String::isNotBlank))) },
+                label = { Text(stringResource(R.string.condition_package)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        is ConditionSpec.IsCharging,
+        is ConditionSpec.IsNotCharging,
+        is ConditionSpec.ScreenIsOn,
+        is ConditionSpec.ScreenIsOff,
+        -> Text(
+            stringResource(R.string.condition_no_parameters),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+private fun ConditionSpec.withInvert(value: Boolean): ConditionSpec = when (this) {
+    is ConditionSpec.TimeBetween -> copy(invert = value)
+    is ConditionSpec.TimeAfterSunset -> copy(invert = value)
+    is ConditionSpec.TimeBeforeSunrise -> copy(invert = value)
+    is ConditionSpec.DayOfWeekIn -> copy(invert = value)
+    is ConditionSpec.WifiSsidIs -> copy(invert = value)
+    is ConditionSpec.WifiSsidIn -> copy(invert = value)
+    is ConditionSpec.BatteryAbove -> copy(invert = value)
+    is ConditionSpec.BatteryBelow -> copy(invert = value)
+    is ConditionSpec.IsCharging -> copy(invert = value)
+    is ConditionSpec.IsNotCharging -> copy(invert = value)
+    is ConditionSpec.ForegroundAppIs -> copy(invert = value)
+    is ConditionSpec.ForegroundAppIn -> copy(invert = value)
+    is ConditionSpec.ScreenIsOn -> copy(invert = value)
+    is ConditionSpec.ScreenIsOff -> copy(invert = value)
+}
+
+@Composable
+private fun conditionLabel(condition: ConditionSpec): String {
+    val base = when (condition) {
+        is ConditionSpec.TimeBetween -> stringResource(R.string.condition_time_between)
+        is ConditionSpec.TimeAfterSunset -> stringResource(R.string.condition_after_sunset)
+        is ConditionSpec.TimeBeforeSunrise -> stringResource(R.string.condition_before_sunrise)
+        is ConditionSpec.DayOfWeekIn -> stringResource(R.string.condition_day_of_week)
+        is ConditionSpec.WifiSsidIs -> stringResource(R.string.condition_wifi_is)
+        is ConditionSpec.WifiSsidIn -> stringResource(R.string.condition_wifi_in)
+        is ConditionSpec.BatteryAbove -> stringResource(R.string.condition_battery_above)
+        is ConditionSpec.BatteryBelow -> stringResource(R.string.condition_battery_below)
+        is ConditionSpec.IsCharging -> stringResource(R.string.condition_is_charging)
+        is ConditionSpec.IsNotCharging -> stringResource(R.string.condition_is_not_charging)
+        is ConditionSpec.ForegroundAppIs -> stringResource(R.string.condition_foreground_is)
+        is ConditionSpec.ForegroundAppIn -> stringResource(R.string.condition_foreground_in)
+        is ConditionSpec.ScreenIsOn -> stringResource(R.string.condition_screen_on)
+        is ConditionSpec.ScreenIsOff -> stringResource(R.string.condition_screen_off)
+    }
+    return if (condition.invert) stringResource(R.string.condition_inverted_prefix, base) else base
+}

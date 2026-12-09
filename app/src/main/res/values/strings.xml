@@ -2582,4 +2582,33 @@
   <string name="workflows_execution_assistant">Execution assistant</string>
   <string name="workflows_no_workflow_assistant">No assistant has Workflows enabled</string>
   <string name="workflows_change">Change</string>
+
+  <string name="workflows_edit_conditions">Conditions</string>
+  <string name="workflows_edit_add_condition">Add condition</string>
+  <string name="condition_time_between">Time between</string>
+  <string name="condition_after_sunset">After sunset</string>
+  <string name="condition_before_sunrise">Before sunrise</string>
+  <string name="condition_day_of_week">Day of week</string>
+  <string name="condition_wifi_is">WiFi is</string>
+  <string name="condition_wifi_in">WiFi in</string>
+  <string name="condition_battery_above">Battery above</string>
+  <string name="condition_battery_below">Battery below</string>
+  <string name="condition_is_charging">Charging</string>
+  <string name="condition_is_not_charging">Not charging</string>
+  <string name="condition_foreground_is">Foreground app is</string>
+  <string name="condition_foreground_in">Foreground app in</string>
+  <string name="condition_screen_on">Screen on</string>
+  <string name="condition_screen_off">Screen off</string>
+  <string name="condition_invert">Invert</string>
+  <string name="condition_inverted_prefix">NOT %1$s</string>
+  <string name="condition_start_time">Start time</string>
+  <string name="condition_end_time">End time</string>
+  <string name="condition_offset_minutes">Offset minutes</string>
+  <string name="condition_days">Days (1=Mon, comma separated)</string>
+  <string name="condition_percent">Percent</string>
+  <string name="condition_package">Package name</string>
+  <string name="condition_no_parameters">No parameters</string>
+
+  <string name="workflows_list_never_run">Never run</string>
+  <string name="workflows_list_last_run">Last: %1$s · %2$s</string>
 </resources>
