@@ -2446,7 +2446,7 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="context_meter_actual_usage">最近请求：%1$s（缓存 %2$s）</string>
 
   <string name="workflows_title">工作流</string>
-  <string name="workflows_empty">还没有工作流。让助手创建一个。</string>
+  <string name="workflows_empty">还没有工作流。点右下角新建，或让助手创建。</string>
   <string name="workflows_run_now">立即运行</string>
   <string name="workflows_history">运行历史</string>
   <string name="workflows_no_history">还没有运行记录。</string>
@@ -2507,4 +2507,69 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="workflows_edit_actions">动作</string>
   <string name="workflows_edit_add_action">添加动作</string>
   <string name="workflows_edit_graph_notice">这个工作流是节点图模式。节点和连线请在画布里编辑；这里仍可修改名称和触发器。</string>
+
+  <string name="workflow_trigger_manual">手动</string>
+  <string name="workflow_trigger_daily_at">每天 %1$s</string>
+  <string name="workflow_trigger_cron">Cron %1$s</string>
+  <string name="workflow_trigger_wifi_connected">WiFi 已连接</string>
+  <string name="workflow_trigger_wifi_disconnected">WiFi 已断开</string>
+  <string name="workflow_trigger_bluetooth_connected">蓝牙已连接</string>
+  <string name="workflow_trigger_bluetooth_disconnected">蓝牙已断开</string>
+  <string name="workflow_trigger_headphones_plugged">耳机已插入</string>
+  <string name="workflow_trigger_headphones_unplugged">耳机已拔出</string>
+  <string name="workflow_trigger_power_connected">已连接充电器</string>
+  <string name="workflow_trigger_power_disconnected">已断开充电器</string>
+  <string name="workflow_trigger_battery_below">电量低于 %1$d%%</string>
+  <string name="workflow_trigger_battery_above">电量高于 %1$d%%</string>
+  <string name="workflow_trigger_geofence_enter">进入地理围栏</string>
+  <string name="workflow_trigger_geofence_exit">离开地理围栏</string>
+  <string name="workflow_trigger_app_launched">%1$s 已启动</string>
+  <string name="workflow_trigger_app_closed">%1$s 已关闭</string>
+  <string name="workflow_trigger_notification">收到通知</string>
+  <string name="workflow_trigger_boot">设备已开机</string>
+  <string name="workflow_trigger_screen_on">亮屏</string>
+  <string name="workflow_trigger_screen_off">灭屏</string>
+  <string name="workflow_node_action">动作</string>
+  <string name="workflow_node_condition">条件</string>
+  <string name="workflow_node_logic">逻辑</string>
+  <string name="workflow_node_extract">提取</string>
+  <string name="workflow_node_trigger">触发器</string>
+  <string name="workflow_condition_success">成功</string>
+  <string name="workflow_condition_error">失败</string>
+  <string name="workflow_condition_true">真</string>
+  <string name="workflow_condition_false">假</string>
+  <string name="workflow_field_name">名称</string>
+  <string name="workflow_field_tool">工具</string>
+  <string name="workflow_field_args">参数 JSON</string>
+  <string name="workflow_field_left">左值</string>
+  <string name="workflow_field_operator">运算符</string>
+  <string name="workflow_field_right">右值</string>
+  <string name="workflow_field_source">来源</string>
+  <string name="workflow_field_regex">正则</string>
+  <string name="workflow_no_tool">未选择工具</string>
+  <string name="workflow_error_name">名称不能为空</string>
+  <string name="workflow_error_tool">工具不能为空</string>
+  <string name="workflow_error_time">时间必须是 HH:mm</string>
+  <string name="workflow_error_json">参数必须是 JSON 对象</string>
+
+  <string name="workflow_ok">确定</string>
+
+  <string name="workflow_field_threshold">阈值 %</string>
+  <string name="workflow_field_ssid_optional">SSID（可选）</string>
+  <string name="workflow_field_package_optional">包名（可选）</string>
+  <string name="workflow_field_text_optional">正文包含（可选）</string>
+
+  <string name="workflow_trigger_daily">每天</string>
+
+  <string name="workflow_trigger_battery_below_short">电量低于</string>
+  <string name="workflow_trigger_battery_above_short">电量高于</string>
+
+  <string name="workflows_summary_trigger">触发器</string>
+  <string name="workflows_summary_conditions">条件：%1$d 项（高级条件通过 JSON 编辑）</string>
+  <string name="workflows_summary_actions">动作</string>
+
+  <string name="workflows_summary_line">%1$s · %2$d 步</string>
+  <string name="workflow_status_success">成功</string>
+  <string name="workflow_status_failed">失败</string>
+  <string name="workflow_status_skipped">已跳过</string>
 </resources>

@@ -50,23 +50,23 @@ import java.time.LocalTime
 
 private data class TriggerChoice(
     val key: String,
-    val label: String,
+    val labelRes: Int,
     val factory: () -> TriggerSpec,
 )
 
 private val TRIGGER_CHOICES = listOf(
-    TriggerChoice("manual", "Manual", { TriggerSpec.Manual }),
-    TriggerChoice("daily", "Every day", { TriggerSpec.TimeCron(timeOfDay = "08:00") }),
-    TriggerChoice("power_connected", "Charger connected", { TriggerSpec.PowerConnected }),
-    TriggerChoice("power_disconnected", "Charger disconnected", { TriggerSpec.PowerDisconnected }),
-    TriggerChoice("battery_below", "Battery below", { TriggerSpec.BatteryBelow(20) }),
-    TriggerChoice("battery_above", "Battery above", { TriggerSpec.BatteryAbove(80) }),
-    TriggerChoice("wifi_connected", "WiFi connected", { TriggerSpec.WifiConnected() }),
-    TriggerChoice("wifi_disconnected", "WiFi disconnected", { TriggerSpec.WifiDisconnected() }),
-    TriggerChoice("notification", "Notification received", { TriggerSpec.NotificationReceived() }),
-    TriggerChoice("boot", "Device booted", { TriggerSpec.BootCompleted }),
-    TriggerChoice("screen_on", "Screen on", { TriggerSpec.ScreenOn }),
-    TriggerChoice("screen_off", "Screen off", { TriggerSpec.ScreenOff }),
+    TriggerChoice("manual", R.string.workflow_trigger_manual, { TriggerSpec.Manual }),
+    TriggerChoice("daily", R.string.workflow_trigger_daily, { TriggerSpec.TimeCron(timeOfDay = "08:00") }),
+    TriggerChoice("power_connected", R.string.workflow_trigger_power_connected, { TriggerSpec.PowerConnected }),
+    TriggerChoice("power_disconnected", R.string.workflow_trigger_power_disconnected, { TriggerSpec.PowerDisconnected }),
+    TriggerChoice("battery_below", R.string.workflow_trigger_battery_below_short, { TriggerSpec.BatteryBelow(20) }),
+    TriggerChoice("battery_above", R.string.workflow_trigger_battery_above_short, { TriggerSpec.BatteryAbove(80) }),
+    TriggerChoice("wifi_connected", R.string.workflow_trigger_wifi_connected, { TriggerSpec.WifiConnected() }),
+    TriggerChoice("wifi_disconnected", R.string.workflow_trigger_wifi_disconnected, { TriggerSpec.WifiDisconnected() }),
+    TriggerChoice("notification", R.string.workflow_trigger_notification, { TriggerSpec.NotificationReceived() }),
+    TriggerChoice("boot", R.string.workflow_trigger_boot, { TriggerSpec.BootCompleted }),
+    TriggerChoice("screen_on", R.string.workflow_trigger_screen_on, { TriggerSpec.ScreenOn }),
+    TriggerChoice("screen_off", R.string.workflow_trigger_screen_off, { TriggerSpec.ScreenOff }),
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -172,7 +172,7 @@ fun WorkflowEditorScreen(
                             ) {
                                 TRIGGER_CHOICES.forEach { choice ->
                                     DropdownMenuItem(
-                                        text = { Text(choice.label) },
+                                        text = { Text(stringResource(choice.labelRes)) },
                                         onClick = {
                                             trigger = choice.factory()
                                             showTriggerMenu = false
@@ -277,7 +277,7 @@ private fun TriggerFields(trigger: TriggerSpec, onChange: (TriggerSpec) -> Unit)
                         onChange(trigger.copy(thresholdPercent = v))
                     }
                 },
-                label = { Text("threshold %") },
+                label = { Text(stringResource(R.string.workflow_field_threshold)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -292,7 +292,7 @@ private fun TriggerFields(trigger: TriggerSpec, onChange: (TriggerSpec) -> Unit)
                         onChange(trigger.copy(thresholdPercent = v))
                     }
                 },
-                label = { Text("threshold %") },
+                label = { Text(stringResource(R.string.workflow_field_threshold)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -302,7 +302,7 @@ private fun TriggerFields(trigger: TriggerSpec, onChange: (TriggerSpec) -> Unit)
             OutlinedTextField(
                 value = ssid,
                 onValueChange = { ssid = it; onChange(trigger.copy(ssid = it.ifBlank { null })) },
-                label = { Text("SSID (optional)") },
+                label = { Text(stringResource(R.string.workflow_field_ssid_optional)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -312,7 +312,7 @@ private fun TriggerFields(trigger: TriggerSpec, onChange: (TriggerSpec) -> Unit)
             OutlinedTextField(
                 value = ssid,
                 onValueChange = { ssid = it; onChange(trigger.copy(ssid = it.ifBlank { null })) },
-                label = { Text("SSID (optional)") },
+                label = { Text(stringResource(R.string.workflow_field_ssid_optional)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -323,14 +323,14 @@ private fun TriggerFields(trigger: TriggerSpec, onChange: (TriggerSpec) -> Unit)
             OutlinedTextField(
                 value = packageName,
                 onValueChange = { packageName = it; onChange(trigger.copy(packageName = it.ifBlank { null })) },
-                label = { Text("package (optional)") },
+                label = { Text(stringResource(R.string.workflow_field_package_optional)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
             OutlinedTextField(
                 value = contains,
                 onValueChange = { contains = it; onChange(trigger.copy(textContains = it.ifBlank { null })) },
-                label = { Text("text contains (optional)") },
+                label = { Text(stringResource(R.string.workflow_field_text_optional)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -352,6 +352,8 @@ private fun ActionDialog(
     var tool by remember { mutableStateOf(action?.tool.orEmpty()) }
     var args by remember { mutableStateOf(action?.args?.toString() ?: "{}") }
     var error by remember { mutableStateOf<String?>(null) }
+    val toolRequired = stringResource(R.string.workflow_error_tool)
+    val jsonRequired = stringResource(R.string.workflow_error_json)
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -379,12 +381,12 @@ private fun ActionDialog(
         confirmButton = {
             TextButton(onClick = {
                 if (tool.isBlank()) {
-                    error = "tool is required"
+                    error = toolRequired
                     return@TextButton
                 }
                 val parsed = runCatching { Json.parseToJsonElement(args) as? JsonObject }.getOrNull()
                 if (parsed == null) {
-                    error = "args must be a JSON object"
+                    error = jsonRequired
                     return@TextButton
                 }
                 onSave(WorkflowAction(tool = tool.trim(), args = parsed), action == null)
@@ -396,18 +398,5 @@ private fun ActionDialog(
     )
 }
 
-private fun triggerLabel(trigger: TriggerSpec): String = when (trigger) {
-    TriggerSpec.Manual -> "Manual"
-    is TriggerSpec.TimeCron -> trigger.timeOfDay?.let { "Daily $it" } ?: "Cron"
-    TriggerSpec.PowerConnected -> "Charger connected"
-    TriggerSpec.PowerDisconnected -> "Charger disconnected"
-    is TriggerSpec.BatteryBelow -> "Battery < ${trigger.thresholdPercent}%"
-    is TriggerSpec.BatteryAbove -> "Battery > ${trigger.thresholdPercent}%"
-    is TriggerSpec.WifiConnected -> "WiFi connected"
-    is TriggerSpec.WifiDisconnected -> "WiFi disconnected"
-    is TriggerSpec.NotificationReceived -> "Notification"
-    TriggerSpec.BootCompleted -> "Boot"
-    TriggerSpec.ScreenOn -> "Screen on"
-    TriggerSpec.ScreenOff -> "Screen off"
-    else -> trigger::class.simpleName ?: "Trigger"
-}
+@Composable
+private fun triggerLabel(trigger: TriggerSpec): String = workflowTriggerLabel(trigger)

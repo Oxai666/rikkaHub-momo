@@ -127,14 +127,39 @@ fun WorkflowDetailScreen(
                 }
             }
             item {
-                Text(
-                    text = WorkflowApprovalRenderer.renderPlain(
-                        "workflow_create",
-                        WorkflowJson.encode(current.definition),
-                    ),
-                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = stringResource(R.string.workflows_summary_trigger),
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                    Text(
+                        text = workflowTriggerLabel(current.definition.trigger),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    if (current.definition.conditions.isNotEmpty()) {
+                        Text(
+                            text = stringResource(
+                                R.string.workflows_summary_conditions,
+                                current.definition.conditions.size,
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    if (current.definition.actions.isNotEmpty()) {
+                        Text(
+                            text = stringResource(R.string.workflows_summary_actions),
+                            style = MaterialTheme.typography.titleSmall,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
+                        current.definition.actions.forEachIndexed { index, action ->
+                            Text(
+                                text = "${index + 1}. ${action.tool}",
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                    }
+                }
             }
             if (current.definition.nodes.isNotEmpty()) {
                 item {
@@ -152,7 +177,7 @@ fun WorkflowDetailScreen(
                     ) {
                         current.definition.nodes.take(40).forEach { node ->
                             Text(
-                                text = "• ${node.type} ${node.name.ifBlank { node.id }}" +
+                                text = "• ${workflowNodeTypeLabel(node.type)} ${node.name.ifBlank { node.id }}" +
                                     when (node.type) {
                                         "action", "execute" -> " · ${node.actionType}"
                                         "condition" -> " · ${node.left} ${node.operator} ${node.right}"
@@ -166,7 +191,7 @@ fun WorkflowDetailScreen(
                         current.definition.connections.take(60).forEach { edge ->
                             Text(
                                 text = "  ${edge.sourceNodeId} → ${edge.targetNodeId}" +
-                                    (edge.condition?.let { " [$it]" } ?: ""),
+                                    (edge.condition?.let { " [${workflowConditionLabel(it)}]" } ?: ""),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -191,7 +216,7 @@ fun WorkflowDetailScreen(
             } else {
                 items(history, key = { it.rowId }) { run ->
                     Text(
-                        text = "${formatTime(run.firedAtMs)} · ${run.status.name} · ${run.durationMs}ms" +
+                        text = "${formatTime(run.firedAtMs)} · ${statusLabel(run.status)} · ${run.durationMs}ms" +
                             (run.errorMessage?.takeIf { it.isNotBlank() }?.let { "\n$it" } ?: ""),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -238,3 +263,11 @@ fun WorkflowDetailScreen(
 
 private fun formatTime(ms: Long): String =
     SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(ms))
+
+@Composable
+private fun statusLabel(status: me.rerere.rikkahub.workflow.model.WorkflowRunStatus): String =
+    when (status) {
+        me.rerere.rikkahub.workflow.model.WorkflowRunStatus.SUCCESS -> stringResource(R.string.workflow_status_success)
+        me.rerere.rikkahub.workflow.model.WorkflowRunStatus.FAILED -> stringResource(R.string.workflow_status_failed)
+        else -> stringResource(R.string.workflow_status_skipped)
+    }

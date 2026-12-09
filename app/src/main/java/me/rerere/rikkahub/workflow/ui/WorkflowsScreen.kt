@@ -259,10 +259,14 @@ fun WorkflowsScreen(vm: WorkflowsViewModel = koinViewModel()) {
     }
 }
 
+@Composable
 private fun summary(loaded: WorkflowRepository.Loaded): String {
-    val trigger = loaded.definition.trigger::class.simpleName ?: "manual"
     val steps = loaded.definition.actions.size + loaded.definition.nodes.size
-    return "$trigger · $steps step(s)"
+    return stringResource(
+        R.string.workflows_summary_line,
+        workflowTriggerLabel(loaded.definition.trigger),
+        steps,
+    )
 }
 
 @Composable
@@ -276,6 +280,10 @@ private fun CreateWorkflowDialog(
     var tool by remember { mutableStateOf("get_time_info") }
     var args by remember { mutableStateOf("{}") }
     var error by remember { mutableStateOf<String?>(null) }
+    val nameRequired = stringResource(R.string.workflow_error_name)
+    val toolRequired = stringResource(R.string.workflow_error_tool)
+    val timeRequired = stringResource(R.string.workflow_error_time)
+    val jsonRequired = stringResource(R.string.workflow_error_json)
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -334,21 +342,21 @@ private fun CreateWorkflowDialog(
             TextButton(
                 onClick = {
                     if (name.isBlank()) {
-                        error = "name is required"
+                        error = nameRequired
                         return@TextButton
                     }
                     if (tool.isBlank()) {
-                        error = "tool is required"
+                        error = toolRequired
                         return@TextButton
                     }
                     if (daily && runCatching { java.time.LocalTime.parse(time) }.isFailure) {
-                        error = "time must be HH:mm"
+                        error = timeRequired
                         return@TextButton
                     }
                     val parsed = runCatching { Json.parseToJsonElement(args) as? JsonObject }
                         .getOrNull()
                     if (parsed == null) {
-                        error = "args must be a JSON object"
+                        error = jsonRequired
                         return@TextButton
                     }
                     onCreate(

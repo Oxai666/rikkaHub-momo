@@ -2444,7 +2444,7 @@
   <string name="context_meter_actual_usage">Last request: %1$s (cached %2$s)</string>
 
   <string name="workflows_title">Workflows</string>
-  <string name="workflows_empty">No workflows yet. Ask the assistant to create one.</string>
+  <string name="workflows_empty">No workflows yet. Tap New workflow, or ask the assistant to create one.</string>
   <string name="workflows_run_now">Run now</string>
   <string name="workflows_history">Run history</string>
   <string name="workflows_no_history">No runs recorded yet.</string>
@@ -2505,4 +2505,69 @@
   <string name="workflows_edit_actions">Actions</string>
   <string name="workflows_edit_add_action">Add action</string>
   <string name="workflows_edit_graph_notice">This workflow is in graph mode. Edit nodes in the canvas; trigger and name can still be changed here.</string>
+
+  <string name="workflow_trigger_manual">Manual</string>
+  <string name="workflow_trigger_daily_at">Every day %1$s</string>
+  <string name="workflow_trigger_cron">Cron %1$s</string>
+  <string name="workflow_trigger_wifi_connected">WiFi connected</string>
+  <string name="workflow_trigger_wifi_disconnected">WiFi disconnected</string>
+  <string name="workflow_trigger_bluetooth_connected">Bluetooth connected</string>
+  <string name="workflow_trigger_bluetooth_disconnected">Bluetooth disconnected</string>
+  <string name="workflow_trigger_headphones_plugged">Headphones plugged</string>
+  <string name="workflow_trigger_headphones_unplugged">Headphones unplugged</string>
+  <string name="workflow_trigger_power_connected">Charger connected</string>
+  <string name="workflow_trigger_power_disconnected">Charger disconnected</string>
+  <string name="workflow_trigger_battery_below">Battery below %1$d%%</string>
+  <string name="workflow_trigger_battery_above">Battery above %1$d%%</string>
+  <string name="workflow_trigger_geofence_enter">Enter geofence</string>
+  <string name="workflow_trigger_geofence_exit">Exit geofence</string>
+  <string name="workflow_trigger_app_launched">%1$s launched</string>
+  <string name="workflow_trigger_app_closed">%1$s closed</string>
+  <string name="workflow_trigger_notification">Notification received</string>
+  <string name="workflow_trigger_boot">Device booted</string>
+  <string name="workflow_trigger_screen_on">Screen on</string>
+  <string name="workflow_trigger_screen_off">Screen off</string>
+  <string name="workflow_node_action">Action</string>
+  <string name="workflow_node_condition">Condition</string>
+  <string name="workflow_node_logic">Logic</string>
+  <string name="workflow_node_extract">Extract</string>
+  <string name="workflow_node_trigger">Trigger</string>
+  <string name="workflow_condition_success">success</string>
+  <string name="workflow_condition_error">error</string>
+  <string name="workflow_condition_true">true</string>
+  <string name="workflow_condition_false">false</string>
+  <string name="workflow_field_name">Name</string>
+  <string name="workflow_field_tool">Tool</string>
+  <string name="workflow_field_args">Args JSON</string>
+  <string name="workflow_field_left">Left</string>
+  <string name="workflow_field_operator">Operator</string>
+  <string name="workflow_field_right">Right</string>
+  <string name="workflow_field_source">Source</string>
+  <string name="workflow_field_regex">Regex</string>
+  <string name="workflow_no_tool">No tool selected</string>
+  <string name="workflow_error_name">Name is required</string>
+  <string name="workflow_error_tool">Tool is required</string>
+  <string name="workflow_error_time">Time must be HH:mm</string>
+  <string name="workflow_error_json">Args must be a JSON object</string>
+
+  <string name="workflow_ok">OK</string>
+
+  <string name="workflow_field_threshold">Threshold %</string>
+  <string name="workflow_field_ssid_optional">SSID (optional)</string>
+  <string name="workflow_field_package_optional">Package (optional)</string>
+  <string name="workflow_field_text_optional">Text contains (optional)</string>
+
+  <string name="workflow_trigger_daily">Every day</string>
+
+  <string name="workflow_trigger_battery_below_short">Battery below</string>
+  <string name="workflow_trigger_battery_above_short">Battery above</string>
+
+  <string name="workflows_summary_trigger">Trigger</string>
+  <string name="workflows_summary_conditions">Conditions: %1$d (advanced conditions are edited via JSON)</string>
+  <string name="workflows_summary_actions">Actions</string>
+
+  <string name="workflows_summary_line">%1$s · %2$d steps</string>
+  <string name="workflow_status_success">Success</string>
+  <string name="workflow_status_failed">Failed</string>
+  <string name="workflow_status_skipped">Skipped</string>
 </resources>

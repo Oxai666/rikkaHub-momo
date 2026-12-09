@@ -395,6 +395,7 @@ private fun GraphCanvas(
 ) {
     val density = LocalDensity.current
     val haptic = LocalHapticFeedback.current
+    val context = androidx.compose.ui.platform.LocalContext.current
     val nodeById = nodes.associateBy { it.id }
 
     fun screenX(worldX: Float) = worldX * density.density * scale + pan.x
@@ -467,7 +468,7 @@ private fun GraphCanvas(
                         typeface = android.graphics.Typeface.DEFAULT_BOLD
                     }
                     edge.condition?.takeIf { it.isNotBlank() && it != "success" }?.let { label ->
-                        drawText(label, (start.x + end.x) / 2f - 12.dp.toPx(), (start.y + end.y) / 2f - 6.dp.toPx(), paint)
+                        drawText(workflowConditionText(context, label), (start.x + end.x) / 2f - 12.dp.toPx(), (start.y + end.y) / 2f - 6.dp.toPx(), paint)
                     }
                 }
             }
@@ -542,7 +543,7 @@ private fun GraphCanvas(
                         )
                         Spacer(Modifier.width(6.dp))
                         Text(
-                            text = node.type.uppercase(),
+                            text = workflowNodeTypeLabel(node.type),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -659,7 +660,7 @@ private fun AddNodeDialog(
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text(
-                            text = type.label,
+                            text = workflowNodeTypeLabel(type.id),
                             modifier = Modifier.padding(14.dp),
                             style = MaterialTheme.typography.bodyLarge,
                         )
@@ -689,6 +690,7 @@ private fun EditNodeDialog(
     var source by remember { mutableStateOf(node.source) }
     var expression by remember { mutableStateOf(node.expression) }
     var error by remember { mutableStateOf<String?>(null) }
+    val invalidJson = stringResource(R.string.workflow_error_json)
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -698,7 +700,7 @@ private fun EditNodeDialog(
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("name") },
+                    label = { Text(stringResource(R.string.workflow_field_name)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -707,27 +709,27 @@ private fun EditNodeDialog(
                         OutlinedTextField(
                             value = actionType,
                             onValueChange = { actionType = it },
-                            label = { Text("action_type") },
+                            label = { Text(stringResource(R.string.workflow_field_tool)) },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
                         )
                         OutlinedTextField(
                             value = args,
                             onValueChange = { args = it },
-                            label = { Text("action_args JSON") },
+                            label = { Text(stringResource(R.string.workflow_field_args)) },
                             modifier = Modifier.fillMaxWidth(),
                             minLines = 3,
                             textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
                         )
                     }
                     "condition" -> {
-                        OutlinedTextField(left, { left = it }, label = { Text("left") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(operator, { operator = it }, label = { Text("operator") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(right, { right = it }, label = { Text("right") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(left, { left = it }, label = { Text(stringResource(R.string.workflow_field_left)) }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(operator, { operator = it }, label = { Text(stringResource(R.string.workflow_field_operator)) }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(right, { right = it }, label = { Text(stringResource(R.string.workflow_field_right)) }, modifier = Modifier.fillMaxWidth())
                     }
                     "extract" -> {
-                        OutlinedTextField(source, { source = it }, label = { Text("source") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(expression, { expression = it }, label = { Text("regex") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(source, { source = it }, label = { Text(stringResource(R.string.workflow_field_source)) }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(expression, { expression = it }, label = { Text(stringResource(R.string.workflow_field_regex)) }, modifier = Modifier.fillMaxWidth())
                     }
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall) }
@@ -740,7 +742,7 @@ private fun EditNodeDialog(
                         runCatching { Json.parseToJsonElement(args) as? JsonObject }
                             .getOrNull()
                             ?: run {
-                                error = "invalid JSON object"
+                                error = invalidJson
                                 return@TextButton
                             }
                     } else {
@@ -759,7 +761,7 @@ private fun EditNodeDialog(
                         ),
                     )
                 },
-            ) { Text("OK") }
+            ) { Text(stringResource(R.string.workflow_ok)) }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }
@@ -804,7 +806,7 @@ private fun EdgeListDialog(
                                 style = MaterialTheme.typography.bodySmall,
                             )
                             Text(
-                                edge.condition ?: "success",
+                                workflowConditionLabel(edge.condition),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -819,7 +821,7 @@ private fun EdgeListDialog(
                             ) {
                                 conditions.forEach { condition ->
                                     DropdownMenuItem(
-                                        text = { Text(condition) },
+                                        text = { Text(workflowConditionLabel(condition)) },
                                         onClick = {
                                             expandedId = null
                                             onUpdate(edge.id, condition)
@@ -932,12 +934,13 @@ private fun nextPosition(nodes: List<WorkflowNodeSpec>): Pair<Float, Float> {
     return (maxX + NODE_GAP_X.value) to maxY
 }
 
+@Composable
 private fun nodeSubtitle(node: WorkflowNodeSpec): String = when (node.type) {
-    "action", "execute" -> node.actionType.ifBlank { "no tool" }
+    "action", "execute" -> node.actionType.ifBlank { stringResource(R.string.workflow_no_tool) }
     "condition" -> "${node.left} ${node.operator} ${node.right}"
     "logic" -> node.logic
-    "extract" -> node.expression.ifBlank { "regex" }
-    else -> node.type
+    "extract" -> node.expression.ifBlank { stringResource(R.string.workflow_field_regex) }
+    else -> workflowNodeTypeLabel(node.type)
 }
 
 @Composable
