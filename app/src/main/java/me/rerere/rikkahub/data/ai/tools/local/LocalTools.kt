@@ -190,7 +190,12 @@ class LocalTools(
             tools.addAll(ptyTools(rootPtyRegistry))
         }
         if (options.contains(LocalToolOption.Workflows)) {
+            // Workflow definitions commonly reference the current time. Keep this safe
+            // read-only tool available whenever workflows are enabled, even if the
+            // assistant's old settings predate the TimeInfo toggle.
+            if (tools.none { it.name == "get_time_info" }) tools.add(timeTool)
             tools.add(me.rerere.rikkahub.workflow.tools.conversationSendMessageTool())
+            tools.add(me.rerere.rikkahub.workflow.tools.postNotificationTool())
             workflowKnownNames.addAll(tools.map { it.name })
             val knownNamesProvider = { workflowKnownNames.toList() }
             val approvalSnapshot: suspend () -> me.rerere.rikkahub.data.ai.tools.ToolApprovalDefaults.HeadlessApprovalSnapshot = {
