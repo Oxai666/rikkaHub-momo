@@ -2497,4 +2497,12 @@
   <string name="workflows_create_tool">Tool</string>
   <string name="workflows_create_args">Args JSON</string>
   <string name="workflows_create_confirm">Create</string>
+
+  <string name="workflows_edit">Edit workflow</string>
+  <string name="workflows_save">Save</string>
+  <string name="workflows_edit_description">Description</string>
+  <string name="workflows_edit_trigger">Trigger</string>
+  <string name="workflows_edit_actions">Actions</string>
+  <string name="workflows_edit_add_action">Add action</string>
+  <string name="workflows_edit_graph_notice">This workflow is in graph mode. Edit nodes in the canvas; trigger and name can still be changed here.</string>
 </resources>

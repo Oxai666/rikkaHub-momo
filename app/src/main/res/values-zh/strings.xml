@@ -2499,4 +2499,12 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="workflows_create_tool">工具</string>
   <string name="workflows_create_args">参数 JSON</string>
   <string name="workflows_create_confirm">创建</string>
+
+  <string name="workflows_edit">编辑工作流</string>
+  <string name="workflows_save">保存</string>
+  <string name="workflows_edit_description">描述</string>
+  <string name="workflows_edit_trigger">触发器</string>
+  <string name="workflows_edit_actions">动作</string>
+  <string name="workflows_edit_add_action">添加动作</string>
+  <string name="workflows_edit_graph_notice">这个工作流是节点图模式。节点和连线请在画布里编辑；这里仍可修改名称和触发器。</string>
 </resources>

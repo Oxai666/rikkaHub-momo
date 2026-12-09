@@ -13,6 +13,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -107,6 +108,22 @@ fun WorkflowDetailScreen(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(stringResource(R.string.workflows_run_now))
+                }
+            }
+            item {
+                OutlinedButton(
+                    onClick = { nav.navigate(me.rerere.rikkahub.Screen.WorkflowCanvas(current.entity.id)) },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(stringResource(R.string.workflows_open_canvas))
+                }
+            }
+            item {
+                OutlinedButton(
+                    onClick = { nav.navigate(me.rerere.rikkahub.Screen.WorkflowEditor(current.entity.id)) },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(stringResource(R.string.workflows_edit))
                 }
             }
             item {

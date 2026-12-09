@@ -114,6 +114,7 @@ import me.rerere.rikkahub.ui.pages.search.SearchPage
 import me.rerere.rikkahub.ui.pages.setting.SettingAboutPage
 import me.rerere.rikkahub.ui.pages.setting.root.RootTerminalPage
 import me.rerere.rikkahub.workflow.ui.WorkflowCanvasScreen
+import me.rerere.rikkahub.workflow.ui.WorkflowEditorScreen
 import me.rerere.rikkahub.workflow.ui.WorkflowDetailScreen
 import me.rerere.rikkahub.workflow.ui.WorkflowsScreen
 import me.rerere.rikkahub.ui.pages.setting.root.SettingRootPage
@@ -549,6 +550,9 @@ class RouteActivity : ComponentActivity() {
                             entry<Screen.WorkflowCanvas> { key ->
                                 WorkflowCanvasScreen(workflowId = key.id)
                             }
+                            entry<Screen.WorkflowEditor> { key ->
+                                WorkflowEditorScreen(workflowId = key.id)
+                            }
 
 
                             entry<Screen.SettingSearch> {
@@ -849,6 +853,9 @@ sealed interface Screen : NavKey {
 
     @Serializable
     data class WorkflowCanvas(val id: String) : Screen
+
+    @Serializable
+    data class WorkflowEditor(val id: String) : Screen
 
     @Serializable
     data object SettingSearch : Screen
