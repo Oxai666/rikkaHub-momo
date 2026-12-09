@@ -508,21 +508,23 @@ class WorkflowActionRunner(
      */
     private fun toolFailure(text: String): String? {
         val obj = runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return null
-        val code = obj["code"]?.jsonPrimitive?.intOrNull
+        val code = runCatching { obj["code"]?.jsonPrimitive?.intOrNull }.getOrNull()
         if (code != null && code < 0) {
-            val message = obj["message"]?.jsonPrimitive?.contentOrNull.orEmpty()
-            val dataError = obj["data"]?.jsonObject?.get("error")?.jsonPrimitive?.contentOrNull
+            val message = runCatching { obj["message"]?.jsonPrimitive?.contentOrNull }.getOrNull().orEmpty()
+            val dataError = runCatching {
+                obj["data"]?.jsonObject?.get("error")?.jsonPrimitive?.contentOrNull
+            }.getOrNull()
             return listOfNotNull(dataError, message.ifBlank { null }).joinToString(": ").ifBlank { "tool_error" }
         }
-        val success = obj["success"]?.jsonPrimitive?.booleanOrNull
+        val success = runCatching { obj["success"]?.jsonPrimitive?.booleanOrNull }.getOrNull()
         if (success == false) {
-            val error = obj["error"]?.jsonPrimitive?.contentOrNull.orEmpty()
-            val message = obj["message"]?.jsonPrimitive?.contentOrNull.orEmpty()
+            val error = runCatching { obj["error"]?.jsonPrimitive?.contentOrNull }.getOrNull().orEmpty()
+            val message = runCatching { obj["message"]?.jsonPrimitive?.contentOrNull }.getOrNull().orEmpty()
             return listOfNotNull(error.ifBlank { null }, message.ifBlank { null }).joinToString(": ").ifBlank { "tool_error" }
         }
-        val ok = obj["ok"]?.jsonPrimitive?.booleanOrNull
+        val ok = runCatching { obj["ok"]?.jsonPrimitive?.booleanOrNull }.getOrNull()
         if (ok == false) {
-            val error = obj["error"]?.jsonPrimitive?.contentOrNull.orEmpty()
+            val error = runCatching { obj["error"]?.jsonPrimitive?.contentOrNull }.getOrNull().orEmpty()
             return error.ifBlank { "tool_error" }
         }
         return null
