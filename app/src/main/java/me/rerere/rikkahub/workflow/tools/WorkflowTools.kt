@@ -90,7 +90,9 @@ fun workflowCreateTool(
 
             ACTIONS: each is { tool: <existing tool name>, args: { ... }, timeout_seconds?: int }.
             Use any tool currently registered for this assistant. workflow_run is NOT allowed
-            as an action (no chaining in v1).
+            as an action (no chaining in v1). To send a message into an existing conversation
+            and trigger its AI reply at a scheduled time, use conversation_send_message with
+            conversation_id (or conversation_title) and message.
 
             OPTIONAL GRAPH (Operit-compatible): instead of actions you may pass
             nodes + connections. Node: { id, type: action|condition|logic|extract,
