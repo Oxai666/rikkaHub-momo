@@ -267,7 +267,7 @@ class ChatRequestFactory(
                 // 「现在该干什么」——先给计划，不要动手。
                 val planMode = me.rerere.rikkahub.data.plan.CollaborationMode
                     .fromSerialName(assistant.collaborationMode)
-                if (planMode.isPlan) {
+                if (planMode.isPlan && !assistant.pureMode) {
                     val planPrompt = loadPlanModePrompt(context)
                     if (planPrompt.isNotBlank()) {
                         appendLine()

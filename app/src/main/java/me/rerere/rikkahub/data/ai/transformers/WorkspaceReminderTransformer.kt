@@ -33,6 +33,9 @@ class WorkspaceReminderTransformer(
         ctx: TransformerContext,
         messages: List<UIMessage>,
     ): List<UIMessage> {
+        // 纯净模式不注册任何工作区工具，也绝不能把 workspace_* 的使用说明注入系统提示；
+        // 否则模型会看到工具名和沙箱路径，误以为自己能调用（也会浪费上下文）。
+        if (ctx.assistant.pureMode) return messages
         val workspaceId = ctx.assistant.workspaceId?.toString() ?: return messages
         val workspace = workspaceRepository.getById(workspaceId) ?: return messages
         // 与 ChatToolFactory.createWorkspaceToolsIfReady 保持一致: 仅在 shell 就绪时注入
