@@ -229,7 +229,10 @@ class PetOverlayService : Service() {
         running.value = true
         lastError.value = null
         Log.i(TAG, "overlay attached: pack=${pack.id} size=${view.width}x${view.height}")
-        view.post { view.invalidate() }
+        view.post {
+            view.refreshAnimation()
+            view.invalidate()
+        }
     }
 
     private fun handleTouch(event: MotionEvent): Boolean {
