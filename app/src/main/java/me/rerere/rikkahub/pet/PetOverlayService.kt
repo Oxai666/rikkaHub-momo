@@ -27,8 +27,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.data.event.AppEvent
+import me.rerere.rikkahub.data.event.AppEventBus
 import me.rerere.rikkahub.RouteActivity
 import me.rerere.rikkahub.service.ChatService
 import org.koin.android.ext.android.inject
@@ -76,6 +79,7 @@ class PetOverlayService : Service() {
     }
 
     private val chatService: ChatService by inject()
+    private val eventBus: AppEventBus by inject()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val windowManager by lazy { getSystemService(WindowManager::class.java) }
     private val repository by lazy { PetPackRepository(this) }
@@ -90,6 +94,7 @@ class PetOverlayService : Service() {
     private var downRawX = 0f
     private var downRawY = 0f
     private var moved = false
+    private var working = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -111,6 +116,7 @@ class PetOverlayService : Service() {
             showOverlay()
             petView?.setPack(repository.pack(PetPreferences.packId(this)) ?: return START_STICKY)
             petView?.setSizePercent(PetPreferences.sizePercent(this))
+            petView?.let { view -> layoutParams?.let { params -> applyWindowSize(view, params) } }
             observeWork()
             return START_STICKY
         }
@@ -215,6 +221,7 @@ class PetOverlayService : Service() {
             // 旧版本可能把位置保存到屏幕外；重新挂载时先夹回可见区域。
             x = PetPreferences.x(this@PetOverlayService).coerceIn(0, screenW - 1)
             y = PetPreferences.y(this@PetOverlayService).coerceIn(0, screenH - 1)
+            applyWindowSize(view, this)
         }
         runCatching { windowManager.addView(view, params) }
             .onFailure {
@@ -233,6 +240,24 @@ class PetOverlayService : Service() {
             view.refreshAnimation()
             view.invalidate()
         }
+    }
+
+    /** 显式给窗口尺寸，避免某些 OEM 把 WRAP_CONTENT 的悬浮窗量成 0x0。 */
+    private fun applyWindowSize(view: PetSpriteView, params: WindowManager.LayoutParams) {
+        val pack = repository.pack(PetPreferences.packId(this)) ?: return
+        val density = resources.displayMetrics.density
+        val factor = PetPreferences.sizePercent(this).coerceIn(40, 300) / 100f
+        val canvasW = pack.canvas.w.coerceAtLeast(1)
+        val canvasH = pack.canvas.h.coerceAtLeast(1)
+        val heightPx = (100f * density * factor).coerceIn(40f * density, 500f * density)
+        val widthPx = heightPx * canvasW / canvasH
+        val newW = widthPx.roundToInt().coerceAtLeast(1)
+        val newH = heightPx.roundToInt().coerceAtLeast(1)
+        if (params.width == newW && params.height == newH) return
+        params.width = newW
+        params.height = newH
+        runCatching { windowManager.updateViewLayout(view, params) }
+            .onFailure { Log.w(TAG, "resize failed", it) }
     }
 
     private fun handleTouch(event: MotionEvent): Boolean {
@@ -299,24 +324,49 @@ class PetOverlayService : Service() {
     private fun observeWork() {
         jobCollector?.cancel()
         jobCollector = scope.launch {
-            var wasWorking = false
-            chatService.getConversationJobs().collect { jobs ->
-                val working = jobs.values.any { it?.isActive == true }
-            Log.d(TAG, "work state: ${jobs.size} session(s), working=$working")
-                if (working) {
-                    wasWorking = true
-                    doneResetJob?.cancel()
-                    petView?.setBaseMood(PetMood.WORKING)
-                } else if (wasWorking) {
-                    wasWorking = false
-                    petView?.setBaseMood(PetMood.DONE)
-                    doneResetJob?.cancel()
-                    doneResetJob = scope.launch {
-                        delay(DONE_DISPLAY_MS)
-                        petView?.setBaseMood(PetMood.IDLE)
+            // 任务表负责“服务启动时已经在生成”的初始状态；之后用 AppEventBus 的
+            // 流式更新/结束事件驱动。这样不依赖 getConversationJobs 的 combine 时序。
+            val active = mutableSetOf<kotlin.uuid.Uuid>()
+            runCatching { chatService.getConversationJobs().first() }
+                .getOrNull()
+                ?.keys
+                ?.let(active::addAll)
+            Log.d(TAG, "observeWork initial sessions=${active.size}")
+            if (active.isNotEmpty()) markWorking()
+
+            eventBus.events.collect { event ->
+                when (event) {
+                    is AppEvent.ChatGenerationUpdate -> {
+                        active.add(event.conversationId)
+                        markWorking()
                     }
+
+                    is AppEvent.ChatGenerationEnded -> {
+                        active.remove(event.conversationId)
+                        Log.d(TAG, "generation ended: ${event.conversationId}, active=${active.size}")
+                        if (active.isEmpty()) markDone()
+                    }
+
+                    else -> Unit
                 }
             }
+        }
+    }
+
+    private fun markWorking() {
+        working = true
+        doneResetJob?.cancel()
+        petView?.setBaseMood(PetMood.WORKING)
+    }
+
+    private fun markDone() {
+        if (!working) return
+        working = false
+        petView?.setBaseMood(PetMood.DONE)
+        doneResetJob?.cancel()
+        doneResetJob = scope.launch {
+            delay(DONE_DISPLAY_MS)
+            petView?.setBaseMood(PetMood.IDLE)
         }
     }
 }
