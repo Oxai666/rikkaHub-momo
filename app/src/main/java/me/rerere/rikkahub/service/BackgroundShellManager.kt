@@ -28,9 +28,6 @@ import kotlin.uuid.Uuid
 
 private const val TAG = "BackgroundShellManager"
 
-/** 每个会话同时运行的后台命令上限 */
-private const val MAX_RUNNING_PER_CONVERSATION = 5
-
 /** 一次读取返回的输出上限; 新输出更多时只返回末尾, 其余留在日志文件里 */
 private const val MAX_OUTPUT_BYTES = 16 * 1024
 
@@ -142,10 +139,6 @@ class BackgroundShellManager(
         command: String,
         cwd: String,
     ): BackgroundShellTask {
-        val running = tasksOf(conversationId).count { it.status == BackgroundShellStatus.RUNNING }
-        require(running < MAX_RUNNING_PER_CONVERSATION) {
-            "$running background commands are already running. Wait for one to finish or stop one with workspace_shell_kill."
-        }
         val id = newId()
         val backgroundCommand = workspaceRepository.startBackgroundCommand(workspaceId, command, cwd, id)
         val task = BackgroundShellTask(

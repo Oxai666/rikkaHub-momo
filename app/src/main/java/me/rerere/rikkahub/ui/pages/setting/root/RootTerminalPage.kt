@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -54,10 +55,16 @@ import org.koin.compose.koinInject
 fun RootTerminalPage() {
     val registry: RootPtySessionRegistry = koinInject()
     val infos by registry.infos.collectAsStateWithLifecycle()
-    val info = infos.firstOrNull()
     val navController = LocalNavController.current
     val scope = rememberCoroutineScope()
     var showCloseConfirm by remember { mutableStateOf(false) }
+    var selectedId by remember { mutableStateOf<String?>(null) }
+    androidx.compose.runtime.LaunchedEffect(infos) {
+        if (infos.none { it.id == selectedId }) {
+            selectedId = infos.firstOrNull()?.id
+        }
+    }
+    val info = infos.firstOrNull { it.id == selectedId } ?: infos.firstOrNull()
 
     if (info == null) {
         Scaffold { padding ->
@@ -125,12 +132,7 @@ fun RootTerminalPage() {
                             )
                             .padding(horizontal = 6.dp, vertical = 2.dp),
                     )
-                    Text(
-                        text = info.id,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 8.dp, end = 8.dp),
-                    )
+                    Spacer(Modifier.weight(1f))
                     Text(
                         text = if (info.holder == "USER") {
                             stringResource(R.string.root_terminal_holder_user)
@@ -139,7 +141,7 @@ fun RootTerminalPage() {
                         },
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.padding(horizontal = 6.dp),
                     )
                     TextButton(
                         onClick = {
@@ -157,6 +159,36 @@ fun RootTerminalPage() {
                     }
                     TextButton(onClick = { showCloseConfirm = true }) {
                         Text(stringResource(R.string.root_terminal_end))
+                    }
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.surface)
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    infos.forEach { item ->
+                        val selected = item.id == info.id
+                        Text(
+                            text = item.id,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (selected) {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            modifier = Modifier
+                                .background(
+                                    if (selected) MaterialTheme.colorScheme.primaryContainer
+                                    else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    RoundedCornerShape(50),
+                                )
+                                .clickable { selectedId = item.id }
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                        )
                     }
                 }
 
@@ -192,7 +224,7 @@ fun RootTerminalPage() {
                         showCloseConfirm = false
                         scope.launch {
                             runCatching { registry.close(info.id) }
-                            navController.popBackStack()
+                            if (registry.infos.value.isEmpty()) navController.popBackStack()
                         }
                     },
                 ) { Text(stringResource(R.string.root_terminal_end)) }

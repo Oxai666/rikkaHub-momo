@@ -27,7 +27,6 @@ class RootPtySessionRegistry(
 ) {
     companion object {
         private const val TAG = "RootPtyRegistry"
-        private const val MAX_SESSIONS = 1
         private const val DEFAULT_COLS = 80
         private const val DEFAULT_ROWS = 24
         private const val MAX_DATA_BYTES = 2 * 1024
@@ -97,9 +96,6 @@ class RootPtySessionRegistry(
     ): OpenResult = withContext(Dispatchers.Main.immediate) {
         if (kind != "root") {
             throw PtyException("pty_unsupported", "Only root PTY is supported in this version")
-        }
-        if (sessions.size >= MAX_SESSIONS) {
-            throw PtyException("pty_session_limit", "At most $MAX_SESSIONS root PTY session is allowed")
         }
         val safeCols = cols.coerceIn(20, 300)
         val safeRows = rows.coerceIn(5, 100)

@@ -29,7 +29,7 @@ fun ptyTools(registry: RootPtySessionRegistry): List<Tool> = listOf(
 private fun ptyOpenTool(registry: RootPtySessionRegistry): Tool = Tool(
     name = "pty_open",
     needsApproval = { true },
-    description = "Open a persistent interactive root shell over a real PTY. The shell survives across chat turns. Only one root PTY is allowed. Use pty_write to type, pty_read to see the screen, pty_close when finished.",
+    description = "Open a persistent interactive root shell over a real PTY. The shell survives across chat turns. Multiple root PTYs may be open. Use pty_write to type, pty_read to see the screen, pty_close when finished.",
     parameters = {
         InputSchema.Obj(
             properties = buildJsonObject {
