@@ -1,0 +1,440 @@
+{
+  "schema": 1,
+  "id": "user-lavender-dragon",
+  "name": "薰衣草龙娘",
+  "pixelArt": false,
+  "scale": 1,
+  "canvas": {
+    "w": 144,
+    "h": 144
+  },
+  "anchor": {
+    "x": 72.5,
+    "baseline": 139
+  },
+  "contentBox": {
+    "x": 7,
+    "y": 12,
+    "w": 130,
+    "h": 127
+  },
+  "roam": {
+    "anim": "roam",
+    "faces": "front"
+  },
+  "sleep": {
+    "afterMs": 60000
+  },
+  "animations": {
+    "idle": {
+      "sheet": "idle.webp",
+      "frameW": 134,
+      "frameH": 133,
+      "cols": 1,
+      "loop": true,
+      "box": {
+        "x": 5,
+        "y": 9,
+        "w": 134,
+        "h": 133
+      },
+      "frames": [
+        {
+          "i": 0,
+          "ms": 100
+        }
+      ]
+    },
+    "attention": {
+      "sheet": "attention.webp",
+      "frameW": 123,
+      "frameH": 133,
+      "cols": 1,
+      "loop": true,
+      "box": {
+        "x": 10,
+        "y": 9,
+        "w": 123,
+        "h": 133
+      },
+      "frames": [
+        {
+          "i": 0,
+          "ms": 100
+        }
+      ]
+    },
+    "thinking": {
+      "sheet": "thinking.webp",
+      "frameW": 132,
+      "frameH": 132,
+      "cols": 1,
+      "loop": true,
+      "box": {
+        "x": 6,
+        "y": 10,
+        "w": 132,
+        "h": 132
+      },
+      "frames": [
+        {
+          "i": 0,
+          "ms": 100
+        }
+      ]
+    },
+    "working": {
+      "sheet": "working.webp",
+      "frameW": 138,
+      "frameH": 133,
+      "cols": 1,
+      "loop": true,
+      "box": {
+        "x": 3,
+        "y": 9,
+        "w": 138,
+        "h": 133
+      },
+      "frames": [
+        {
+          "i": 0,
+          "ms": 100
+        }
+      ]
+    },
+    "juggling": {
+      "sheet": "juggling.webp",
+      "frameW": 144,
+      "frameH": 132,
+      "cols": 1,
+      "loop": true,
+      "box": {
+        "x": 0,
+        "y": 10,
+        "w": 144,
+        "h": 132
+      },
+      "frames": [
+        {
+          "i": 0,
+          "ms": 100
+        }
+      ]
+    },
+    "error": {
+      "sheet": "error.webp",
+      "frameW": 118,
+      "frameH": 133,
+      "cols": 1,
+      "loop": true,
+      "box": {
+        "x": 13,
+        "y": 9,
+        "w": 118,
+        "h": 133
+      },
+      "frames": [
+        {
+          "i": 0,
+          "ms": 100
+        }
+      ]
+    },
+    "notification": {
+      "sheet": "notification.webp",
+      "frameW": 144,
+      "frameH": 133,
+      "cols": 1,
+      "loop": true,
+      "box": {
+        "x": 0,
+        "y": 9,
+        "w": 144,
+        "h": 133
+      },
+      "frames": [
+        {
+          "i": 0,
+          "ms": 100
+        }
+      ]
+    },
+    "sweeping": {
+      "sheet": "sweeping.webp",
+      "frameW": 124,
+      "frameH": 133,
+      "cols": 1,
+      "loop": true,
+      "box": {
+        "x": 10,
+        "y": 9,
+        "w": 124,
+        "h": 133
+      },
+      "frames": [
+        {
+          "i": 0,
+          "ms": 100
+        }
+      ]
+    },
+    "carrying": {
+      "sheet": "carrying.webp",
+      "frameW": 113,
+      "frameH": 132,
+      "cols": 1,
+      "loop": true,
+      "box": {
+        "x": 15,
+        "y": 10,
+        "w": 113,
+        "h": 132
+      },
+      "frames": [
+        {
+          "i": 0,
+          "ms": 100
+        }
+      ]
+    },
+    "sleeping": {
+      "sheet": "sleeping.webp",
+      "frameW": 144,
+      "frameH": 133,
+      "cols": 1,
+      "loop": true,
+      "box": {
+        "x": 0,
+        "y": 9,
+        "w": 144,
+        "h": 133
+      },
+      "frames": [
+        {
+          "i": 0,
+          "ms": 100
+        }
+      ]
+    },
+    "waking": {
+      "sheet": "waking.webp",
+      "frameW": 130,
+      "frameH": 133,
+      "cols": 1,
+      "loop": true,
+      "box": {
+        "x": 7,
+        "y": 9,
+        "w": 130,
+        "h": 133
+      },
+      "frames": [
+        {
+          "i": 0,
+          "ms": 100
+        }
+      ]
+    },
+    "roam": {
+      "sheet": "roam.webp",
+      "frameW": 108,
+      "frameH": 132,
+      "cols": 1,
+      "loop": true,
+      "box": {
+        "x": 18,
+        "y": 10,
+        "w": 108,
+        "h": 132
+      },
+      "frames": [
+        {
+          "i": 0,
+          "ms": 100
+        }
+      ]
+    },
+    "tapleft": {
+      "sheet": "tapleft.webp",
+      "frameW": 97,
+      "frameH": 133,
+      "cols": 1,
+      "loop": true,
+      "box": {
+        "x": 23,
+        "y": 9,
+        "w": 97,
+        "h": 133
+      },
+      "frames": [
+        {
+          "i": 0,
+          "ms": 1400
+        }
+      ]
+    },
+    "praise": {
+      "sheet": "praise.webp",
+      "frameW": 98,
+      "frameH": 133,
+      "cols": 1,
+      "loop": true,
+      "box": {
+        "x": 23,
+        "y": 9,
+        "w": 98,
+        "h": 133
+      },
+      "frames": [
+        {
+          "i": 0,
+          "ms": 1400
+        }
+      ]
+    },
+    "annoyed": {
+      "sheet": "annoyed.webp",
+      "frameW": 108,
+      "frameH": 133,
+      "cols": 1,
+      "loop": true,
+      "box": {
+        "x": 18,
+        "y": 9,
+        "w": 108,
+        "h": 133
+      },
+      "frames": [
+        {
+          "i": 0,
+          "ms": 1400
+        }
+      ]
+    },
+    "drag": {
+      "sheet": "drag.webp",
+      "frameW": 108,
+      "frameH": 133,
+      "cols": 1,
+      "loop": true,
+      "box": {
+        "x": 18,
+        "y": 9,
+        "w": 108,
+        "h": 133
+      },
+      "frames": [
+        {
+          "i": 0,
+          "ms": 1400
+        }
+      ]
+    },
+    "tickle": {
+      "sheet": "tickle.webp",
+      "frameW": 97,
+      "frameH": 131,
+      "cols": 1,
+      "loop": true,
+      "box": {
+        "x": 23,
+        "y": 11,
+        "w": 97,
+        "h": 131
+      },
+      "frames": [
+        {
+          "i": 0,
+          "ms": 1400
+        }
+      ]
+    }
+  },
+  "states": {
+    "carrying": [
+      "carrying"
+    ],
+    "error": [
+      "error"
+    ],
+    "idle": [
+      "idle"
+    ],
+    "juggling": [
+      "juggling"
+    ],
+    "notification": [
+      "notification"
+    ],
+    "roam": [
+      "roam"
+    ],
+    "sleeping": [
+      "sleeping"
+    ],
+    "sweeping": [
+      "sweeping"
+    ],
+    "thinking": [
+      "thinking"
+    ],
+    "waking": [
+      "waking"
+    ],
+    "working": [
+      "working"
+    ]
+  },
+  "reactions": {
+    "annoyed": "annoyed",
+    "drag": "drag",
+    "tapRight": "praise",
+    "tapLeft": "tapleft",
+    "tickle": "tickle"
+  },
+  "hitBoxes": {
+    "default": {
+      "x": 7,
+      "y": 12,
+      "w": 130,
+      "h": 127
+    },
+    "wide": {
+      "x": 0,
+      "y": 12,
+      "w": 143,
+      "h": 128
+    },
+    "sleeping": {
+      "x": 0,
+      "y": 21,
+      "w": 144,
+      "h": 118
+    },
+    "wideAnims": [
+      "juggling",
+      "notification"
+    ],
+    "sleepingAnims": [
+      "sleeping"
+    ],
+    "byAnim": {}
+  },
+  "idlePool": {
+    "anims": [
+      {
+        "anim": "attention",
+        "ms": 200,
+        "weight": 1.0
+      }
+    ],
+    "everyMs": {
+      "mean": 120000,
+      "min": 45000,
+      "max": 300000
+    }
+  },
+  "author": "a31126266-design",
+  "license": "LicenseRef-Author-Permission",
+  "source": "https://github.com/a31126266-design"
+}

@@ -2611,4 +2611,24 @@
 
   <string name="workflows_list_never_run">Never run</string>
   <string name="workflows_list_last_run">Last: %1$s · %2$s</string>
+
+  <string name="pet_settings_title">Desktop pet</string>
+  <string name="pet_settings_desc">Floating pet that shows when the AI is working</string>
+  <string name="pet_enable">Show desktop pet</string>
+  <string name="pet_enable_desc">A floating pet stays above other apps and reacts when the AI works.</string>
+  <string name="pet_overlay_required">Overlay permission is required. Grant it, then turn this on.</string>
+  <string name="pet_overlay_permission">Overlay permission</string>
+  <string name="pet_overlay_granted">Granted. The pet can float above other apps.</string>
+  <string name="pet_overlay_tap_to_grant">Required before the pet can be shown.</string>
+  <string name="pet_overlay_grant">Grant</string>
+  <string name="pet_choose">Choose a pet</string>
+  <string name="pet_choose_desc">Tap the pet in its floating window to see its reaction.</string>
+  <string name="pet_no_packs">No pet packs in assets/pets.</string>
+  <string name="pet_status_working">Working</string>
+  <string name="pet_status_done">Done</string>
+  <string name="pet_status_error">Error</string>
+  <string name="pet_notification_channel">Desktop pet</string>
+  <string name="pet_notification_channel_desc">Keeps the floating pet available over other apps</string>
+  <string name="pet_notification_title">Desktop pet is on</string>
+  <string name="pet_notification_text">The pet will show AI work status here.</string>
 </resources>

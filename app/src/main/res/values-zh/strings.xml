@@ -2613,4 +2613,24 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
 
   <string name="workflows_list_never_run">从未运行</string>
   <string name="workflows_list_last_run">上次：%1$s · %2$s</string>
+
+  <string name="pet_settings_title">桌宠</string>
+  <string name="pet_settings_desc">悬浮宠物，AI 工作时会显示状态</string>
+  <string name="pet_enable">开启桌面宠物</string>
+  <string name="pet_enable_desc">宠物悬浮在其他应用上方，AI 工作时会切换成工作状态。</string>
+  <string name="pet_overlay_required">需要悬浮窗权限。授权后再打开这个开关。</string>
+  <string name="pet_overlay_permission">悬浮窗权限</string>
+  <string name="pet_overlay_granted">已授权，宠物可以显示在其他应用上方。</string>
+  <string name="pet_overlay_tap_to_grant">未授权，授权后才能显示宠物。</string>
+  <string name="pet_overlay_grant">去授权</string>
+  <string name="pet_choose">选择宠物</string>
+  <string name="pet_choose_desc">在悬浮窗里点一下宠物，会播放它专属的点击表情。</string>
+  <string name="pet_no_packs">assets/pets 里还没有宠物素材包。</string>
+  <string name="pet_status_working">工作中</string>
+  <string name="pet_status_done">完成</string>
+  <string name="pet_status_error">出错</string>
+  <string name="pet_notification_channel">桌面宠物</string>
+  <string name="pet_notification_channel_desc">让悬浮宠物在其他应用上方保持可用</string>
+  <string name="pet_notification_title">桌面宠物已开启</string>
+  <string name="pet_notification_text">宠物会在这里显示 AI 的工作状态。</string>
 </resources>

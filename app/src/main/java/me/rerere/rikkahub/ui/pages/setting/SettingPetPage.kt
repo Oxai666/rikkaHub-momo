@@ -1,0 +1,215 @@
+package me.rerere.rikkahub.ui.pages.setting
+
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.LargeFlexibleTopAppBar
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import me.rerere.rikkahub.R
+import me.rerere.rikkahub.pet.PetOverlayService
+import me.rerere.rikkahub.pet.PetPack
+import me.rerere.rikkahub.pet.PetPackRepository
+import me.rerere.rikkahub.pet.PetPreferences
+import me.rerere.rikkahub.ui.components.nav.BackButton
+import me.rerere.rikkahub.ui.components.ui.CardGroup
+import me.rerere.rikkahub.ui.components.ui.switchItem
+import me.rerere.rikkahub.ui.theme.CustomColors
+import me.rerere.rikkahub.utils.plus
+
+@Composable
+fun SettingPetPage() {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val repository = remember { PetPackRepository(context) }
+    var packs by remember { mutableStateOf<List<PetPack>>(emptyList()) }
+    var enabled by remember { mutableStateOf(PetPreferences.isEnabled(context)) }
+    var selectedId by remember { mutableStateOf(PetPreferences.packId(context)) }
+    var overlayAllowed by remember { mutableStateOf(PetPreferences.canDrawOverlays(context)) }
+    var pendingEnable by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        packs = repository.packs()
+        if (selectedId == null) selectedId = repository.pack(null)?.id ?: packs.firstOrNull()?.id
+    }
+
+    fun startOrStop(next: Boolean) {
+        enabled = next
+        PetPreferences.setEnabled(context, next)
+        if (next) PetOverlayService.start(context) else PetOverlayService.stop(context)
+    }
+
+    fun requestOverlay() {
+        val intent = Intent(
+            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+            Uri.parse("package:${context.packageName}"),
+        )
+        context.startActivity(intent)
+    }
+
+    fun changeEnabled(next: Boolean) {
+        if (next && !Settings.canDrawOverlays(context)) {
+            pendingEnable = true
+            requestOverlay()
+            return
+        }
+        startOrStop(next)
+    }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                overlayAllowed = Settings.canDrawOverlays(context)
+                if (pendingEnable && overlayAllowed) {
+                    pendingEnable = false
+                    startOrStop(true)
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    Scaffold(
+        topBar = {
+            LargeFlexibleTopAppBar(
+                title = { Text(stringResource(R.string.pet_settings_title)) },
+                navigationIcon = { BackButton() },
+                scrollBehavior = scrollBehavior,
+                colors = CustomColors.topBarColors,
+            )
+        },
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        containerColor = CustomColors.topBarColors.containerColor,
+    ) { padding ->
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = padding + PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            item {
+                CardGroup {
+                    switchItem(
+                        checked = enabled,
+                        onCheckedChange = ::changeEnabled,
+                        supportingContent = {
+                            Text(
+                                if (overlayAllowed) {
+                                    stringResource(R.string.pet_enable_desc)
+                                } else {
+                                    stringResource(R.string.pet_overlay_required)
+                                }
+                            )
+                        },
+                        headlineContent = { Text(stringResource(R.string.pet_enable)) },
+                    )
+                    item(
+                        onClick = { requestOverlay() },
+                        headlineContent = { Text(stringResource(R.string.pet_overlay_permission)) },
+                        supportingContent = {
+                            Text(
+                                if (overlayAllowed) {
+                                    stringResource(R.string.pet_overlay_granted)
+                                } else {
+                                    stringResource(R.string.pet_overlay_tap_to_grant)
+                                }
+                            )
+                        },
+                        trailingContent = {
+                            if (!overlayAllowed) {
+                                TextButton(onClick = { requestOverlay() }) {
+                                    Text(stringResource(R.string.pet_overlay_grant))
+                                }
+                            }
+                        },
+                    )
+                }
+            }
+
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = stringResource(R.string.pet_choose),
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                    Text(
+                        text = stringResource(R.string.pet_choose_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            item {
+                CardGroup {
+                    packs.forEach { pack ->
+                        item(
+                            onClick = {
+                                selectedId = pack.id
+                                PetPreferences.setPackId(context, pack.id)
+                                if (enabled && overlayAllowed) {
+                                    PetOverlayService.reload(context)
+                                }
+                            },
+                            headlineContent = { Text(pack.name.ifBlank { pack.id }) },
+                            supportingContent = {
+                                Text(
+                                    buildString {
+                                        append(pack.id)
+                                        if (pack.author.isNotBlank()) append(" · ").append(pack.author)
+                                        append(" · ").append(pack.animations.size).append(" anims")
+                                    }
+                                )
+                            },
+                            trailingContent = {
+                                RadioButton(
+                                    selected = selectedId == pack.id,
+                                    onClick = {
+                                        selectedId = pack.id
+                                        PetPreferences.setPackId(context, pack.id)
+                                        if (enabled && overlayAllowed) {
+                                            PetOverlayService.stop(context)
+                                            PetOverlayService.start(context)
+                                        }
+                                    },
+                                )
+                            },
+                        )
+                    }
+                    if (packs.isEmpty()) {
+                        item(
+                            headlineContent = { Text(stringResource(R.string.pet_no_packs)) },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}

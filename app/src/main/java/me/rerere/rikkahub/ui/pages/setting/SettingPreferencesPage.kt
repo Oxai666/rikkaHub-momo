@@ -94,6 +94,12 @@ fun SettingPreferencesPage() {
                         headlineContent = { Text(stringResource(R.string.setting_page_preferences_network)) },
                         supportingContent = { Text(stringResource(R.string.setting_page_preferences_network_desc)) },
                     )
+                    item(
+                        onClick = { navController.navigate(Screen.SettingPet) },
+                        leadingContent = { Icon(Icons.Rounded.Face, null, modifier = Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurface) },
+                        headlineContent = { Text(stringResource(R.string.pet_settings_title)) },
+                        supportingContent = { Text(stringResource(R.string.pet_settings_desc)) },
+                    )
                 }
             }
         }

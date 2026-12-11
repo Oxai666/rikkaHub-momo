@@ -41,6 +41,8 @@ import me.rerere.rikkahub.di.appModule
 import me.rerere.rikkahub.di.dataSourceModule
 import me.rerere.rikkahub.di.repositoryModule
 import me.rerere.rikkahub.di.viewModelModule
+import me.rerere.rikkahub.pet.PetOverlayService
+import me.rerere.rikkahub.pet.PetPreferences
 import me.rerere.rikkahub.service.MediaCreationService
 import me.rerere.rikkahub.service.WebServerService
 import me.rerere.rikkahub.utils.CrashHandler
@@ -169,6 +171,11 @@ class RikkaHubApp : Application() {
 
         // Start WebServer if enabled in settings
         startWebServerIfEnabled()
+
+        // 桌宠是用户显式开启的悬浮窗；没有权限时不要尝试起前台服务
+        if (PetPreferences.isEnabled(this) && PetPreferences.canDrawOverlays(this)) {
+            PetOverlayService.start(this)
+        }
 
         // Resume media generations interrupted by the last process death
         resumeMediaCreations()

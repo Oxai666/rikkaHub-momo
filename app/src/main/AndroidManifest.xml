@@ -173,6 +173,15 @@
       android:exported="false"
       android:foregroundServiceType="dataSync" />
     <service
+      android:name=".pet.PetOverlayService"
+      android:exported="false"
+      android:foregroundServiceType="specialUse"
+      android:stopWithTask="false">
+      <property
+        android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+        android:value="user-enabled desktop pet overlay drawn over other apps" />
+    </service>
+    <service
       android:name=".service.WebServerService"
       android:exported="false"
       android:foregroundServiceType="specialUse">
