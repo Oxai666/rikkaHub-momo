@@ -187,7 +187,9 @@ fun buildContextUsage(
         summary = summaryTokens,
         conversation = conversationTokens,
     )
-    val used = breakdown.total
+    // 顶栏优先显示最后一次请求的真实 usage；只有还没拿到真实值时才退回字符估算。
+    // 分类明细仍然是估算，用户能看到底部“估算”标记。
+    val used = if (actualUsed > 0) actualUsed else breakdown.total
     val reserved = (assistant?.maxTokens ?: 0)
         .coerceAtLeast(0)
         .coerceAtMost((total - used).coerceAtLeast(0))
@@ -210,20 +212,7 @@ fun buildContextUsage(
  */
 internal fun estimateTokens(text: String): Int {
     if (text.isBlank()) return 0
-    var cjk = 0
-    var ascii = 0
-    var punctuation = 0
-    text.forEach { ch ->
-        when {
-            ch.code in 0x2E80..0x9FFF ||
-                ch.code in 0xAC00..0xD7AF ||
-                ch.code in 0xFF00..0xFFEF -> cjk++
-            ch.isWhitespace() -> Unit
-            ch.isLetterOrDigit() -> ascii++
-            else -> punctuation++
-        }
-    }
-    return (cjk / 1.8f + ascii / 2.5f + punctuation / 2.8f).toInt().coerceAtLeast(1)
+    return (text.length / 4).coerceAtLeast(1)
 }
 
 @Composable
