@@ -43,6 +43,7 @@ class RootPtySessionRegistry(
         val createdAtMillis: Long,
         val running: Boolean,
         val holder: String = "AI",
+        val hasUnread: Boolean = false,
     )
 
     data class OpenResult(
@@ -79,6 +80,7 @@ class RootPtySessionRegistry(
         val rows: Int,
         val createdAtMillis: Long,
         var lastReadAtMillis: Long = createdAtMillis,
+        var hasUnread: Boolean = false,
         val lastHashes: MutableMap<Int, Long> = mutableMapOf(),
     )
 
@@ -140,7 +142,7 @@ class RootPtySessionRegistry(
             createdAtMillis = System.currentTimeMillis(),
             running = session.isRunning,
         )
-        sessions[id] = Entry(
+        val entry = Entry(
             id = id,
             transport = transport,
             session = session,
@@ -149,6 +151,16 @@ class RootPtySessionRegistry(
             rows = safeRows,
             createdAtMillis = info.createdAtMillis,
         )
+        sessions[id] = entry
+        client.onOutput = {
+            // Only flip the unread flag once; tab clicks clear it. Avoid publishing on
+            // every terminal frame (frida/top can produce thousands per second).
+            if (client.terminalView == null && !entry.hasUnread) {
+                entry.hasUnread = true
+                publish()
+            }
+        }
+        client.onFinished = { publish() }
         publish()
         RootPtyForegroundService.acquire(context, id, "root")
         auditLog.append("open", id, "kind=root cols=$safeCols rows=$safeRows cwd=${cwd ?: "/"}")
@@ -267,6 +279,9 @@ class RootPtySessionRegistry(
     fun attachView(id: String, view: TerminalView) {
         val entry = sessions[id] ?: return
         entry.client.terminalView = view
+        entry.hasUnread = false
+        entry.lastReadAtMillis = System.currentTimeMillis()
+        publish()
         view.onScreenUpdated()
     }
 
@@ -297,6 +312,7 @@ class RootPtySessionRegistry(
         createdAtMillis = entry.createdAtMillis,
         running = entry.session.isRunning,
         holder = entry.client.holder,
+        hasUnread = entry.hasUnread,
     )
 
     private fun publish() {
@@ -384,13 +400,21 @@ class RootPtySessionRegistry(
         @Volatile
         var holder: String = "AI"
 
+        @Volatile
+        var onOutput: (() -> Unit)? = null
+
+        @Volatile
+        var onFinished: (() -> Unit)? = null
+
         override fun onTextChanged(changedSession: TerminalSession) {
             terminalView?.onScreenUpdated()
+            onOutput?.invoke()
         }
 
         override fun onTitleChanged(changedSession: TerminalSession) = Unit
         override fun onSessionFinished(finishedSession: TerminalSession) {
             finished = true
+            onFinished?.invoke()
         }
 
         override fun onCopyTextToClipboard(session: TerminalSession, text: String) = Unit

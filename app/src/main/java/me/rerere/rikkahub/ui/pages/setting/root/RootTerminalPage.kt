@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -31,6 +32,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -172,14 +174,7 @@ fun RootTerminalPage() {
                 ) {
                     infos.forEach { item ->
                         val selected = item.id == info.id
-                        Text(
-                            text = item.id,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = if (selected) {
-                                MaterialTheme.colorScheme.onPrimaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
+                        Row(
                             modifier = Modifier
                                 .background(
                                     if (selected) MaterialTheme.colorScheme.primaryContainer
@@ -187,8 +182,43 @@ fun RootTerminalPage() {
                                     RoundedCornerShape(50),
                                 )
                                 .clickable { selectedId = item.id }
-                                .padding(horizontal = 12.dp, vertical = 6.dp),
-                        )
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Box(
+                                Modifier
+                                    .size(6.dp)
+                                    .background(
+                                        if (item.running) Color(0xFF4CAF50)
+                                        else MaterialTheme.colorScheme.error,
+                                        RoundedCornerShape(50),
+                                    ),
+                            )
+                            Text(
+                                text = item.id,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (selected) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                            )
+                            if (item.holder == "USER") {
+                                Text(
+                                    text = "接管",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.tertiary,
+                                )
+                            }
+                            if (item.hasUnread) {
+                                Box(
+                                    Modifier
+                                        .size(6.dp)
+                                        .background(Color(0xFFE53935), RoundedCornerShape(50)),
+                                )
+                            }
+                        }
                     }
                 }
 
