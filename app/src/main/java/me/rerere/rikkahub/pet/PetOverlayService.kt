@@ -225,6 +225,7 @@ class PetOverlayService : Service() {
                     .setInterpolator(DecelerateInterpolator())
                     .start()
                 view.elevation = 8f * resources.displayMetrics.density
+                view.beginDrag()
             }
 
             MotionEvent.ACTION_MOVE -> {
@@ -248,6 +249,7 @@ class PetOverlayService : Service() {
                     .setInterpolator(DecelerateInterpolator())
                     .start()
                 view.elevation = 0f
+                view.endDrag()
                 if (!moved) {
                     view.tap()
                 } else {
@@ -259,6 +261,7 @@ class PetOverlayService : Service() {
             MotionEvent.ACTION_CANCEL -> {
                 view.animate().scaleX(1f).scaleY(1f).rotation(0f).setDuration(160L).start()
                 view.elevation = 0f
+                view.endDrag()
             }
         }
         return true

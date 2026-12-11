@@ -77,9 +77,22 @@ class PetSpriteView(
     }
 
     fun setBaseMood(mood: PetMood) {
-        if (baseMood == mood && currentMood !in listOf(PetMood.TAP)) return
+        if (baseMood == mood && currentMood != PetMood.TAP && currentMood != PetMood.DRAG) return
         baseMood = mood
-        if (currentMood != PetMood.TAP) applyMood(mood)
+        if (currentMood != PetMood.TAP && currentMood != PetMood.DRAG) applyMood(mood)
+    }
+
+    /** 按住拖动时播放素材里的 drag / carry / 被抱起表情。 */
+    fun beginDrag() {
+        if (currentMood == PetMood.DRAG) return
+        currentMood = PetMood.DRAG
+        applyMood(PetMood.DRAG, force = true)
+    }
+
+    fun endDrag() {
+        if (currentMood != PetMood.DRAG) return
+        currentMood = baseMood
+        applyMood(baseMood, force = true)
     }
 
     fun tap() {
@@ -229,8 +242,9 @@ class PetSpriteView(
                 frameIndex = 0
                 invalidate()
                 scheduleNextFrame()
-            } else if (currentMood != PetMood.TAP) {
+            } else if (currentMood != PetMood.TAP && currentMood != PetMood.DRAG) {
                 // 非循环动画播完回到基础状态，避免停在最后一帧。
+                // 拖动/点击状态由抬手/超时自己结束，不能在这里抢回 idle。
                 applyMood(baseMood, force = true)
             }
         }
