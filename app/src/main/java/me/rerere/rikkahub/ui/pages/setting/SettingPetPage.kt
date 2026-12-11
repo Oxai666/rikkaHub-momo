@@ -304,8 +304,7 @@ fun SettingPetPage() {
                                         selectedId = pack.id
                                         PetPreferences.setPackId(context, pack.id)
                                         if (enabled && overlayAllowed) {
-                                            PetOverlayService.stop(context)
-                                            PetOverlayService.start(context)
+                                            PetOverlayService.reload(context)
                                         }
                                     },
                                 )

@@ -89,6 +89,14 @@ class PetOverlayService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    override fun onCreate() {
+        super.onCreate()
+        // startForegroundService() 的硬性时限从 onStartCommand 之前就开始计时。
+        // 先无条件进入前台，避免切换素材包时的 stop/start 竞争触发
+        // ForegroundServiceDidNotStartInTimeException。
+        startForegroundNow()
+    }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
             stopSelf()
