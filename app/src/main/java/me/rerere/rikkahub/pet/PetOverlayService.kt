@@ -14,9 +14,7 @@ import android.util.Log
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.WindowManager
-import android.view.animation.AccelerateInterpolator
 import android.view.animation.DecelerateInterpolator
-import android.animation.ValueAnimator
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -79,7 +77,6 @@ class PetOverlayService : Service() {
     private var layoutParams: WindowManager.LayoutParams? = null
     private var jobCollector: Job? = null
     private var doneResetJob: Job? = null
-    private var fallAnimator: ValueAnimator? = null
     private var isForeground = false
     private var dragOffsetX = 0f
     private var dragOffsetY = 0f
@@ -122,7 +119,6 @@ class PetOverlayService : Service() {
     override fun onDestroy() {
         jobCollector?.cancel()
         doneResetJob?.cancel()
-        fallAnimator?.cancel()
         scope.cancel()
         petView?.let { view ->
             runCatching { windowManager.removeView(view) }
@@ -215,13 +211,12 @@ class PetOverlayService : Service() {
         val view = petView ?: return false
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                fallAnimator?.cancel()
-                downRawX = event.rawX
+                        downRawX = event.rawX
                 downRawY = event.rawY
                 dragOffsetX = event.rawX - params.x
                 dragOffsetY = event.rawY - params.y
                 moved = false
-                // 拿起来：稍微放大并抬高，和松手时的坠落形成对比
+                // 拿起来：稍微放大并抬高，松手后原地恢复
                 view.animate().cancel()
                 view.animate()
                     .scaleX(1.10f)
@@ -256,7 +251,8 @@ class PetOverlayService : Service() {
                 if (!moved) {
                     view.tap()
                 } else {
-                    drop(view, params)
+                    // 只保存松手时的位置，不做任何向下吸附或坠落物理。
+                    PetPreferences.setPosition(this, params.x, params.y)
                 }
             }
 
@@ -266,47 +262,6 @@ class PetOverlayService : Service() {
             }
         }
         return true
-    }
-
-    /** 松手后落回屏幕底部；最后 18dp 做一次回弹，避免硬停。 */
-    private fun drop(view: PetSpriteView, params: WindowManager.LayoutParams) {
-        fallAnimator?.cancel()
-        val screenH = resources.displayMetrics.heightPixels
-        val margin = (12f * resources.displayMetrics.density).roundToInt()
-        val target = (screenH - view.height - margin).coerceAtLeast(0)
-        if (params.y >= target - 2) {
-            PetPreferences.setPosition(this, params.x, params.y)
-            return
-        }
-        val fall = ValueAnimator.ofFloat(params.y.toFloat(), target.toFloat()).apply {
-            duration = 260L
-            interpolator = AccelerateInterpolator(1.1f)
-            addUpdateListener { animation ->
-                params.y = (animation.animatedValue as Float).roundToInt()
-                runCatching { windowManager.updateViewLayout(view, params) }
-            }
-            addListener(object : android.animation.AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: android.animation.Animator) {
-                    if (fallAnimator !== animation) return
-                    val bounce = ValueAnimator.ofFloat(target.toFloat(), (target - 18f * resources.displayMetrics.density).toFloat(), target.toFloat())
-                    bounce.duration = 170L
-                    bounce.interpolator = DecelerateInterpolator()
-                    bounce.addUpdateListener { a ->
-                        params.y = (a.animatedValue as Float).roundToInt()
-                        runCatching { windowManager.updateViewLayout(view, params) }
-                    }
-                    bounce.addListener(object : android.animation.AnimatorListenerAdapter() {
-                        override fun onAnimationEnd(animation: android.animation.Animator) {
-                            PetPreferences.setPosition(this@PetOverlayService, params.x, params.y)
-                        }
-                    })
-                    fallAnimator = bounce
-                    bounce.start()
-                }
-            })
-        }
-        fallAnimator = fall
-        fall.start()
     }
 
     private fun observeWork() {
