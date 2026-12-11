@@ -2633,4 +2633,11 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="pet_notification_channel_desc">让悬浮宠物在其他应用上方保持可用</string>
   <string name="pet_notification_title">桌面宠物已开启</string>
   <string name="pet_notification_text">宠物会在这里显示 AI 的工作状态。</string>
+
+  <string name="pet_size">大小</string>
+  <string name="pet_size_small">小</string>
+  <string name="pet_size_standard">标准</string>
+  <string name="pet_size_large">大</string>
+  <string name="pet_size_custom">自定义</string>
+  <string name="pet_custom_size">自定义大小</string>
 </resources>

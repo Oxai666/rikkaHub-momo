@@ -10,6 +10,7 @@ object PetPreferences {
     private const val KEY_PACK = "pack_id"
     private const val KEY_X = "x"
     private const val KEY_Y = "y"
+    private const val KEY_SIZE_PERCENT = "size_percent"
 
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
@@ -24,6 +25,14 @@ object PetPreferences {
 
     fun setPackId(context: Context, id: String) {
         prefs(context).edit().putString(KEY_PACK, id).apply()
+    }
+
+    fun sizePercent(context: Context): Int = prefs(context)
+        .getInt(KEY_SIZE_PERCENT, 100)
+        .coerceIn(40, 300)
+
+    fun setSizePercent(context: Context, percent: Int) {
+        prefs(context).edit().putInt(KEY_SIZE_PERCENT, percent.coerceIn(40, 300)).apply()
     }
 
     fun x(context: Context): Int = prefs(context).getInt(KEY_X, 24)

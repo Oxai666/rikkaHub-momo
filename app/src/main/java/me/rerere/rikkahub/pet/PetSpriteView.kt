@@ -49,6 +49,7 @@ class PetSpriteView(
     private var tapJob: Runnable? = null
     private var lastFrameAt = 0L
     private var attached = false
+    private var sizePercent = 100
 
     init {
         setLayerType(LAYER_TYPE_SOFTWARE, null)
@@ -65,6 +66,14 @@ class PetSpriteView(
         bitmap = null
         requestLayout()
         applyMood(baseMood, force = true)
+    }
+
+    fun setSizePercent(percent: Int) {
+        val next = percent.coerceIn(40, 300)
+        if (sizePercent == next) return
+        sizePercent = next
+        requestLayout()
+        invalidate()
     }
 
     fun setBaseMood(mood: PetMood) {
@@ -107,9 +116,11 @@ class PetSpriteView(
         val density = resources.displayMetrics.density
         val canvasW = currentPack.canvas.w.coerceAtLeast(1)
         val canvasH = currentPack.canvas.h.coerceAtLeast(1)
-        val desiredW = (canvasW * currentPack.scale.coerceIn(0.5f, 4f) * density)
-            .coerceIn(96f * density, 240f * density)
-        val desiredH = desiredW * canvasH / canvasW
+        // 标准高度 100dp；素材包的 scale 只用于作者原始预览，这里统一按内容高度归一化，
+        // 否则白龙这类 scale=3 的包一上来就会比别的宠物大一倍。
+        val factor = sizePercent / 100f
+        val desiredH = (100f * density * factor).coerceIn(40f * density, 500f * density)
+        val desiredW = desiredH * canvasW / canvasH
         setMeasuredDimension(
             resolveSize(desiredW.toInt(), widthMeasureSpec),
             resolveSize(desiredH.toInt(), heightMeasureSpec),

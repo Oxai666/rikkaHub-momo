@@ -4,16 +4,23 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
@@ -24,24 +31,29 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.pet.PetOverlayService
+import me.rerere.rikkahub.pet.PetMood
 import me.rerere.rikkahub.pet.PetPack
 import me.rerere.rikkahub.pet.PetPackRepository
 import me.rerere.rikkahub.pet.PetPreferences
+import me.rerere.rikkahub.pet.PetSpriteView
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.components.ui.switchItem
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.utils.plus
+import kotlin.math.roundToInt
 
 @Composable
 fun SettingPetPage() {
@@ -53,6 +65,17 @@ fun SettingPetPage() {
     var selectedId by remember { mutableStateOf(PetPreferences.packId(context)) }
     var overlayAllowed by remember { mutableStateOf(PetPreferences.canDrawOverlays(context)) }
     var pendingEnable by remember { mutableStateOf(false) }
+    var sizePercent by remember { mutableStateOf(PetPreferences.sizePercent(context)) }
+    var sizePreset by remember {
+        mutableStateOf(
+            when (sizePercent) {
+                70 -> 0
+                100 -> 1
+                140 -> 2
+                else -> 3
+            }
+        )
+    }
 
     LaunchedEffect(Unit) {
         packs = repository.packs()
@@ -81,6 +104,15 @@ fun SettingPetPage() {
         }
         startOrStop(next)
     }
+
+    fun applySize(percent: Int) {
+        val next = percent.coerceIn(40, 300)
+        sizePercent = next
+        PetPreferences.setSizePercent(context, next)
+        if (enabled && overlayAllowed) PetOverlayService.reload(context)
+    }
+
+    val selectedPack = packs.firstOrNull { it.id == selectedId } ?: packs.firstOrNull()
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -150,6 +182,83 @@ fun SettingPetPage() {
                             }
                         },
                     )
+                }
+            }
+
+            item {
+                CardGroup {
+                    formItem(
+                        headlineContent = { Text(stringResource(R.string.pet_size)) },
+                    ) {
+                        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                            listOf(
+                                R.string.pet_size_small,
+                                R.string.pet_size_standard,
+                                R.string.pet_size_large,
+                                R.string.pet_size_custom,
+                            ).forEachIndexed { index, label ->
+                                SegmentedButton(
+                                    selected = sizePreset == index,
+                                    onClick = {
+                                        sizePreset = index
+                                        when (index) {
+                                            0 -> applySize(70)
+                                            1 -> applySize(100)
+                                            2 -> applySize(140)
+                                            else -> Unit
+                                        }
+                                    },
+                                    shape = SegmentedButtonDefaults.itemShape(
+                                        index = index,
+                                        count = 4,
+                                    ),
+                                ) {
+                                    Text(stringResource(label))
+                                }
+                            }
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(210.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            selectedPack?.let { pack ->
+                                AndroidView(
+                                    modifier = Modifier.fillMaxWidth().height(210.dp),
+                                    factory = { ctx ->
+                                        PetSpriteView(ctx, repository, pack).apply {
+                                            setSizePercent(sizePercent)
+                                            setBaseMood(PetMood.IDLE)
+                                        }
+                                    },
+                                    update = { view ->
+                                        view.setPack(pack)
+                                        view.setSizePercent(sizePercent)
+                                    },
+                                )
+                            }
+                        }
+
+                        if (sizePreset == 3) {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Text(stringResource(R.string.pet_custom_size))
+                                    Text("$sizePercent%")
+                                }
+                                Slider(
+                                    value = sizePercent.toFloat(),
+                                    onValueChange = { sizePercent = it.roundToInt() },
+                                    onValueChangeFinished = { applySize(sizePercent) },
+                                    valueRange = 40f..300f,
+                                )
+                            }
+                        }
+                    }
                 }
             }
 
