@@ -2638,4 +2638,10 @@
   <string name="pet_size_large">Large</string>
   <string name="pet_size_custom">Custom</string>
   <string name="pet_custom_size">Custom size</string>
+
+  <string name="pet_service_status">Service status</string>
+  <string name="pet_service_running">Running; overlay is attached</string>
+  <string name="pet_service_stopped">Not running. Tap restart.</string>
+  <string name="pet_service_disabled">Desktop pet is off</string>
+  <string name="pet_restart">Restart</string>
 </resources>

@@ -2640,4 +2640,10 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="pet_size_large">大</string>
   <string name="pet_size_custom">自定义</string>
   <string name="pet_custom_size">自定义大小</string>
+
+  <string name="pet_service_status">服务状态</string>
+  <string name="pet_service_running">运行中，悬浮窗已挂载</string>
+  <string name="pet_service_stopped">未运行，点右边重启</string>
+  <string name="pet_service_disabled">桌宠已关闭</string>
+  <string name="pet_restart">重启</string>
 </resources>

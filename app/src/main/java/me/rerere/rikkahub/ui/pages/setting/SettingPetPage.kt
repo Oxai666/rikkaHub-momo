@@ -41,6 +41,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.pet.PetOverlayService
 import me.rerere.rikkahub.pet.PetMood
@@ -65,6 +66,8 @@ fun SettingPetPage() {
     var selectedId by remember { mutableStateOf(PetPreferences.packId(context)) }
     var overlayAllowed by remember { mutableStateOf(PetPreferences.canDrawOverlays(context)) }
     var pendingEnable by remember { mutableStateOf(false) }
+    val serviceRunning by PetOverlayService.running.collectAsStateWithLifecycle()
+    val serviceError by PetOverlayService.lastError.collectAsStateWithLifecycle()
     var sizePercent by remember { mutableStateOf(PetPreferences.sizePercent(context)) }
     var sizePreset by remember {
         mutableStateOf(
@@ -121,6 +124,9 @@ fun SettingPetPage() {
                 if (pendingEnable && overlayAllowed) {
                     pendingEnable = false
                     startOrStop(true)
+                } else if (enabled && overlayAllowed && !PetOverlayService.running.value) {
+                    // 服务被系统/厂商清理后，回到设置页自动补起
+                    PetOverlayService.start(context)
                 }
             }
         }
@@ -178,6 +184,27 @@ fun SettingPetPage() {
                             if (!overlayAllowed) {
                                 TextButton(onClick = { requestOverlay() }) {
                                     Text(stringResource(R.string.pet_overlay_grant))
+                                }
+                            }
+                        },
+                    )
+                    item(
+                        headlineContent = { Text(stringResource(R.string.pet_service_status)) },
+                        supportingContent = {
+                            Text(
+                                when {
+                                    !enabled -> stringResource(R.string.pet_service_disabled)
+                                    !overlayAllowed -> stringResource(R.string.pet_overlay_required)
+                                    serviceRunning -> stringResource(R.string.pet_service_running)
+                                    serviceError != null -> serviceError!!
+                                    else -> stringResource(R.string.pet_service_stopped)
+                                }
+                            )
+                        },
+                        trailingContent = {
+                            if (enabled && overlayAllowed) {
+                                TextButton(onClick = { PetOverlayService.start(context) }) {
+                                    Text(stringResource(R.string.pet_restart))
                                 }
                             }
                         },

@@ -25,6 +25,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.RouteActivity
@@ -44,12 +46,17 @@ private const val DONE_DISPLAY_MS = 10_000L
  */
 class PetOverlayService : Service() {
     companion object {
+        /** 设置页用它显示服务是否真的把悬浮窗挂上去。 */
+        val running = MutableStateFlow(false)
+        val lastError = MutableStateFlow<String?>(null)
+
         private const val ACTION_START = "me.rerere.rikkahub.action.PET_START"
         private const val ACTION_STOP = "me.rerere.rikkahub.action.PET_STOP"
         private const val ACTION_RELOAD = "me.rerere.rikkahub.action.PET_RELOAD"
 
         fun start(context: Context) {
             if (!PetPreferences.canDrawOverlays(context)) return
+            lastError.value = null
             val intent = Intent(context, PetOverlayService::class.java).apply { action = ACTION_START }
             runCatching { ContextCompat.startForegroundService(context, intent) }
                 .onFailure { Log.e(TAG, "start failed", it) }
@@ -104,6 +111,7 @@ class PetOverlayService : Service() {
             showOverlay()
             petView?.setPack(repository.pack(PetPreferences.packId(this)) ?: return START_STICKY)
             petView?.setSizePercent(PetPreferences.sizePercent(this))
+            observeWork()
             return START_STICKY
         }
         if (!PetPreferences.isEnabled(this) || !PetPreferences.canDrawOverlays(this)) {
@@ -117,6 +125,7 @@ class PetOverlayService : Service() {
     }
 
     override fun onDestroy() {
+        running.value = false
         jobCollector?.cancel()
         doneResetJob?.cancel()
         scope.cancel()
@@ -171,8 +180,16 @@ class PetOverlayService : Service() {
 
     private fun showOverlay() {
         if (petView != null) return
-        if (!PetPreferences.canDrawOverlays(this)) return
-        val pack = repository.pack(PetPreferences.packId(this)) ?: return
+        if (!PetPreferences.canDrawOverlays(this)) {
+            lastError.value = "overlay permission missing"
+            return
+        }
+        val pack = repository.pack(PetPreferences.packId(this))
+        if (pack == null) {
+            lastError.value = "no pet packs found"
+            Log.e(TAG, "no pet packs found in assets/pets")
+            return
+        }
         val view = PetSpriteView(this, repository, pack).apply {
             setSizePercent(PetPreferences.sizePercent(this@PetOverlayService))
             setBaseMood(PetMood.IDLE)
@@ -193,17 +210,26 @@ class PetOverlayService : Service() {
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = PetPreferences.x(this@PetOverlayService)
-            y = PetPreferences.y(this@PetOverlayService)
+            val screenW = resources.displayMetrics.widthPixels
+            val screenH = resources.displayMetrics.heightPixels
+            // 旧版本可能把位置保存到屏幕外；重新挂载时先夹回可见区域。
+            x = PetPreferences.x(this@PetOverlayService).coerceIn(0, screenW - 1)
+            y = PetPreferences.y(this@PetOverlayService).coerceIn(0, screenH - 1)
         }
         runCatching { windowManager.addView(view, params) }
             .onFailure {
                 Log.e(TAG, "addView failed", it)
+                lastError.value = "addView failed: ${it.message}"
+                running.value = false
                 stopSelf()
                 return
             }
         petView = view
         layoutParams = params
+        running.value = true
+        lastError.value = null
+        Log.i(TAG, "overlay attached: pack=${pack.id} size=${view.width}x${view.height}")
+        view.post { view.invalidate() }
     }
 
     private fun handleTouch(event: MotionEvent): Boolean {
@@ -273,6 +299,7 @@ class PetOverlayService : Service() {
             var wasWorking = false
             chatService.getConversationJobs().collect { jobs ->
                 val working = jobs.values.any { it?.isActive == true }
+            Log.d(TAG, "work state: ${jobs.size} session(s), working=$working")
                 if (working) {
                     wasWorking = true
                     doneResetJob?.cancel()
