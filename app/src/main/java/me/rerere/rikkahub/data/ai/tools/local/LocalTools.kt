@@ -152,6 +152,7 @@ class LocalTools(
         options: List<LocalToolOption>,
         invocationContext: me.rerere.rikkahub.data.ai.tools.ToolInvocationContext =
             me.rerere.rikkahub.data.ai.tools.ToolInvocationContext.EMPTY,
+        enabledSkills: Set<String> = emptySet(),
     ): List<Tool> {
         val conversationId = invocationContext.callerConversationId
         val tools = mutableListOf<Tool>()
@@ -262,7 +263,10 @@ class LocalTools(
         // 但用户明确要它从零沉淀第一个技能，所以这里独立判断。
         if (options.contains(LocalToolOption.SkillAuthoring)) {
             tools.addAll(
-                me.rerere.rikkahub.data.skills.createSkillAuthoringTools(skillManager)
+                me.rerere.rikkahub.data.skills.createSkillAuthoringTools(
+                    skillManager = skillManager,
+                    enabledSkills = enabledSkills,
+                )
             )
         }
         // 网页抓取：全局开关（设置 → 搜索）+ 助手级开关，两个都开才注册

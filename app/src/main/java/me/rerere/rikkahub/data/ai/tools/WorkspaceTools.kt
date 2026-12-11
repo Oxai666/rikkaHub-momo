@@ -37,6 +37,9 @@ val WorkspaceToolDefaultApprovals: Map<String, Boolean> = mapOf(
 /** 直接写文件的工具, 只在支持 [WorkspaceCapabilities.fileWriteTools] 的工作区提供 */
 val WorkspaceFileWriteToolNames: Set<String> = setOf("workspace_write_file", "workspace_edit_file")
 
+/** 不是真实工具名，复用一个工作区审批槽位保存“禁止工作区读取技能目录”的开关。 */
+const val WORKSPACE_SKILL_ACCESS_BLOCKED = "__skill_access_blocked"
+
 fun resolveWorkspaceToolApproval(name: String, overrides: Map<String, Boolean>): Boolean =
     overrides[name] ?: WorkspaceToolDefaultApprovals[name] ?: false
 
@@ -52,6 +55,7 @@ suspend fun createWorkspaceTools(
     val workspace = workspaceRepository.getById(workspaceId) ?: return emptyList()
     val approvalOverrides = workspace.toolApprovalOverrides()
     fun needsApproval(name: String) = resolveWorkspaceToolApproval(name, approvalOverrides)
+    val skillAccessBlocked = approvalOverrides[WORKSPACE_SKILL_ACCESS_BLOCKED] == true
 
     val shellCwd = cwd?.let(layout::relativeToWorkspace)
     // 后台命令按会话归属, 没有会话时不提供
@@ -60,12 +64,12 @@ suspend fun createWorkspaceTools(
         ?.let { manager -> conversationId?.let { BackgroundShell(manager, it) } }
 
     return buildList {
-        add(createReadFileTool(workspaceId, layout, ::needsApproval, workspaceRepository))
+        add(createReadFileTool(workspaceId, layout, ::needsApproval, workspaceRepository, skillAccessBlocked))
         if (workspace.capabilities().fileWriteTools) {
-            add(createWriteFileTool(workspaceId, layout, ::needsApproval, workspaceRepository))
-            add(createEditFileTool(workspaceId, layout, ::needsApproval, workspaceRepository))
+            add(createWriteFileTool(workspaceId, layout, ::needsApproval, workspaceRepository, skillAccessBlocked))
+            add(createEditFileTool(workspaceId, layout, ::needsApproval, workspaceRepository, skillAccessBlocked))
         }
-        add(createShellTool(workspaceId, layout, ::needsApproval, workspaceRepository, shellCwd, background))
+        add(createShellTool(workspaceId, layout, ::needsApproval, workspaceRepository, shellCwd, background, skillAccessBlocked))
         if (background != null) {
             add(createShellOutputTool(background))
             add(createShellKillTool(background))
@@ -85,6 +89,7 @@ private fun createReadFileTool(
     layout: WorkspaceLayout,
     needsApproval: (String) -> Boolean,
     workspaceRepository: WorkspaceRepository,
+    skillAccessBlocked: Boolean,
 ) = Tool(
     name = "workspace_read_file",
     description = """
@@ -103,6 +108,7 @@ private fun createReadFileTool(
     needsApproval = { needsApproval("workspace_read_file") },
     execute = {
         val path = it.jsonObject.absolutePath("path")
+        if (skillAccessBlocked && path.isSkillPath()) return@Tool skillAccessBlockedResult()
         if (path.isImagePath()) {
             workspaceRepository.readImageInRootfs(workspaceId, path)
         } else {
@@ -124,6 +130,7 @@ private fun createWriteFileTool(
     layout: WorkspaceLayout,
     needsApproval: (String) -> Boolean,
     workspaceRepository: WorkspaceRepository,
+    skillAccessBlocked: Boolean,
 ) = Tool(
     name = "workspace_write_file",
     description = """
@@ -150,6 +157,7 @@ private fun createWriteFileTool(
     execute = {
         val params = it.jsonObject
         val path = params.absolutePath("path")
+        if (skillAccessBlocked && path.isSkillPath()) return@Tool skillAccessBlockedResult()
         val text = params.string("text") ?: error("text is required")
         val overwrite = params["overwrite"]?.jsonPrimitive?.contentOrNull?.toBooleanStrictOrNull() ?: true
         val entry = workspaceRepository.writeAbsoluteText(workspaceId, path, text, overwrite)
@@ -162,6 +170,7 @@ private fun createEditFileTool(
     layout: WorkspaceLayout,
     needsApproval: (String) -> Boolean,
     workspaceRepository: WorkspaceRepository,
+    skillAccessBlocked: Boolean,
 ) = Tool(
     name = "workspace_edit_file",
     description = """
@@ -194,6 +203,7 @@ private fun createEditFileTool(
     execute = {
         val params = it.jsonObject
         val path = params.absolutePath("path")
+        if (skillAccessBlocked && path.isSkillPath()) return@Tool skillAccessBlockedResult()
         val oldText = params.string("old_text") ?: error("old_text is required")
         val newText = params.string("new_text") ?: error("new_text is required")
         val replaceAll = params["replace_all"]?.jsonPrimitive?.contentOrNull?.toBooleanStrictOrNull() ?: false
@@ -233,6 +243,7 @@ private fun createShellTool(
     workspaceRepository: WorkspaceRepository,
     defaultCwd: String? = null,
     background: BackgroundShell? = null,
+    skillAccessBlocked: Boolean = false,
 ) = Tool(
     name = "workspace_shell",
     description = buildString {
@@ -308,6 +319,9 @@ private fun createShellTool(
         val command = params.string("command") ?: error("command is required")
         // HARDLINE：工作区 shell 也过一遍，rm -rf / 这类照样拦
         val cwd = layout.relativeToWorkspace(params.string("cwd") ?: defaultCwd.orEmpty())
+        if (skillAccessBlocked && (command.looksLikeSkillAccess() || cwd.isSkillPath())) {
+            return@Tool skillAccessBlockedResult()
+        }
         val runInBackground = params.string("run_in_background")?.toBooleanStrictOrNull() ?: false
         val output = if (runInBackground && background != null) {
             background.manager.start(background.conversationId, workspaceId, command, cwd).toJson()
@@ -444,6 +458,43 @@ private suspend fun WorkspaceRepository.readImageInRootfs(
             }.toString()
         ),
     )
+}
+
+private fun skillAccessBlockedResult() = listOf(
+    UIMessagePart.Text(
+        buildJsonObject {
+            put("ok", false)
+            put("error", "workspace_skill_access_blocked")
+            put("message", "Workspace skill access is disabled for this workspace. Ask the user to disable the skill access block first.")
+        }.toString()
+    )
+)
+
+/** 把 /a/../b 归一化，避免用 .. 绕过技能目录检查。 */
+private fun normalizeRootfsPath(path: String): String {
+    val stack = mutableListOf<String>()
+    path.replace('\\', '/').split('/').forEach { segment ->
+        when (segment) {
+            "", "." -> Unit
+            ".." -> if (stack.isNotEmpty()) stack.removeLast()
+            else -> stack.add(segment)
+        }
+    }
+    return "/" + stack.joinToString("/")
+}
+
+private fun String.isSkillPath(): Boolean {
+    val path = normalizeRootfsPath(this)
+    return path == "/skills" || path.startsWith("/skills/") ||
+        path == "/builtin_skills" || path.startsWith("/builtin_skills/")
+}
+
+private fun String.looksLikeSkillAccess(): Boolean {
+    val text = lowercase()
+    return text.contains("/skills") ||
+        text.contains("/builtin_skills") ||
+        text.contains("skill.md") ||
+        Regex("""(^|[\s'"`=:(])(\.\./)*skills(/|\s|$)""").containsMatchIn(this)
 }
 
 private fun kotlinx.serialization.json.JsonObject.absolutePath(name: String): String {

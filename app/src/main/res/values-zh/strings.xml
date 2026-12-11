@@ -2646,4 +2646,7 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="pet_service_stopped">未运行，点右边重启</string>
   <string name="pet_service_disabled">桌宠已关闭</string>
   <string name="pet_restart">重启</string>
+
+  <string name="workspace_detail_skill_access_blocked">禁止工作区查看技能</string>
+  <string name="workspace_detail_skill_access_blocked_desc">开启后，工作区文件工具和命令不能读取或修改 /skills、/builtin_skills。关闭后 AI 可以通过工作区查看技能文件。</string>
 </resources>

@@ -133,6 +133,7 @@ import me.rerere.hugeicons.stroke.Tick01
 import me.rerere.hugeicons.stroke.Wrench01
 import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.data.ai.tools.WorkspaceFileWriteToolNames
+import me.rerere.rikkahub.data.ai.tools.WORKSPACE_SKILL_ACCESS_BLOCKED
 import me.rerere.rikkahub.data.ai.tools.resolveWorkspaceToolApproval
 import me.rerere.rikkahub.data.db.entity.WorkspaceEntity
 import me.rerere.rikkahub.data.model.WorkspaceStorageMount
@@ -703,6 +704,7 @@ private fun WorkspaceToolApprovalCard(
     onToolApprovalChange: (String, Boolean) -> Unit,
 ) {
     val overrides = workspace?.toolApprovalOverrides().orEmpty()
+    val skillAccessBlocked = overrides[WORKSPACE_SKILL_ACCESS_BLOCKED] == true
     val fileWriteTools = workspace?.capabilities()?.fileWriteTools ?: true
     val tools = workspaceToolApprovalItems().filter { (toolName) ->
         fileWriteTools || toolName !in WorkspaceFileWriteToolNames
@@ -736,6 +738,16 @@ private fun WorkspaceToolApprovalCard(
                 headlineContent = { Text(label) },
             )
         }
+        switchItem(
+            checked = skillAccessBlocked,
+            onCheckedChange = { onToolApprovalChange(WORKSPACE_SKILL_ACCESS_BLOCKED, it) },
+            enabled = workspace != null,
+            supportingContent = {
+                Text(stringResource(R.string.workspace_detail_skill_access_blocked_desc))
+            },
+            leadingContent = { CardGroupIcon(HugeIcons.FingerPrint) },
+            headlineContent = { Text(stringResource(R.string.workspace_detail_skill_access_blocked)) },
+        )
     }
 }
 

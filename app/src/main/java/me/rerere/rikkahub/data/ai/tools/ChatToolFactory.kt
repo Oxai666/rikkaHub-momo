@@ -103,6 +103,7 @@ class ChatToolFactory(
                         callerAssistantId = assistant.id.toString(),
                         callerConversationId = conversationId.toString(),
                     ),
+                    enabledSkills = assistant.enabledSkills,
                 )
             )
             if (assistant.enableRecentChatsReference) {

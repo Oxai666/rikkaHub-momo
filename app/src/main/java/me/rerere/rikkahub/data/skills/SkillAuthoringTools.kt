@@ -26,8 +26,11 @@ import me.rerere.ai.ui.UIMessagePart
  * 只读的技能列表。始终可用——模型得先能看见有哪些技能、有哪些分类，
  * 才谈得上用或改。不需要用户先去设置里开开关。
  */
-fun createSkillReadTools(skillManager: SkillManager): List<Tool> = listOf(
-    skillListTool(skillManager),
+fun createSkillReadTools(
+    skillManager: SkillManager,
+    enabledSkills: Set<String>,
+): List<Tool> = listOf(
+    skillListTool(skillManager, enabledSkills),
 )
 
 /**
@@ -36,15 +39,22 @@ fun createSkillReadTools(skillManager: SkillManager): List<Tool> = listOf(
  * 挂在 `LocalToolOption.SkillAuthoring` 开关下面——这些会改磁盘，
  * 默认不开，用户明确要「让 AI 帮我沉淀技能」时才打开。
  */
-fun createSkillWriteTools(skillManager: SkillManager): List<Tool> = listOf(
+fun createSkillWriteTools(
+    skillManager: SkillManager,
+    enabledSkills: Set<String>,
+): List<Tool> = listOf(
     skillCreateTool(skillManager),
-    skillUpdateTool(skillManager),
-    skillDeleteTool(skillManager),
+    skillUpdateTool(skillManager, enabledSkills),
+    skillDeleteTool(skillManager, enabledSkills),
 )
 
 /** 读 + 写一起给。调用方不方便分开时用这个。 */
-fun createSkillAuthoringTools(skillManager: SkillManager): List<Tool> =
-    createSkillReadTools(skillManager) + createSkillWriteTools(skillManager)
+fun createSkillAuthoringTools(
+    skillManager: SkillManager,
+    enabledSkills: Set<String>,
+): List<Tool> =
+    createSkillReadTools(skillManager, enabledSkills) +
+        createSkillWriteTools(skillManager, enabledSkills)
 
 
 /**
@@ -72,7 +82,10 @@ private fun err(code: String, vararg extra: Pair<String, String>): List<UIMessag
 
 // ── 列出 ──
 
-private fun skillListTool(skillManager: SkillManager): Tool = Tool(
+private fun skillListTool(
+    skillManager: SkillManager,
+    enabledSkills: Set<String>,
+): Tool = Tool(
     name = "skill_list",
     description = """
         List the skills currently installed on this device, with their Chinese title,
@@ -94,7 +107,8 @@ private fun skillListTool(skillManager: SkillManager): Tool = Tool(
     execute = { input ->
         val filter = input.jsonObject["category"]?.jsonPrimitive?.contentOrNull
             ?.trim()?.takeIf { it.isNotEmpty() }
-        val all = skillManager.listSkills()
+        // 只展示当前助手勾选的技能；否则模型看到整个技能库，无法判断自己实际能调用哪些。
+        val all = skillManager.listSkills().filter { it.name in enabledSkills }
         val shown = if (filter == null) all else all.filter { it.category.equals(filter, true) }
         val payload = buildJsonObject {
             put("ok", true)
@@ -228,7 +242,10 @@ private fun skillCreateTool(skillManager: SkillManager): Tool = Tool(
 
 // ── 修改 ──
 
-private fun skillUpdateTool(skillManager: SkillManager): Tool = Tool(
+private fun skillUpdateTool(
+    skillManager: SkillManager,
+    enabledSkills: Set<String>,
+): Tool = Tool(
     name = "skill_update",
     needsApproval = { true },
     description = """
@@ -257,6 +274,9 @@ private fun skillUpdateTool(skillManager: SkillManager): Tool = Tool(
     execute = { input ->
         val obj = input.jsonObject
         val name = obj["name"]?.jsonPrimitive?.contentOrNull.orEmpty().trim()
+        if (name !in enabledSkills) {
+            return@Tool err("NOT_ENABLED", "hint" to "这个技能没有在当前助手里勾选，不能被查看或修改")
+        }
         val existing = skillManager.listSkills().firstOrNull { it.name == name }
             ?: return@Tool err("NOT_FOUND", "hint" to "先 skill_list 看看有哪些")
 
@@ -310,7 +330,10 @@ private fun skillUpdateTool(skillManager: SkillManager): Tool = Tool(
 
 // ── 删除 ──
 
-private fun skillDeleteTool(skillManager: SkillManager): Tool = Tool(
+private fun skillDeleteTool(
+    skillManager: SkillManager,
+    enabledSkills: Set<String>,
+): Tool = Tool(
     name = "skill_delete",
     needsApproval = { true },
     description = """
@@ -328,6 +351,9 @@ private fun skillDeleteTool(skillManager: SkillManager): Tool = Tool(
     execute = { input ->
         val name = input.jsonObject["name"]?.jsonPrimitive?.contentOrNull.orEmpty().trim()
         if (name.isBlank()) return@Tool err("NAME_REQUIRED")
+        if (name !in enabledSkills) {
+            return@Tool err("NOT_ENABLED", "hint" to "这个技能没有在当前助手里勾选，不能被查看或删除")
+        }
         if (skillManager.listSkills().none { it.name == name }) {
             return@Tool err("NOT_FOUND")
         }

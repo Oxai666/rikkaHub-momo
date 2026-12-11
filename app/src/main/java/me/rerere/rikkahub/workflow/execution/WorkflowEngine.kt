@@ -269,6 +269,7 @@ class WorkflowEngine(
                     callerConversationId = null, // headless workflow fire — no conv
                     isHeadless = true,
                 ),
+                enabledSkills = authoringAssistant.enabledSkills,
             )
 
         // Execute the action sequence. ActionRunner enforces per-action timeout +

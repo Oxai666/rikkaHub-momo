@@ -2644,4 +2644,7 @@
   <string name="pet_service_stopped">Not running. Tap restart.</string>
   <string name="pet_service_disabled">Desktop pet is off</string>
   <string name="pet_restart">Restart</string>
+
+  <string name="workspace_detail_skill_access_blocked">Block skill access from workspace</string>
+  <string name="workspace_detail_skill_access_blocked_desc">When on, workspace file tools and shell commands cannot read or modify /skills or /builtin_skills. Turn off to let the AI inspect skills through the workspace.</string>
 </resources>
