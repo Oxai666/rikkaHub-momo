@@ -68,11 +68,6 @@ class PetSpriteView(
         applyMood(baseMood, force = true)
     }
 
-    /** 窗口真正 attach 后强制重新取图，避免首帧落在 attach 之前。 */
-    fun refreshAnimation() {
-        applyMood(currentMood, force = true)
-    }
-
     fun setSizePercent(percent: Int) {
         val next = percent.coerceIn(40, 300)
         if (sizePercent == next) return

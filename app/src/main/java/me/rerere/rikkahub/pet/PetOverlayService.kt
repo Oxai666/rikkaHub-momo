@@ -116,7 +116,6 @@ class PetOverlayService : Service() {
             showOverlay()
             petView?.setPack(repository.pack(PetPreferences.packId(this)) ?: return START_STICKY)
             petView?.setSizePercent(PetPreferences.sizePercent(this))
-            petView?.let { view -> layoutParams?.let { params -> applyWindowSize(view, params) } }
             observeWork()
             return START_STICKY
         }
@@ -221,7 +220,6 @@ class PetOverlayService : Service() {
             // 旧版本可能把位置保存到屏幕外；重新挂载时先夹回可见区域。
             x = PetPreferences.x(this@PetOverlayService).coerceIn(0, screenW - 1)
             y = PetPreferences.y(this@PetOverlayService).coerceIn(0, screenH - 1)
-            applyWindowSize(view, this)
         }
         runCatching { windowManager.addView(view, params) }
             .onFailure {
@@ -236,28 +234,7 @@ class PetOverlayService : Service() {
         running.value = true
         lastError.value = null
         Log.i(TAG, "overlay attached: pack=${pack.id} size=${view.width}x${view.height}")
-        view.post {
-            view.refreshAnimation()
-            view.invalidate()
-        }
-    }
-
-    /** 显式给窗口尺寸，避免某些 OEM 把 WRAP_CONTENT 的悬浮窗量成 0x0。 */
-    private fun applyWindowSize(view: PetSpriteView, params: WindowManager.LayoutParams) {
-        val pack = repository.pack(PetPreferences.packId(this)) ?: return
-        val density = resources.displayMetrics.density
-        val factor = PetPreferences.sizePercent(this).coerceIn(40, 300) / 100f
-        val canvasW = pack.canvas.w.coerceAtLeast(1)
-        val canvasH = pack.canvas.h.coerceAtLeast(1)
-        val heightPx = (100f * density * factor).coerceIn(40f * density, 500f * density)
-        val widthPx = heightPx * canvasW / canvasH
-        val newW = widthPx.roundToInt().coerceAtLeast(1)
-        val newH = heightPx.roundToInt().coerceAtLeast(1)
-        if (params.width == newW && params.height == newH) return
-        params.width = newW
-        params.height = newH
-        runCatching { windowManager.updateViewLayout(view, params) }
-            .onFailure { Log.w(TAG, "resize failed", it) }
+        view.invalidate()
     }
 
     private fun handleTouch(event: MotionEvent): Boolean {
