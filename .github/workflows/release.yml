@@ -65,17 +65,27 @@ jobs:
 
       # 有签名 secret 就配正式签名；没有就跳过。
       # app/build.gradle.kts 里有兜底：local.properties 缺 storeFile 时 release
-      # 退回 debug 签名，R8 照开、包照装，只是签名不是发布用的那把。
+      # 退回 debug 签名，R8 照开、包照装。
+      #
+      # local.properties 在这里现生成而不是整份塞 secret：storeFile 必须给绝对路径，
+      # Gradle 的 file() 在 app 模块里是按模块目录解析的，写 app/app.key 会指到
+      # app/app/app.key 上去。
+      #
+      # 注意 debug 签名不是长期方案：runner 每次生成的 debug keystore 都不一样，
+      # 连着发两个版本用户就得卸载重装。发版请配 KEY_BASE64。
       - name: Prepare signing (optional)
         run: |
           if [ -n "${{ secrets.KEY_BASE64 }}" ]; then
             # 解码base64编码的keystore文件
             echo "${{ secrets.KEY_BASE64 }}" | base64 -d > app/app.key
-            # 写入签名配置到local.properties
-            echo "${{ secrets.SIGNING_CONFIG }}" > local.properties
-            echo "使用正式签名"
+            printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
+              "$GITHUB_WORKSPACE/app/app.key" \
+              "${{ secrets.KEYSTORE_PASSWORD }}" \
+              "${{ secrets.KEYSTORE_ALIAS }}" \
+              "${{ secrets.KEYSTORE_PASSWORD }}" > local.properties
+            echo "使用正式签名 (alias=${{ secrets.KEYSTORE_ALIAS }})"
           else
-            echo "没有 KEY_BASE64 / SIGNING_CONFIG，release 退回 debug 签名"
+            echo "没有 KEY_BASE64，release 退回 debug 签名（版本之间签名会变）"
           fi
 
       # Firebase 插件要求 app/google-services.json 存在，否则
