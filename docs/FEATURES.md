@@ -1,0 +1,403 @@
+# RikkaHub MoMo 功能总览
+
+> 标注说明：`[原生]` = 继承自上游 RikkaHub 3.3.4 基线；`[上游]` = 已同步的上游 3.4.0 更新；`[新增]` = 相对上游增加或改写的部分。
+> 版本 3.4.0 · 1,152 个 Kotlin 文件 · 231,776 行 · 14 个 Gradle 模块
+> 分支 `feat/flit-ui`，代码 HEAD `5881bfb6`；UI 已换成 Material 3 Expressive + FLIT 风格。
+
+---
+
+## 一、对话与模型
+
+| 功能 | 来源 | 说明 |
+|---|---|---|
+| 多提供商 | `[原生]`/`[上游]` | OpenAI / Claude / Gemini / DeepSeek / Grok / OpenRouter 等，支持自定义兼容端点；新增内置 Sean AI、小力孩文游AI、钠API，MIMO 增加默认余额查询；保留 AiHubMix、随想AI网关（官方 3.4.0 已移除，本仓库按需求保留） |
+| 多模型切换 | `[原生]` | 每个助手可绑定独立模型，会话可覆盖 |
+| 搜索服务商 | `[原生]`/`[上游]` | Tavily / Exa / Bocha / Jina / Serper / DeepSeek / Grok / Metaso / Ollama / Bing / Zhipu / Doubao 等；**Kimi** 为上游 master 同步 |
+| 推理档位 | `[原生]` | Off / Auto / Low / Medium / High / XHigh / Max |
+| 流式输出 | `[原生]` | SSE 增量渲染，Markdown 实时解析 |
+| 消息分支 | `[原生]` | 同一节点多个回复可左右切换 |
+| 重新生成 | `[原生]` | 按消息重跑，保留旧回复作为分支 |
+| 编辑消息 | `[原生]` | 编辑后从此处分叉 |
+| 输入草稿 | `[原生]` | 按会话持久化，进程被杀后恢复 |
+| 发送后滚动 | `[原生]` | 置顶我的消息 / 跟随回复 |
+| **续写** | `[新增]` | 被打断的回合可让模型接着上一条回复往下写 |
+| 上下文压缩 | `[原生]` | 手动 + 自动，压缩成检查点摘要 |
+| **压缩存档** | `[新增]` | 压缩前把原文按 Markdown 落盘，增量保存 |
+| **历史检索** | `[新增]` | `history_search` 工具回查压缩前的内容 |
+
+---
+
+## 二、助手与人格
+
+| 功能 | 来源 |
+|---|---|
+| 多助手、独立头像 / 名称 / 系统提示 / 模型 | `[原生]` |
+| 助手标签、复制、导入导出 | `[原生]` |
+| 快捷消息、提示词注入、世界书 | `[原生]` |
+| **子智能体**（命名 profile，`subagent_dispatch` 派发） | `[新增]` |
+| **目标**（跨轮推进，记录 token 消耗） | `[新增]` |
+| **计划**（单轮步骤表，顶部步骤条） | `[新增]` |
+| **协作模式**（default / plan，plan 模式裁掉写类工具） | `[新增]` |
+| **密钥池**（一个提供商挂多把 key，粘住 / 轮询 / 随机；每把 key 可勾选启用，只在勾选的里路由） | `[新增]` |
+| **纯净模式**（助手 → 提示词页开关，只注册记忆 / 网络搜索 / 网页抓取工具） | `[新增]` |
+
+---
+
+## 三、输入与附件
+
+| 功能 | 来源 |
+|---|---|
+| 文本、图片、视频、音频、文档、草图 | `[原生]` |
+| **任意文件**（zip / apk / so / log 都能选） | `[新增]` |
+| **沙箱导入**（二进制附件复制进 `/workspace/upload/`） | `[新增]` |
+| **隐藏提示**（附件路径说明不进 UI，只给模型） | `[新增]` |
+| 语音输入、语音模式 | `[原生]` |
+| **网络搜索入口**（加号面板里的「网络搜索」行，不再放输入栏） | `[新增]` |
+| **自动批准盾牌**（输入栏折叠态的盾，灰=关 红=开） | `[新增]` |
+
+---
+
+## 四、工具系统
+
+上游原生约 30 个：
+
+```
+search_web · scrape_web · get_time_info · eval_javascript · clipboard_tool
+text_to_speech · ask_user · get_screen_time · calendar_query · calendar_create
+chart_display · app_launcher · screenshot · tap · swipe · scroll · find_node
+read_window_tree · notification_* · contacts_* · sms_* · call_log
+volume / brightness / wifi / battery / location / sensor …
+memory_tool · conversation_search · recent_chats · use_skill
+workspace_read_file / write_file / edit_file / shell / shell_output / shell_kill
+mcp__<server>__<tool>
+```
+
+本仓库新增：
+
+| 工具组 | 数量 | 来源 |
+|---|---|---|
+| `subagent_*` | 4 | `[新增]` |
+| `history_search` | 1 | `[新增]` |
+| `web_fetch` / `web_extract` | 2 | `[新增]` |
+| `skill_list` / `_create` / `_update` / `_delete` | 4 | `[新增]` |
+| `get_goal` / `create_goal` / `update_goal` / `update_plan` | 4 | `[新增]` |
+| `virtual_screen` | 1 | `[新增]` |
+| `browser_*` | 34 | `[新增]` |
+| `root_shell` | 1 | `[新增]` |
+| `shizuku_exec` + 应用管理 | 9 | `[新增]` |
+| `termux_run_command` + tmux 会话 | 6 | `[新增]` |
+| `file_*`（设备文件管理） | 9 | `[新增]` |
+| `pty_open` / `pty_write` / `pty_read` / `pty_close` | 4 | `[新增]` |
+| `workflow_create` / `list` / `get` / `update` / `delete` / `set_enabled` / `run` | 7 | `[新增]` |
+| `conversation_send_message` | 1 | `[新增]` |
+| `post_notification` | 1 | `[新增]` |
+
+合计新增 88 个工具。
+
+> 纯净模式开启时，除 `memory_*`、`search_web`、`scrape_web`、`web_fetch`、`web_extract` 外，其余工具（计划 / 目标 / 技能 / MCP / 本地工具 / 工作区 / 子代理等）都不会注册进请求。
+
+---
+
+## 五、工具授权与审批
+
+| 能力 | 说明 |
+|---|---|
+| 自动批准（YOLO） | 设置 → 自动化 → 工具授权，红色开关 + 确认弹窗 |
+| 永久允许 | 审批栏盾牌按钮写进 DataStore 名单，可逐条撤销或全部撤销 |
+| 输入框快捷开关 | 折叠态搜索位已换成盾牌图标，灰=关 红=开；搜索入口移到加号面板 |
+| 需审批的工具 | 工作区写 / 编辑 / shell、root、shizuku、termux、虚拟屏幕、phone_use、设备文件写、浏览器写、技能增删改、子代理派发、MCP 全部 |
+| HARDLINE | `rm -rf /`、`mkfs`、`dd` 到块设备、`shutdown`、fork 炸弹、编码载荷管道 —— YOLO 也拦 |
+| Root PTY | `pty_open` 打开时审批一次；会话内输入不逐条审批；单次 `pty_write` 仍有 2 KB 上限和 hardline 拦截；`pty_open` / `pty_write` / `pty_close` 写入本地审计日志 |
+| 工作流 | `workflow_*` 创建/修改需要审批；工作流动作在无人值守下只认 YOLO 或持久 Always Allow；`pty_*`、`root_shell`、`shizuku_exec`、`workspace_shell` 不能作为工作流动作 |
+
+---
+
+## 六、内嵌浏览器
+
+| 能力 |
+|---|
+| 标签页、地址栏、前进后退、刷新 |
+| 34 个 `browser_*` 工具：打开 / 点击 / 输入 / 滚动 / 提交 / 选择 / 按键 / 截图 / 取正文 |
+| 页面快照、网络抓包与 mock、证据库 |
+| CDP 调试（附加、断点、单步） |
+| 无界面模式（子智能体用） |
+| 小窗：头像、红色停止键、续写、折叠、位置记忆、工具审批 |
+
+---
+
+## 七、技能系统
+
+| 能力 | 来源 |
+|---|---|
+| `SKILL.md` 目录式技能 | `[原生]` |
+| 技能开关（按助手）、`use_skill`、从文件 / GitHub 导入 | `[原生]` |
+| **分类体系**（10 个分类，折叠展示） | `[新增]` |
+| **中文名 / 分类编辑** | `[新增]` |
+| **详情页信息卡片**（可改名称分类、加删附属文件） | `[新增]` |
+| **AI 写技能**（四个工具） | `[新增]` |
+| **技能解压保护**（解压失败自动重试；列表读空时不清空助手的启用名单） | `[新增]` |
+| **技能查看器隔离**（`skill_list` 只返回当前助手已勾选技能；未勾选技能不会出现在系统提示，也不能被 `use_skill` / `skill_update` / `skill_delete` 操作） | `[新增]` |
+| **工作区技能隔离**（工作区工具审批里的「禁止工作区查看技能」可阻止 `workspace_*` 访问 `/skills` 和 `/builtin_skills`，支持 `..` 路径归一化拦截） | `[新增]` |
+
+**内置技能已清空** —— 全部走用户自建。
+
+---
+
+## 八、工作区（Linux 沙箱）
+
+| 能力 | 来源 |
+|---|---|
+| PRoot Rootfs、文件区 `/workspace`、Shell、终端、SSH 工作区 | `[原生]` |
+| **附件挂载** `/upload` | `[新增]` |
+| **后台命令不限并发** · 不再限制每个会话同时运行 5 个后台命令；输出仍写日志文件而非堆内存 | `[新增]` |
+| **Rootfs 预置镜像**（Ubuntu 26.04.1 / 24.04.5，按 ABI 选） | `[新增]` |
+| **从本地归档安装 Rootfs** | `[新增]` |
+| **文件页新建 / 搜索 / 排序 / 全选** | `[新增]` |
+
+---
+
+## 九、记忆
+
+| 能力 | 来源 |
+|---|---|
+| 记忆库、`memory_tool`、后台整理 | `[原生]` |
+| 会话检索按助手隔离 | `[原生]` |
+
+---
+
+## 十、语音
+
+| 能力 | 来源 |
+|---|---|
+| TTS（系统 + 多家提供商）、ASR、自动朗读 | `[原生]` |
+| Realtime 听写收尾 | `[原生]` |
+
+---
+
+## 十一、媒体
+
+| 能力 | 来源 |
+|---|---|
+| 图片生成、视频生成、媒体库 | `[原生]` |
+| **媒体提供商自定义请求头**（图片 / 视频提供商可配置任意 Header，随上游 master 同步） | `[上游]` |
+
+---
+
+## 十二、备份与同步
+
+| 能力 | 来源 |
+|---|---|
+| 本地备份（zip：settings.json + 数据库 + 附件） | `[原生]` |
+| WebDAV、S3、自动备份提醒、事务式恢复 | `[原生]` |
+
+---
+
+## 十三、界面
+
+| 能力 | 来源 |
+|---|---|
+| Material You、深色模式、聊天背景、Markdown / LaTeX / 代码高亮 | `[原生]` |
+| 消息气泡、Token 统计、多语言 | `[原生]` |
+| **应用名 RikkaHub MoMo + 全套定制图标** | `[新增]` |
+| **设置分组重排**（通用 / 模型与服务 / 外部工具 / 浏览器 / 自动化 / 数据 / 关于） | `[新增]` |
+| **思考档位显示原始 effort 值** | `[新增]` |
+| **RP 优化**（Markdown 标题 / 内联代码 / 引用的自定义颜色） | `[新增]` |
+| **Material 3 Expressive + FLIT 风格 UI** | `[新增]` |
+| **上下文占用卡片**（顶栏圆环 + 卡片：顶栏优先使用最近请求真实 usage；系统提示词 / 工具定义 / 规则 / 技能 / MCP / 子智能体 / 摘要 / 会话八项估算，按每 4 字符 1 token；18dp 多色占比条按真实已用值缩放；显示缓存、最近请求、当前提供商与余额） | `[新增]` |
+| **提供商信息与余额**（卡片底部显示当前会话所选模型所属的提供商头像、名称；配置里开启额度查询才显示余额） | `[新增]` |
+| **FLIT 聊天细节**（双层胶囊输入栏、内联加号面板、裸图标顶栏、28dp 过程卡 / 代码块 / 方案卡、文件预览 sheet、36dp 分组头像） | `[新增]` |
+| **Root 终端 UI**（全屏 Termux 页面、聊天内 pty 工具卡、用户接管/交还、底部 ESC/TAB/CTRL-C/方向键/粘贴/清屏；顶栏多 PTY 标签横向滚动，显示运行/退出、未读红点和接管状态） | `[新增]` |
+| **工作流与节点画布**（列表/新建/编辑/条件/运行历史；FLIT 风格节点画布支持拖动、缩放、连接、自动布局、撤销重做；连线可配 success/error/true/false） | `[新增]` |
+| **保活与诊断页**（specialUse 前台服务、WakeLock、电池优化、OEM 自启动、Phantom Process 限制） | `[新增]` |
+| **Thinking Machines 图标**（模型图标库新增，并修复 Inkling 等模型被误认成百灵图标） | `[上游]` |
+
+---
+
+## 十四、设备能力
+
+| 能力 | 说明 |
+|---|---|
+| Root | `root_shell` 以 su 执行一次性命令，Root 控制台页可配 su 命令 |
+| Root PTY | `pty_open/write/read/close` 常驻交互式 root shell；真 PTY、`vi/top`、作业控制、屏幕 diff；可同时开多个会话，终端顶栏标签切换 |
+| Shizuku | shell-UID 提权，应用管理 / appops / settings 读写 |
+| Termux | 一次性命令 + tmux 持久会话 |
+| 虚拟屏幕 | 独立 VirtualDisplay，截图 / 投送应用 / 触摸注入，需要 root；帧率 1–60、码率/画质 10–100 可自定义，参数持久化并在自愈重建时沿用 |
+
+这几套都默认关闭，需在助手 → 本地工具里逐个开启。
+
+### Root PTY 已知限制
+
+- 注册表目前只做 root，proot/SSH 仍归工作区终端管理器。
+- 空闲 10 分钟回收、单会话 6 小时上限还没实现；目前可同时开多个会话，不设数量上限。
+- 用户接管只做了全屏页；聊天卡里还不能直接接管。
+- `pty_write` 的 hardline 是单次文本尽力拦截，分段输入仍可能绕过；安全边界是 `pty_open` 的会话审批 + 审计。
+- Emoji/宽字符在终端读屏/渲染上仍有对齐告警。
+
+---
+
+## 十五、自动化工作流
+
+来源：融合 `rikkahub-agents` 的触发器/条件/动作运行时与 Operit 的节点图执行语义，界面按 FLIT 重做。
+
+### 核心能力
+
+| 能力 | 说明 |
+|---|---|
+| 双模式 | 线性 `actions`，或 `nodes + connections` 节点图；有节点时优先执行图 |
+| 触发器 | 19 种：manual、time_cron、boot、power、battery、screen、WiFi、通知、蓝牙、耳机、地理围栏、应用前后台 |
+| 条件 | 14 种：时间段、日出日落、星期、WiFi、电量、充电、前台应用、亮灭屏；支持 invert |
+| 节点类型 | action / execute、condition、logic、extract |
+| 连线条件 | success / error / true / false / 正则 |
+| 失败分支 | 失败节点若被 error 边接管且目标成功，整次运行不再判失败 |
+| 调度 | time_of_day、5 字段 cron、@hourly/@daily/@weekly、@every |
+| 运行控制 | cooldown、每日上限、运行历史、AgentRun 账本 |
+| 执行助手 | UI 创建/编辑时绑定开启工作流的助手 |
+| 聊天动作 | `conversation_send_message` 可到点向指定会话发消息并触发该会话 AI 回复 |
+| 通知动作 | `post_notification` 发本地通知 |
+| AI 建图 | AI 通过 workflow_create / workflow_get / workflow_update 直接读写 nodes / connections |
+
+### 节点画布
+
+- FLIT 风格：点阵浅背景、28dp 圆角节点卡、按类型着色
+- 拖动节点、双指缩放、平移
+- 添加/删除/编辑节点
+- 连接模式：先点源再点目标
+- 连线列表改条件或删除
+- 自动布局
+- 撤销/重做（40 步）
+- 线性 actions 一键转节点图
+- 上下节点走底边中点到顶边中点，左右节点走右边中点到左边中点
+
+### 安全与执行
+
+- 工作流动作走现有 `LocalTools`，每次执行重新检查 HARDLINE
+- 无人值守只认全局 YOLO 或持久 Always Allow
+- `pty_*`、`root_shell`、`shizuku_exec`、`workspace_shell` 禁止作为工作流动作
+- 按用户要求，未做 `workflow_*` 递归动作拦截
+- 执行前解析触发助手；旧工作流没有绑定助手时回退到第一个开启工作流的助手
+
+### 已知限制
+
+- 未做常驻触发服务：WiFi、蓝牙、耳机、亮灭屏、电池、应用前后台等动态触发器只在 App 进程存活时生效
+- 地理围栏使用系统 proximity alert，只有前台定位权限时后台/Doze 不保证
+- 通知触发器需要通知使用权；应用前后台需要 Usage Access
+- `time_of_day` 的 days_of_week 尚未按星期过滤
+- 节点图不支持直接点连线拖拽重连；自定义正则条件仍需通过 JSON/LLM
+- 未做工作流单测和 Room 36→37 带数据迁移测试
+- 旧工作流若引用 `send_notification` 需改为真实存在的 `post_notification`
+
+---
+
+## 十六、桌宠
+
+来源：把工作区上传的 4 套宠物素材包接入系统悬浮窗，状态与 `ChatService` 的生成任务联动。
+
+### 素材与入口
+
+| 能力 | 说明 |
+|---|---|
+| 素材包 | `user-longniang` 龙娘、`user-lavender-dragon` 薰衣草龙娘、`user-chatgpt-white-dragon` 白龙 GPT、`user-cc-clawd` 克码人生 Clawd |
+| 资源处理 | 原 PNG 转 WebP（无损优先），随 App 打入 `assets/pets/`，当前约 35 MB |
+| 入口 | 设置 → 偏好设置 → 桌宠 |
+| 权限门槛 | 必须授予系统「显示在其他应用上层」悬浮窗权限；未授权时开关不会直接开启，会先跳系统授权页 |
+| 前台服务 | `PetOverlayService`，`specialUse` 前台服务，带常驻通知；关闭开关即停止，不留常驻服务 |
+
+### 悬浮与交互
+
+| 能力 | 说明 |
+|---|---|
+| 跨应用显示 | `TYPE_APPLICATION_OVERLAY` 悬浮窗，切到视频等其他应用仍显示；可拖动，位置持久化 |
+| 点击表情 | 点宠物播放素材包自己的点击动画：龙娘 `poke-wave/tickle-shy`，白龙 `tapLeft/tapRight/tapDesk`，薰衣草龙 `tapleft`，Clawd `hello/coffee` 等 |
+| 拿起动画 | 按住时播放素材包自带的 `drag` / `react-drag` / `carry-throw-*` 动画，同时轻微放大、阴影和倾斜；松手原地恢复，不向下坠落、不做物理吸附 |
+| 大小调节 | 小 70% / 标准 100% / 大 140% / 自定义 40%–300%；标准高度 100dp，设置页带实时预览 |
+| 状态显示 | AI 有生成任务时切到工作动画并显示「工作中」；任务全部结束显示完成动画和「完成」约 10 秒，再回待机 |
+
+### 已知限制
+
+- 只做悬浮窗内的视觉表现，不参与聊天生成、不响应系统通知。
+- 素材包目前随 APK 打包，没有导入外部 zip 的 UI；新增素材需要放进 `app/src/main/assets/pets/`。
+- 工作状态来自 `ChatService` 的会话任务表，当前只区分工作/完成，错误状态尚未单独上报。
+- 悬浮窗权限被撤销后需要重新授权；部分 OEM 可能还需要允许后台弹出界面/自启动。
+- 4 套素材使 APK 体积增加约 35 MB；白龙单套约 23 MB。
+
+---
+
+## 十七、构建与打包
+
+除了 GitHub Actions，本项目也可以在 **Termux / aarch64 真机**上本地打出 APK，适合改完代码直接装机验证。
+
+### 当前依赖
+
+- Kotlin `2.5.0`
+- Compose BOM `2026.12.00`
+- AGP `9.4.1`
+- 库模块 `compileSdk 37.2`，App `targetSdk 37`
+- `web-ui` 的 Gradle 构建需要 `pnpm`；本地没有 pnpm 时可先在 `web-ui/` 执行 `npm run build`，会把静态资源复制到 `web/src/main/resources/static`
+
+### 上游 3.4.0 同步
+
+已同步：
+
+- P0：落单代理字符修复、发布版 logcat 隐私、提示词导入闪退、Custom JS 编辑卡死、音量键翻页、Web LaTeX、选择手柄、翻译目标语言
+- P1：Sean AI、小力孩文游AI、钠API、MIMO 余额、happywan 视频与图标、Codex 0.174.0、依赖升级、compileSdk 37.2
+- 版本号已同步为 `3.4.0`（versionCode 202）
+
+未合：
+
+- IM 模式首页与会话预览数据库迁移（需要单独的 37→38 迁移）
+- 用量详情底部 Sheet（与现有上下文卡片重叠）
+- 思考链文本样式、默认隐藏模型图标/名称、左滑对话地图、无障碍文案
+- 按需求保留 AiHubMix、随想AI网关，未应用官方两个移除提交
+
+### Termux 打包
+
+```bash
+pkg upgrade -y
+pkg install -y openjdk-17 aapt2 clang nodejs git
+export JAVA_HOME=$PREFIX/lib/jvm/java-17-openjdk
+```
+
+关键点：
+
+- 必须装 `openjdk-17` 全量包，不能只装 JRE，否则 Gradle 报缺少 `JAVA_COMPILER`
+- 先 `pkg upgrade -y` 再装 `aapt2`，否则可能缺 protobuf/absl 符号
+- Termux 没有 `/usr/bin/env`，`gradlew` / `sdkmanager` 要显式用 `sh` 启动
+- Google 的 `aapt2` 只有 x86_64，ARM 上要覆盖为 Termux 的 aarch64 版：
+
+```properties
+android.aapt2FromMavenOverride=/data/data/com.termux/files/usr/bin/aapt2
+```
+
+- Android SDK 只装 `platforms;android-37.0` 这类 platform；`platform-tools`、`build-tools` 里的二进制是 x86_64，不需要
+- 编译命令：
+
+```bash
+sh gradlew :app:assembleGithubDebug --no-daemon \
+  -Dorg.gradle.jvmargs="-Xmx4g" --console=plain
+```
+
+- 有 native 模块时，NDK 的 clang/cmake 也是 x86_64，不能直接跑；临时关闭 `externalNativeBuild`，用 Termux clang 按 `aarch64-linux-android26` 预编译 `.so`，放进 `src/main/jniLibs/arm64-v8a/` 再打包。这些本地改动不要提交，CI 仍用真 NDK
+- `web-ui` 这类 Gradle Exec 任务如果调用 `pnpm`，先在 Termux 里 `npm i -g pnpm` 并手动构建一次前端资源
+- 参考耗时：依赖已下载后约 11 分钟；首次配置 + 下载约 20–30 分钟
+
+产物：
+
+```text
+app/build/outputs/apk/github/debug/*arm64*.apk
+```
+
+Termux 打包用于本地快速验证；正式发布仍走 GitHub Actions。
+
+---
+
+## 总结
+
+| 维度 | 数量 |
+|---|---|
+| 上游原生工具 | ~30 |
+| 本仓库新增工具 | 88 |
+| 内置技能 | 0（已清空，走用户自建） |
+| 设置页（含详情页） | 32 |
+| 相对 3.4.0 基线的自有提交 | 304 |
+| 官方 3.4.0 同步状态 | P0/P1 已同步；P2（IM 模式、用量 Sheet、无障碍等）未合 |
+| Kotlin 代码行 | 231,776 |
