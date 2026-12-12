@@ -81,6 +81,8 @@ fun SettingVirtualScreenPage() {
     var frame by remember { mutableStateOf<Bitmap?>(null) }
     var widthText by rememberSaveable { mutableStateOf("720") }
     var heightText by rememberSaveable { mutableStateOf("1280") }
+    var fpsText by rememberSaveable { mutableStateOf("15") }
+    var qualityText by rememberSaveable { mutableStateOf("80") }
     var mirror by rememberSaveable { mutableStateOf(false) }
     var packageInput by rememberSaveable { mutableStateOf("") }
     var launchMessage by remember { mutableStateOf<String?>(null) }
@@ -170,6 +172,28 @@ fun SettingVirtualScreenPage() {
                         modifier = Modifier.weight(1f),
                     )
                 }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = fpsText,
+                        onValueChange = { fpsText = it.filter { c -> c.isDigit() } },
+                        label = { Text(stringResource(R.string.setting_virtual_screen_fps)) },
+                        supportingText = {
+                            Text(stringResource(R.string.setting_virtual_screen_fps_hint))
+                        },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                    OutlinedTextField(
+                        value = qualityText,
+                        onValueChange = { qualityText = it.filter { c -> c.isDigit() } },
+                        label = { Text(stringResource(R.string.setting_virtual_screen_quality)) },
+                        supportingText = {
+                            Text(stringResource(R.string.setting_virtual_screen_quality_hint))
+                        },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -197,6 +221,8 @@ fun SettingVirtualScreenPage() {
                                 width = widthText.toIntOrNull()?.coerceIn(240, 2160) ?: 720,
                                 height = heightText.toIntOrNull()?.coerceIn(240, 2160) ?: 1280,
                                 mirror = mirror,
+                                fps = fpsText.toIntOrNull()?.coerceIn(1, 60) ?: 15,
+                                quality = qualityText.toIntOrNull()?.coerceIn(10, 100) ?: 80,
                             )
                             busy = false
                         }

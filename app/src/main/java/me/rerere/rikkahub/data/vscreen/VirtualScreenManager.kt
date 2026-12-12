@@ -36,6 +36,8 @@ object VirtualScreenManager {
         val width: Int = 0,
         val height: Int = 0,
         val mirror: Boolean = false,
+        val fps: Int = 15,
+        val quality: Int = 80,
         val displayId: Int = -1,
         val error: String? = null,
     )
@@ -60,6 +62,8 @@ object VirtualScreenManager {
     private const val KEY_WIDTH = "width"
     private const val KEY_HEIGHT = "height"
     private const val KEY_MIRROR = "mirror"
+    private const val KEY_FPS = "fps"
+    private const val KEY_QUALITY = "quality"
     private const val KEY_DISPLAY = "display_id"
     private const val KEY_WAS_RUNNING = "was_running"
     private const val KEY_PACKAGE = "launched_package"
@@ -72,6 +76,8 @@ object VirtualScreenManager {
             .putInt(KEY_WIDTH, state.width)
             .putInt(KEY_HEIGHT, state.height)
             .putBoolean(KEY_MIRROR, state.mirror)
+            .putInt(KEY_FPS, state.fps)
+            .putInt(KEY_QUALITY, state.quality)
             .putInt(KEY_DISPLAY, state.displayId)
             .apply()
     }
@@ -106,6 +112,8 @@ object VirtualScreenManager {
         val width = prefs.getInt(KEY_WIDTH, 720)
         val height = prefs.getInt(KEY_HEIGHT, 1280)
         val mirror = prefs.getBoolean(KEY_MIRROR, false)
+        val fps = prefs.getInt(KEY_FPS, 15).coerceIn(1, 60)
+        val quality = prefs.getInt(KEY_QUALITY, 80).coerceIn(10, 100)
         val port = prefs.getInt(KEY_PORT, 0)
 
         if (port != 0 && ping(port)) {
@@ -116,6 +124,8 @@ object VirtualScreenManager {
                 width = width,
                 height = height,
                 mirror = mirror,
+                fps = fps,
+                quality = quality,
                 displayId = displayId,
             )
             Log.i(TAG, "restored live virtual screen on port $port (display=$displayId)")
@@ -125,7 +135,7 @@ object VirtualScreenManager {
 
         // 进程没了，按记录重新拉起来
         Log.i(TAG, "helper gone, restarting with ${width}x$height mirror=$mirror")
-        val ok = start(context, width, height, mirror = mirror)
+        val ok = start(context, width, height, mirror = mirror, fps = fps, quality = quality)
         if (!ok) {
             clearPersisted(context)
             return@withContext false
@@ -161,6 +171,8 @@ object VirtualScreenManager {
         height: Int = 1280,
         dpi: Int = 320,
         mirror: Boolean = false,
+        fps: Int = 15,
+        quality: Int = 80,
     ): Boolean = withContext(Dispatchers.IO) {
         if (_state.value.running) return@withContext true
         appContext = context.applicationContext
@@ -190,6 +202,8 @@ object VirtualScreenManager {
             append(" --height ").append(height)
             append(" --dpi ").append(dpi)
             append(" --mirror ").append(mirror)
+            append(" --fps ").append(fps.coerceIn(1, 60))
+            append(" --quality ").append(quality.coerceIn(10, 100))
             // helper 靠这个包名做「宿主还活着吗」的看门狗：App 被划掉就自杀
             append(" --package ").append(context.packageName)
             append(" < /dev/null > /data/local/tmp/rikkahub-vscreen.log 2>&1 &")
@@ -216,9 +230,11 @@ object VirtualScreenManager {
                     width = width,
                     height = height,
                     mirror = mirror,
+                    fps = fps.coerceIn(1, 60),
+                    quality = quality.coerceIn(10, 100),
                     displayId = displayId,
                 )
-                Log.i(TAG, "virtual screen ready on port $port (${width}x$height, mirror=$mirror, display=$displayId)")
+                Log.i(TAG, "virtual screen ready on port $port (${width}x$height, mirror=$mirror, fps=$fps, quality=$quality, display=$displayId)")
                 // 记下来：App 进程被系统回收之后靠它把状态认回来
                 persist(
                     context,
@@ -228,6 +244,8 @@ object VirtualScreenManager {
                         width = width,
                         height = height,
                         mirror = mirror,
+                        fps = fps.coerceIn(1, 60),
+                        quality = quality.coerceIn(10, 100),
                         displayId = displayId,
                     ),
                 )
@@ -341,7 +359,15 @@ object VirtualScreenManager {
         val act = prefs.getString(KEY_ACTIVITY, null)
         Log.w(TAG, "no frame 3x in a row on display ${state.displayId}, rebuilding")
         stop(ctx)
-        if (start(ctx, state.width, state.height, mirror = state.mirror) && pkg != null) {
+        if (start(
+                ctx,
+                state.width,
+                state.height,
+                mirror = state.mirror,
+                fps = state.fps,
+                quality = state.quality,
+            ) && pkg != null
+        ) {
             val result = launchApp(ctx, pkg, act)
             Log.i(TAG, "after rebuild, relaunch $pkg -> ${result.ok}")
         }

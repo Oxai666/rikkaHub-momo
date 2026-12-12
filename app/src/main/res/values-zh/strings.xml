@@ -2649,4 +2649,9 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
 
   <string name="workspace_detail_skill_access_blocked">禁止工作区查看技能</string>
   <string name="workspace_detail_skill_access_blocked_desc">开启后，工作区文件工具和命令不能读取或修改 /skills、/builtin_skills。关闭后 AI 可以通过工作区查看技能文件。</string>
+
+  <string name="setting_virtual_screen_fps">帧率</string>
+  <string name="setting_virtual_screen_fps_hint">1–60，越高越流畅</string>
+  <string name="setting_virtual_screen_quality">码率 / 画质</string>
+  <string name="setting_virtual_screen_quality_hint">10–100，越高越清晰、数据量越大</string>
 </resources>

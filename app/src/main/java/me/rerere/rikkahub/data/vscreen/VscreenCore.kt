@@ -52,6 +52,8 @@ object VscreenCore {
             val dpi = opts["dpi"]?.toIntOrNull() ?: 320
             val port = opts["port"]?.toIntOrNull() ?: 8765
             val mirror = opts["mirror"]?.toBooleanStrictOrNull() ?: false
+            val fps = (opts["fps"]?.toIntOrNull() ?: 15).coerceIn(1, 60)
+            val quality = (opts["quality"]?.toIntOrNull() ?: 80).coerceIn(10, 100)
             val hostPackage = opts["package"].orEmpty()
 
             // 主 Looper 必须先建：ActivityThread 构造时就会创建 Handler，
@@ -84,7 +86,7 @@ object VscreenCore {
             // ActivityThread 的 handler 需要主线程在 loop，否则 DisplayManager
             // 的回调可能永远不投递。
             Thread {
-                serve(server, reader, width, height, virtualDisplay, displayId)
+                serve(server, reader, width, height, virtualDisplay, displayId, fps, quality)
                 // serve 只在 quit / 连接异常时返回；主线程还卡在 Looper.loop()，
                 // 所以直接结束整个进程，别让僵尸进程留在后台。
                 kotlin.system.exitProcess(0)
@@ -126,6 +128,8 @@ object VscreenCore {
         height: Int,
         display: VirtualDisplay,
         displayId: Int,
+        fps: Int,
+        quality: Int,
     ) {
         // 每个连接一个线程。
         // 串行处理的话，小窗的 stream 长连接会把服务端占死，
@@ -137,7 +141,7 @@ object VscreenCore {
                 break
             }
             Thread {
-                runCatching { handleClient(socket, reader, width, height, displayId, display) }
+                runCatching { handleClient(socket, reader, width, height, displayId, display, fps, quality) }
             }.apply { isDaemon = true }.start()
         }
         runCatching { display.release() }
@@ -152,6 +156,8 @@ object VscreenCore {
         height: Int,
         displayId: Int,
         display: VirtualDisplay,
+        fps: Int,
+        quality: Int,
     ) {
         socket.use { client ->
             client.soTimeout = 30_000
@@ -176,6 +182,7 @@ object VscreenCore {
                         "OK {\"display_id\":$displayId,\"state\":$state," +
                             "\"width\":$width,\"height\":$height," +
                             "\"refresh\":$refresh," +
+                            "\"fps\":$fps,\"quality\":$quality," +
                             "\"surface_valid\":${display.surface?.isValid == true}}"
                     )
                 }
@@ -183,7 +190,7 @@ object VscreenCore {
                     "OK {\"display_id\":$displayId,\"width\":$width,\"height\":$height}"
                 )
                 command == "shot" -> {
-                    val fresh = captureJpeg(reader, width, height, display)
+                    val fresh = captureJpeg(reader, width, height, display, quality)
                     if (fresh != null) lastFrameJpeg = fresh
                     val jpeg = lastFrameJpeg
                     if (jpeg == null) {
@@ -197,7 +204,7 @@ object VscreenCore {
                 command == "stream" -> {
                     sendLine("OK stream")
                     while (!stopping.get()) {
-                        val fresh = captureJpeg(reader, width, height, display)
+                        val fresh = captureJpeg(reader, width, height, display, quality)
                         if (fresh != null) lastFrameJpeg = fresh
                         val toSend = lastFrameJpeg
                         if (toSend != null) {
@@ -205,7 +212,7 @@ object VscreenCore {
                             out.write(toSend)
                             out.flush()
                         }
-                        Thread.sleep(66)
+                        Thread.sleep((1000L / fps.coerceAtLeast(1)).coerceAtLeast(16L))
                     }
                 }
                 command.startsWith("tap ") -> {
@@ -273,13 +280,14 @@ object VscreenCore {
         width: Int,
         height: Int,
         display: VirtualDisplay,
+        quality: Int,
     ): ByteArray? {
         // 这里**不做**「重绑 surface」的抢救。
         // setSurface(null) 会让 SurfaceFlinger 丢掉已有的 buffer，而且不保证
         // 会重新触发合成 —— 实测反而会把本来还活着的输出弄死，
         // 表现就是 AI 遇到的「返回之后一直 no frame yet，必须重建才好」。
         // 拿不到就是拿不到，交给 App 侧判断要不要重建整块 display。
-        return tryAcquire(reader, width, height, 1_500)
+        return tryAcquire(reader, width, height, 1_500, quality)
     }
 
     private fun tryAcquire(
@@ -287,6 +295,7 @@ object VscreenCore {
         width: Int,
         height: Int,
         timeoutMs: Long,
+        quality: Int,
     ): ByteArray? {
         var image: android.media.Image? = null
         val deadline = System.currentTimeMillis() + timeoutMs
@@ -316,7 +325,7 @@ object VscreenCore {
                 bitmap.copyPixelsFromBuffer(java.nio.ByteBuffer.wrap(target))
             }
             val bytes = ByteArrayOutputStream()
-            bitmap.compress(Bitmap.CompressFormat.JPEG, 80, bytes)
+            bitmap.compress(Bitmap.CompressFormat.JPEG, quality.coerceIn(10, 100), bytes)
             bitmap.recycle()
             bytes.toByteArray()
         } catch (_: Throwable) {

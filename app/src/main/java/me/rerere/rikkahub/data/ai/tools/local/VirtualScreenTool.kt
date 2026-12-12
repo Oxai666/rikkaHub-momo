@@ -99,6 +99,14 @@ fun virtualScreenTool(context: Context): Tool = Tool(
                     put("type", "boolean")
                     put("description", "true mirrors the phone's own screen instead of creating an empty display. Default false.")
                 })
+                put("fps", buildJsonObject {
+                    put("type", "integer")
+                    put("description", "Stream frame rate, 1..60. Default 15. Higher is smoother but uses more CPU.")
+                })
+                put("quality", buildJsonObject {
+                    put("type", "integer")
+                    put("description", "JPEG bitrate/quality, 10..100. Default 80. Higher is clearer and larger.")
+                })
             },
             required = listOf("action")
         )
@@ -108,12 +116,21 @@ fun virtualScreenTool(context: Context): Tool = Tool(
         val width = input.jsonObject["width"]?.jsonPrimitive?.intOrNull ?: 720
         val height = input.jsonObject["height"]?.jsonPrimitive?.intOrNull ?: 1280
         val mirror = input.jsonObject["mirror"]?.jsonPrimitive?.booleanOrNull ?: false
+        val fps = input.jsonObject["fps"]?.jsonPrimitive?.intOrNull?.coerceIn(1, 60) ?: 15
+        val quality = input.jsonObject["quality"]?.jsonPrimitive?.intOrNull?.coerceIn(10, 100) ?: 80
         val packageName = input.jsonObject["package"]?.jsonPrimitive?.contentOrNull
         val activity = input.jsonObject["activity"]?.jsonPrimitive?.contentOrNull
 
         when (action) {
             "start" -> {
-                val ok = VirtualScreenManager.start(context, width, height, mirror = mirror)
+                val ok = VirtualScreenManager.start(
+                    context = context,
+                    width = width,
+                    height = height,
+                    mirror = mirror,
+                    fps = fps,
+                    quality = quality,
+                )
                 val now = VirtualScreenManager.state.value
                 listOf(
                     UIMessagePart.Text(
@@ -125,6 +142,8 @@ fun virtualScreenTool(context: Context): Tool = Tool(
                             put("width", now.width)
                             put("height", now.height)
                             put("mirror", now.mirror)
+                            put("fps", now.fps)
+                            put("quality", now.quality)
                             now.error?.let { put("error", it) }
                             if (ok) {
                                 put(
