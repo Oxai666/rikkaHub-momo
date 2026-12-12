@@ -117,8 +117,13 @@ jobs:
         run: |
           mkdir -p dist
           cp app/build/outputs/apk/github/release/*-arm64-v8a-release.apk "dist/rikkahub-${VERSION}-arm64-v8a.apk"
-          cp app/build/outputs/mapping/githubRelease/mapping.txt "dist/mapping-${VERSION}.txt"
-          (cd dist && zip -j "mapping-${VERSION}.zip" "mapping-${VERSION}.txt" && rm "mapping-${VERSION}.txt")
+          # release 没开 R8 就不会产出 mapping，按存在与否处理，免得发版挂在这步
+          if [ -f app/build/outputs/mapping/githubRelease/mapping.txt ]; then
+            cp app/build/outputs/mapping/githubRelease/mapping.txt "dist/mapping-${VERSION}.txt"
+            (cd dist && zip -j "mapping-${VERSION}.zip" "mapping-${VERSION}.txt" && rm "mapping-${VERSION}.txt")
+          else
+            echo "没有 mapping.txt —— R8 未开启，跳过"
+          fi
           ls -l dist
 
       # 建草稿 Release，填好更新日志后在 GitHub 上手动发布

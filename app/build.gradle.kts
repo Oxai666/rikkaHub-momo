@@ -26,8 +26,8 @@ android {
         applicationId = "me.rerere.rikkahub"
         minSdk = 26
         targetSdk = 37
-        versionCode = 202
-        versionName = "3.4.0"
+        versionCode = 203
+        versionName = "3.4.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -85,8 +85,10 @@ android {
             } else {
                 signingConfigs.getByName("debug")
             }
+            // 不开 R8：混淆之后类名方法名全变成 a/b/c，崩溃堆栈不配 mapping 谁都读不懂。
+            // 代价是包变大、没有类内联与成员裁剪，Compose 走未优化路径。
             optimization {
-                enable = true
+                enable = false
             }
             buildConfigField("String", "VERSION_NAME", "\"${android.defaultConfig.versionName}\"")
             buildConfigField("String", "VERSION_CODE", "\"${android.defaultConfig.versionCode}\"")
