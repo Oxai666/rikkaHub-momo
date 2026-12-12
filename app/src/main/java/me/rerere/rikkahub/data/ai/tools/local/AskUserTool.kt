@@ -73,6 +73,12 @@ internal fun buildAskUserTool(): Tool = Tool(
     },
     needsApproval = { true },
     execute = {
-        error("ask_user tool should be handled by HITL flow")
+        // 正常路径下 AgentLoop 会把 ask_user 停在 Pending，等 UI 的答案；
+        // 这里只是兜底，避免任何绕过审批的路径直接抛异常。
+        listOf(
+            me.rerere.ai.ui.UIMessagePart.Text(
+                "ask_user must be answered by the user in the chat UI; no answer was submitted."
+            )
+        )
     }
 )

@@ -8,6 +8,7 @@ import me.rerere.ai.provider.BuiltInTools
 import me.rerere.ai.provider.Model
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.data.ai.mcp.McpManager
+import me.rerere.rikkahub.data.ai.tools.local.ASK_USER_TOOL_NAME
 import me.rerere.rikkahub.data.ai.tools.local.LocalTools
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.files.FileFolders
@@ -183,11 +184,22 @@ class ChatToolFactory(
         // 走的是 markBrowserHeadless()，不会进这个集合。
         val headlessAutoApprove =
             me.rerere.rikkahub.data.ai.tools.HeadlessConversations.shouldAutoApprove(conversationId)
-        val gated = scoped.map { tool ->
+        // ask_user 需要活人回答，不能被 YOLO、永久允许或 headless 自动审批绕过。
+        // headless 没有 UI，直接不提供这个工具，避免它变成一条永远等不到回答的 Pending。
+        val effectiveTools = if (headlessAutoApprove) {
+            scoped.filterNot { it.name == ASK_USER_TOOL_NAME }
+        } else {
+            scoped
+        }
+        val gated = effectiveTools.map { tool ->
             val base = tool.needsApproval
+            val alwaysRequiresUser = tool.name == ASK_USER_TOOL_NAME
             tool.copy(
                 needsApproval = { input ->
-                    base(input) && !autoApprove && !headlessAutoApprove && tool.name !in granted
+                    base(input) && (
+                        alwaysRequiresUser ||
+                            (!autoApprove && !headlessAutoApprove && tool.name !in granted)
+                        )
                 }
             )
         }
