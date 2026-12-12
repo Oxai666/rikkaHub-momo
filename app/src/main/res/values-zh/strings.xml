@@ -2654,4 +2654,5 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="setting_virtual_screen_fps_hint">1–60，越高越流畅</string>
   <string name="setting_virtual_screen_quality">码率 / 画质</string>
   <string name="setting_virtual_screen_quality_hint">10–100，越高越清晰、数据量越大</string>
+  <string name="context_meter_other">其他工具 / 未归类</string>
 </resources>

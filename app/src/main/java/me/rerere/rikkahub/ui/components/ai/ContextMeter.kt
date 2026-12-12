@@ -60,10 +60,12 @@ data class ContextBreakdown(
     val subAgents: Int = 0,
     val summary: Int = 0,
     val conversation: Int = 0,
+    /** 实际 usage 与字符估算之间的差额：工作区工具、tokenizer 差异等未单项归因的部分。 */
+    val other: Int = 0,
 ) {
     val total: Int
         get() = systemPrompt + toolDefinitions + rules + skills + mcp +
-            subAgents + summary + conversation
+            subAgents + summary + conversation + other
 }
 
 data class ContextUsage(
@@ -177,7 +179,7 @@ fun buildContextUsage(
         }
     }
 
-    val breakdown = ContextBreakdown(
+    val estimatedBreakdown = ContextBreakdown(
         systemPrompt = systemTokens,
         toolDefinitions = toolDefinitionTokens,
         rules = rulesTokens,
@@ -187,6 +189,9 @@ fun buildContextUsage(
         summary = summaryTokens,
         conversation = conversationTokens,
     )
+    // 分类是字符估算，和实际 usage 会有差额；把差额明确归类，保证卡片分类加起来等于实际已用。
+    val otherTokens = (actualUsed - estimatedBreakdown.total).coerceAtLeast(0)
+    val breakdown = estimatedBreakdown.copy(other = otherTokens)
     // 顶栏优先显示最后一次请求的真实 usage；只有还没拿到真实值时才退回字符估算。
     // 分类明细仍然是估算，用户能看到底部“估算”标记。
     val used = if (actualUsed > 0) actualUsed else breakdown.total
@@ -282,6 +287,7 @@ fun ContextUsageOverlay(
         Color(0xFFB39DDB),
         Color(0xFFFF8A80),
         Color(0xFF90A4AE),
+        Color(0xFFFFAB91),
     )
     val categories = listOf(
         Category(stringResource(R.string.context_meter_system_prompt), usage.breakdown.systemPrompt, palette[0]),
@@ -292,6 +298,7 @@ fun ContextUsageOverlay(
         Category(stringResource(R.string.context_meter_subagents), usage.breakdown.subAgents, palette[5]),
         Category(stringResource(R.string.context_meter_summary), usage.breakdown.summary, palette[6]),
         Category(stringResource(R.string.context_meter_conversation), usage.breakdown.conversation, palette[7]),
+        Category(stringResource(R.string.context_meter_other), usage.breakdown.other, palette[8]),
     )
     val trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
 
