@@ -54,6 +54,8 @@ import kotlin.math.roundToInt
 data class ContextBreakdown(
     val systemPrompt: Int = 0,
     val toolDefinitions: Int = 0,
+    /** 估算的工具数量，只用于 UI 说明，不参与 token 求和。 */
+    val toolCount: Int = 0,
     val rules: Int = 0,
     val skills: Int = 0,
     val mcp: Int = 0,
@@ -129,9 +131,40 @@ fun buildContextUsage(
     }
     val rulesTokens = estimateTokens(rulesText)
 
-    val builtInTools = if (pureMode) 0 else 4 * 120
-    val localToolTokens = if (pureMode) 10 * 120 else (assistant?.localTools?.size ?: 0) * 120
-    val toolDefinitionTokens = builtInTools + localToolTokens
+    // 工具定义不能只按“4 个内置 + 本地开关数量 × 120”估算：
+    // plan/goal、记忆、搜索、工作区、技能和 MCP 都是实际会进入请求的工具。
+    // 这里按工具数量和粗略 schema 体积估算，工作区工具的描述/schema 更长，单独给更高权重。
+    var toolCount = 0
+    var toolDefinitionTokens = 0
+    fun addToolDefinitions(count: Int, tokensEach: Int) {
+        if (count <= 0) return
+        toolCount += count
+        toolDefinitionTokens += count * tokensEach
+    }
+    if (!pureMode) {
+        // update_plan + get_goal / create_goal / update_goal 常驻
+        addToolDefinitions(4, 180)
+        if (assistant?.enableMemory == true) addToolDefinitions(6, 180)
+        if (model != null && assistant != null &&
+            me.rerere.rikkahub.data.ai.tools.shouldUseExternalWebSearch(assistant, model)
+        ) {
+            addToolDefinitions(2, 180)
+        }
+        if (assistant?.localTools?.contains(LocalToolOption.WebFetch) == true &&
+            settings.enableWebFetchTools
+        ) {
+            addToolDefinitions(2, 180)
+        }
+        val hasWorkspace = conversation.workspaceIdOverride != null || assistant?.workspaceId != null
+        if (hasWorkspace) addToolDefinitions(6, 240)
+        val localTools = assistant?.localTools.orEmpty()
+        addToolDefinitions(localTools.size, 180)
+        if (localTools.contains(LocalToolOption.SubAgents)) addToolDefinitions(3, 180)
+        if (localTools.contains(LocalToolOption.Workflows)) addToolDefinitions(7, 180)
+        if (localTools.contains(LocalToolOption.SkillAuthoring)) addToolDefinitions(3, 180)
+        addToolDefinitions(assistant?.mcpServers?.size ?: 0, 120)
+        if (assistant?.enabledSkills?.isNotEmpty() == true) addToolDefinitions(1, 180)
+    }
     val mcpTokens = if (pureMode) 0 else (assistant?.mcpServers?.size ?: 0) * 80
     val skillTokens = if (pureMode) 0 else
         assistant?.enabledSkills.orEmpty().sumOf { it.length + 160 }
@@ -182,6 +215,7 @@ fun buildContextUsage(
     val estimatedBreakdown = ContextBreakdown(
         systemPrompt = systemTokens,
         toolDefinitions = toolDefinitionTokens,
+        toolCount = toolCount,
         rules = rulesTokens,
         skills = skillTokens,
         mcp = mcpTokens,
@@ -291,7 +325,15 @@ fun ContextUsageOverlay(
     )
     val categories = listOf(
         Category(stringResource(R.string.context_meter_system_prompt), usage.breakdown.systemPrompt, palette[0]),
-        Category(stringResource(R.string.context_meter_tool_definitions), usage.breakdown.toolDefinitions, palette[1]),
+        Category(
+            stringResource(
+                if (usage.breakdown.toolCount > 0) R.string.context_meter_tool_definitions_count
+                else R.string.context_meter_tool_definitions,
+                usage.breakdown.toolCount,
+            ),
+            usage.breakdown.toolDefinitions,
+            palette[1],
+        ),
         Category(stringResource(R.string.context_meter_rules), usage.breakdown.rules, palette[2]),
         Category(stringResource(R.string.context_meter_skills), usage.breakdown.skills, palette[3]),
         Category(stringResource(R.string.context_meter_mcp), usage.breakdown.mcp, palette[4]),

@@ -2653,4 +2653,5 @@
   <string name="setting_virtual_screen_quality">Bitrate / quality</string>
   <string name="setting_virtual_screen_quality_hint">10–100; higher is clearer and larger</string>
   <string name="context_meter_other">Other tools / unclassified</string>
+  <string name="context_meter_tool_definitions_count">Tool definitions (%1$d)</string>
 </resources>
