@@ -1,6 +1,7 @@
 package me.rerere.rikkahub.data.model
 
 import me.rerere.ai.ui.ToolApprovalState
+import me.rerere.rikkahub.data.ai.tools.local.ASK_USER_TOOL_NAME
 import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.ai.ui.finishPendingTools
@@ -71,7 +72,17 @@ internal fun Conversation.withNodeFavorite(nodeId: Uuid, favorite: Boolean): Con
 internal fun Conversation.withToolApproval(toolCallId: String, approvalState: ToolApprovalState): Conversation? {
     if (currentMessages.none { message ->
             message.getTools().any { it.toolCallId == toolCallId && it.isPending }
-        }) {
+        } &&
+        currentMessages.none { message ->
+            message.getTools().any { tool ->
+                tool.toolCallId == toolCallId &&
+                    tool.toolName == ASK_USER_TOOL_NAME &&
+                    !tool.isExecuted &&
+                    tool.approvalState !is ToolApprovalState.Answered &&
+                    tool.approvalState !is ToolApprovalState.Denied
+            }
+        }
+    ) {
         return null
     }
     return copy(

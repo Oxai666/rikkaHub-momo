@@ -414,7 +414,11 @@ private fun ChainOfThoughtScope.AskUserToolStep(
     loading: Boolean,
     onToolAnswer: ((toolCallId: String, answer: String) -> Unit)?,
 ) {
-    val isPending = tool.isPending
+    // ask_user 可能在工具表缺失/未走审批时保持 Auto，但只要还没执行、没回答，
+    // 就必须把问题表单显示出来，不能等 Pending。
+    val isWaitingForAnswer = !tool.isExecuted &&
+        tool.approvalState !is ToolApprovalState.Answered &&
+        tool.approvalState !is ToolApprovalState.Denied
     val isAnswered = tool.approvalState is ToolApprovalState.Answered
     val arguments = tool.inputAsJson()
 
@@ -483,7 +487,7 @@ private fun ChainOfThoughtScope.AskUserToolStep(
                             color = MaterialTheme.colorScheme.onSurface,
                         )
 
-                        if (isPending && onToolAnswer != null) {
+                        if (isWaitingForAnswer && onToolAnswer != null) {
                             if (q.options.isNotEmpty()) {
                                 FlowRow(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -547,7 +551,7 @@ private fun ChainOfThoughtScope.AskUserToolStep(
                 }
 
                 // Submit button
-                if (isPending && onToolAnswer != null) {
+                if (isWaitingForAnswer && onToolAnswer != null) {
                     FilledTonalButton(
                         onClick = {
                             val answerPayload = buildJsonObject {
