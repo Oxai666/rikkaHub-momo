@@ -18,35 +18,44 @@ data class CustomTheme(
     val primaryColorArgb: Long = 0xFF6750A4,
     val secondaryColorArgb: Long? = null,
     val tertiaryColorArgb: Long? = null,
+    /** 取色风格：TONAL_SPOT / VIBRANT / EXPRESSIVE 等，空或认不出就按 TONAL_SPOT */
+    val paletteStyle: String = "TONAL_SPOT",
+    /** 色彩规范：M3E_2025 或 MD3_2021 */
+    val colorSpec: String = "M3E_2025",
 ) {
     fun generateColorScheme(dark: Boolean): ColorScheme {
         val sourceHct = Hct.fromInt(primaryColorArgb.toInt())
-        val specVersion = ColorSpec.SpecVersion.SPEC_2025
+        val specVersion = if (colorSpec.equals("MD3_2021", ignoreCase = true)) {
+            ColorSpec.SpecVersion.SPEC_2021
+        } else {
+            ColorSpec.SpecVersion.SPEC_2025
+        }
+        val variant = runCatching { Variant.valueOf(paletteStyle.uppercase()) }.getOrDefault(Variant.TONAL_SPOT)
         val platform = DynamicScheme.DEFAULT_PLATFORM
         val contrastLevel = 0.0
-        val colorSpec = ColorSpecs.get(specVersion)
+        val spec = ColorSpecs.get(specVersion)
 
-        val primaryPalette = colorSpec.getPrimaryPalette(
-            Variant.TONAL_SPOT, sourceHct, dark, platform, contrastLevel,
+        val primaryPalette = spec.getPrimaryPalette(
+            variant, sourceHct, dark, platform, contrastLevel,
         )
         val secondaryPalette = if (secondaryColorArgb != null) {
             TonalPalette.fromInt(secondaryColorArgb.toInt())
         } else {
-            colorSpec.getSecondaryPalette(
-                Variant.TONAL_SPOT, sourceHct, dark, platform, contrastLevel,
+            spec.getSecondaryPalette(
+                variant, sourceHct, dark, platform, contrastLevel,
             )
         }
         val tertiaryPalette = if (tertiaryColorArgb != null) {
             TonalPalette.fromInt(tertiaryColorArgb.toInt())
         } else {
-            colorSpec.getTertiaryPalette(
-                Variant.TONAL_SPOT, sourceHct, dark, platform, contrastLevel,
+            spec.getTertiaryPalette(
+                variant, sourceHct, dark, platform, contrastLevel,
             )
         }
 
         val scheme = DynamicScheme(
             sourceHct,
-            Variant.TONAL_SPOT,
+            variant,
             dark,
             contrastLevel,
             platform,
@@ -54,14 +63,14 @@ data class CustomTheme(
             primaryPalette,
             secondaryPalette,
             tertiaryPalette,
-            colorSpec.getNeutralPalette(
-                Variant.TONAL_SPOT, sourceHct, dark, platform, contrastLevel,
+            spec.getNeutralPalette(
+                variant, sourceHct, dark, platform, contrastLevel,
             ),
-            colorSpec.getNeutralVariantPalette(
-                Variant.TONAL_SPOT, sourceHct, dark, platform, contrastLevel,
+            spec.getNeutralVariantPalette(
+                variant, sourceHct, dark, platform, contrastLevel,
             ),
-            colorSpec.getErrorPalette(
-                Variant.TONAL_SPOT, sourceHct, dark, platform, contrastLevel,
+            spec.getErrorPalette(
+                variant, sourceHct, dark, platform, contrastLevel,
             ),
         )
         return scheme.toColorScheme()

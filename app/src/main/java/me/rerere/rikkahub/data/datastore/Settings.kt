@@ -212,9 +212,12 @@ data class DisplaySetting(
     val chatCustomFontName: String = "",
     /** 主题商店应用的壁纸：assistant 自己没设背景时兜底用（本地文件绝对路径） */
     val themeWallpaper: String = "",
-    val themeWallpaperOpacity: Float = 1f,
+    /** 壁纸主题里前景 surface 的不透明度：越小壁纸越明显 */
+    val themeWallpaperSurfaceOpacity: Float = 1f,
     val themeWallpaperDim: Float = 0f,
     val themeWallpaperBlur: Float = 0f,
+    /** 主题带来的界面字体（相对 filesDir 的路径） */
+    val themeFontPath: String = "",
     val enableVolumeKeyScroll: Boolean = false,
     val volumeKeyScrollRatio: Float = 1.0f,
     val conversationSortOrder: ConversationSortOrder = ConversationSortOrder.UPDATE_TIME,

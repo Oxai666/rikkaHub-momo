@@ -61,8 +61,9 @@ class ThemeApplier(
             previousFontFamily = display.chatFontFamily.name,
             previousFontPath = display.chatCustomFontPath,
             previousFontName = display.chatCustomFontName,
+            previousFontThemePath = display.themeFontPath,
             previousWallpaper = display.themeWallpaper,
-            previousWallpaperOpacity = display.themeWallpaperOpacity,
+            previousWallpaperOpacity = display.themeWallpaperSurfaceOpacity,
             previousWallpaperDim = display.themeWallpaperDim,
             previousWallpaperBlur = display.themeWallpaperBlur,
         )
@@ -73,6 +74,8 @@ class ThemeApplier(
                 id = Uuid.random().toString(),
                 name = theme.manifest.name.ifEmpty { theme.record.name.ifEmpty { "主题" } },
                 primaryColorArgb = argb.toLong() and 0xFFFFFFFFL,
+                paletteStyle = theme.manifest.colorStyle,
+                colorSpec = theme.manifest.colorStandard,
             )
             settingsStore.update { current ->
                 current.copy(
@@ -94,15 +97,19 @@ class ThemeApplier(
 
         if (ThemePart.FONT in parts) {
             val file = theme.fileFor(ThemeAsset.FONT) ?: throw ThemeStoreException("主题包缺少字体文件")
-            val target = File(fontsDir, "${ThemeStoreService.keyToFileName(theme.key)}-${file.replace(' ', '_')}")
+            val fileName = "${ThemeStoreService.keyToFileName(theme.key)}-${file.replace(' ', '_')}"
+            val target = File(fontsDir, fileName)
             withContext(Dispatchers.IO) {
                 File(theme.dir, file).copyTo(target, overwrite = true)
             }
+            // ChatFont / Typography 读的都是相对 filesDir 的路径
+            val relativePath = "theme-fonts/$fileName"
             settingsStore.update { current ->
                 current.copy(
                     displaySetting = current.displaySetting.copy(
+                        themeFontPath = relativePath,
                         chatFontFamily = ChatFontFamily.CUSTOM,
-                        chatCustomFontPath = target.absolutePath,
+                        chatCustomFontPath = relativePath,
                         chatCustomFontName = theme.manifest.name.ifEmpty { theme.record.name },
                     )
                 )
@@ -121,9 +128,6 @@ class ThemeApplier(
                 else -> false
             }
             val manifest = theme.manifest
-            // FinaSU 的 backgroundOpacity 是前景 surface 的不透明度（越大壁纸越被盖住），
-            // 我们这边它是壁纸图的 alpha，所以取反用。
-            val wallpaperAlpha = (1f - manifest.backgroundOpacity.coerceIn(0f, 1f))
             val dim = if (manifest.dualBackgroundDim) {
                 if (dark) manifest.backgroundNightDim else manifest.backgroundDayDim
             } else {
@@ -133,7 +137,8 @@ class ThemeApplier(
                 current.copy(
                     displaySetting = current.displaySetting.copy(
                         themeWallpaper = target.absolutePath,
-                        themeWallpaperOpacity = wallpaperAlpha,
+                        // FinaSU 的 backgroundOpacity 是前景 surface 的不透明度：越小壁纸越明显
+                        themeWallpaperSurfaceOpacity = manifest.backgroundOpacity.coerceIn(0f, 1f),
                         themeWallpaperDim = dim.coerceIn(0f, 1f),
                         themeWallpaperBlur = manifest.backgroundBlur.coerceIn(0f, 64f),
                     )
@@ -182,17 +187,23 @@ class ThemeApplier(
                         } else {
                             next.displaySetting.chatCustomFontName
                         },
+                        themeFontPath = if (ThemePart.FONT in
+                            parts) {
+                            record.previousThemeFontPath
+                        } else {
+                            next.displaySetting.themeFontPath
+                        },
                         themeWallpaper = if (ThemePart.WALLPAPER in
                             parts) {
                             record.previousWallpaper
                         } else {
                             next.displaySetting.themeWallpaper
                         },
-                        themeWallpaperOpacity = if (ThemePart.WALLPAPER in
+                        themeWallpaperSurfaceOpacity = if (ThemePart.WALLPAPER in
                             parts) {
                             record.previousWallpaperOpacity
                         } else {
-                            next.displaySetting.themeWallpaperOpacity
+                            next.displaySetting.themeWallpaperSurfaceOpacity
                         },
                         themeWallpaperDim = if (ThemePart.WALLPAPER in
                             parts) {

@@ -2,7 +2,10 @@ package me.rerere.rikkahub.ui.theme
 
 import android.os.Build
 import androidx.compose.foundation.LocalOverscrollFactory
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
@@ -16,11 +19,18 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
+import coil3.compose.AsyncImage
 import kotlinx.serialization.Serializable
+import me.rerere.rikkahub.data.datastore.DisplaySetting
+import java.io.File
 import me.rerere.rikkahub.ui.hooks.rememberAmoledDarkMode
 import me.rerere.rikkahub.ui.hooks.rememberCurrentColorMode
 import me.rerere.rikkahub.ui.hooks.rememberUserSettingsState
@@ -106,6 +116,30 @@ fun RikkahubTheme(
     }
     val extendColors = if (darkTheme) ExtendDarkColors else ExtendLightColors
 
+    // 主题商店的壁纸与字体：壁纸铺在整个应用底下，前景 surface 按主题给的不透明度变半透明
+    val themeDisplay = settings.displaySetting
+    val themeWallpaperActive = themeDisplay.themeWallpaper.isNotEmpty()
+    val surfaceAlpha = themeDisplay.themeWallpaperSurfaceOpacity.coerceIn(0f, 1f)
+    val compositedScheme = if (!themeWallpaperActive) {
+        colorSchemeConverted
+    } else {
+        colorSchemeConverted.copy(
+            background = colorSchemeConverted.background.copy(alpha = surfaceAlpha),
+            surface = colorSchemeConverted.surface.copy(alpha = surfaceAlpha),
+            surfaceDim = colorSchemeConverted.surfaceDim.copy(alpha = surfaceAlpha),
+            surfaceBright = colorSchemeConverted.surfaceBright.copy(alpha = surfaceAlpha),
+            surfaceContainerLowest = colorSchemeConverted.surfaceContainerLowest.copy(alpha = surfaceAlpha),
+            surfaceContainerLow = colorSchemeConverted.surfaceContainerLow.copy(alpha = surfaceAlpha),
+            surfaceContainer = colorSchemeConverted.surfaceContainer.copy(alpha = surfaceAlpha),
+            surfaceContainerHigh = colorSchemeConverted.surfaceContainerHigh.copy(alpha = surfaceAlpha),
+            surfaceContainerHighest = colorSchemeConverted.surfaceContainerHighest.copy(alpha = surfaceAlpha),
+        )
+    }
+    val themeFontFamily = rememberThemeFontFamily(themeDisplay.themeFontPath)
+    val typography = remember(themeFontFamily) {
+        if (themeFontFamily != null) createTypography(themeFontFamily) else Typography
+    }
+
     // 更新状态栏图标颜色
     val view = LocalView.current
     val activity = view.context.getActivity()
@@ -134,12 +168,20 @@ fun RikkahubTheme(
         LocalOverscrollFactory provides null,
     ) {
         MaterialExpressiveTheme(
-            colorScheme = colorSchemeConverted,
-            typography = Typography,
+            colorScheme = compositedScheme,
+            typography = typography,
             shapes = RikkaShapes,
-            content = content,
             motionScheme = MotionScheme.expressive()
-        )
+        ) {
+            if (themeWallpaperActive) {
+                Box(Modifier.fillMaxSize()) {
+                    ThemeWallpaperBackdrop(darkTheme, themeDisplay)
+                    content()
+                }
+            } else {
+                content()
+            }
+        }
     }
 }
 
@@ -147,3 +189,37 @@ val MaterialTheme.extendColors
     @Composable
     @ReadOnlyComposable
     get() = LocalExtendColors.current
+
+/** 主题壁纸的底层：底色 + 壁纸（模糊）+ 暗度遮罩。 */
+@Composable
+private fun ThemeWallpaperBackdrop(dark: Boolean, display: DisplaySetting) {
+    val base = if (dark) Color(0xFF000000) else Color(0xFFF7F7F9)
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(base)
+    ) {
+        AsyncImage(
+            model = File(display.themeWallpaper),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .fillMaxSize()
+                .then(
+                    if (display.themeWallpaperBlur > 0f && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        Modifier.blur(display.themeWallpaperBlur.coerceIn(0f, 64f).dp)
+                    } else {
+                        Modifier
+                    }
+                )
+        )
+        val dim = display.themeWallpaperDim.coerceIn(0f, 1f)
+        if (dim > 0f) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = dim))
+            )
+        }
+    }
+}

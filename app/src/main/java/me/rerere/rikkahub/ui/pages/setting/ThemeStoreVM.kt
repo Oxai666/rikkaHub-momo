@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.data.themestore.ActiveThemeRecord
 import me.rerere.rikkahub.data.themestore.InstalledTheme
 import me.rerere.rikkahub.data.themestore.StoreTheme
@@ -56,7 +57,10 @@ class ThemeStoreVM(
     private val context: Context,
     private val service: ThemeStoreService,
     private val applier: ThemeApplier,
+    private val settingsStore: SettingsStore,
 ) : ViewModel() {
+
+    val settings = settingsStore.settingsFlow
 
     private val _state = MutableStateFlow(ThemeStoreUiState(accessToken = service.accessToken))
     val state: StateFlow<ThemeStoreUiState> = _state.asStateFlow()
@@ -204,6 +208,28 @@ class ThemeStoreVM(
     }
 
     fun consumeMessage() = _state.update { it.copy(message = null) }
+
+    // ---- 主题调整（壁纸模糊 / 遮罩 / 界面不透明度）----
+
+    fun setWallpaperBlur(value: Float) {
+        viewModelScope.launch {
+            settingsStore.update { it.copy(displaySetting = it.displaySetting.copy(themeWallpaperBlur = value)) }
+        }
+    }
+
+    fun setWallpaperDim(value: Float) {
+        viewModelScope.launch {
+            settingsStore.update { it.copy(displaySetting = it.displaySetting.copy(themeWallpaperDim = value)) }
+        }
+    }
+
+    fun setWallpaperSurfaceOpacity(value: Float) {
+        viewModelScope.launch {
+            settingsStore.update {
+                it.copy(displaySetting = it.displaySetting.copy(themeWallpaperSurfaceOpacity = value))
+            }
+        }
+    }
 
     fun importFromFile(file: File) {
         viewModelScope.launch {

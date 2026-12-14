@@ -118,6 +118,7 @@ data class ActiveThemeRecord(
     val previousFontFamily: String = "",
     val previousFontPath: String = "",
     val previousFontName: String = "",
+    val previousThemeFontPath: String = "",
     val previousWallpaper: String = "",
     val previousWallpaperOpacity: Float = 1f,
     val previousWallpaperDim: Float = 0f,
@@ -154,6 +155,8 @@ data class ThemeManifest(
     @SerialName("isSoundEffectEnabled") val soundEffectEnabled: Boolean = false,
     @SerialName("appLanguage") val appLanguage: String? = null,
     @SerialName("homeLayoutStyle") val homeLayoutStyle: String = "circle",
+    @SerialName("colorStyle") val colorStyle: String = "TONAL_SPOT",
+    @SerialName("colorStandard") val colorStandard: String = "MD3_2021",
 )
 
 /** 主题包里能识别的资源（按 FinaSU 规范的基础名）。 */

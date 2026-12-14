@@ -6,8 +6,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import me.rerere.rikkahub.utils.JsonInstant
 import me.rerere.rikkahub.utils.JsonInstantPretty
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.File
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
@@ -88,7 +90,17 @@ class ThemeStoreService(private val context: Context) {
         var lastError: Exception? = null
         for ((index, url) in source.urls.withIndex()) {
             try {
-                val body = httpGet(url, source)
+                val body = try {
+                    httpGet(url, source)
+                } catch (e: ThemeCatalogParser.CatalogException) {
+                    if (e.unauthorized && source.kind == ThemeSourceKind.SUKISU) {
+                        accessToken = ""
+                        registerSukiDevice(url.substringBeforeLast('/'))
+                        httpGet(url, source)
+                    } else {
+                        throw e
+                    }
+                }
                 val list = ThemeCatalogParser.parse(source, body)
                 File(cacheDir, "${source.id}-$index.json").writeText(body)
                 return@withContext list
@@ -115,18 +127,19 @@ class ThemeStoreService(private val context: Context) {
 
     private fun httpGet(url: String, source: ThemeSource): String {
         val builder = Request.Builder().url(url).header("User-Agent", "RikkaHub-MoMo")
-        if (source.kind == ThemeSourceKind.SUKISU && accessToken.isNotEmpty()) {
-            builder.header("Authorization", "Bearer $accessToken")
+        if (source.kind == ThemeSourceKind.SUKISU) {
+            // SukiSU Nova 的目录接口要带这个头（c08：X-Requested-With: SukiSUThemeAdmin）
+            builder.header("X-Requested-With", "SukiSUThemeAdmin")
+            if (accessToken.isNotEmpty()) builder.header("Authorization", "Bearer $accessToken")
         }
         http.newCall(builder.build()).execute().use { response ->
             val body = response.body?.string().orEmpty()
             if (response.code == 401 || response.code == 403) {
-                val message = runCatching {
-                    JsonInstant.parseToJsonElement(body)
-                        .let { (it as? kotlinx.serialization.json.JsonObject)?.get("error")?.toString()?.trim('"') }
-                }.getOrNull()
+                val message = errorMessageOf(body)
                 throw ThemeCatalogParser.CatalogException(
-                    "设备访问被拒绝（HTTP ${response.code}）" + (message?.takeIf { it.isNotEmpty() }?.let { "：$it" } ?: "")
+                    "设备访问被拒绝（HTTP ${response.code}）" +
+                        (message?.takeIf { it.isNotEmpty() }?.let { "：$it" } ?: ""),
+                    unauthorized = true,
                 )
             }
             if (!response.isSuccessful) {
@@ -135,6 +148,46 @@ class ThemeStoreService(private val context: Context) {
             return body
         }
     }
+
+    /**
+     * SukiSU Nova 设备登记（对应 c08.java）：
+     * POST `{base}/client/access`，体 `{"name": 设备名}`，头 `X-Requested-With: SukiSUThemeAdmin`；
+     * 返回 `{accessToken, expiresAt, refreshToken, refreshExpiresAt}`。
+     */
+    private fun registerSukiDevice(baseUrl: String) {
+        val url = baseUrl.trimEnd('/') + "/client/access"
+        val payload = "{\"name\":\"${deviceName()}\"}"
+        val request = Request.Builder()
+            .url(url)
+            .header("User-Agent", "RikkaHub-MoMo")
+            .header("X-Requested-With", "SukiSUThemeAdmin")
+            .header("Cache-Control", "no-store")
+            .post(payload.toRequestBody("application/json".toMediaType()))
+            .build()
+        http.newCall(request).execute().use { response ->
+            val body = response.body?.string().orEmpty()
+            if (!response.isSuccessful) {
+                val message = errorMessageOf(body)
+                throw ThemeCatalogParser.CatalogException(
+                    "设备访问被拒绝（HTTP ${response.code}）" +
+                        (message?.takeIf { it.isNotEmpty() }?.let { "：$it" } ?: "")
+                )
+            }
+            val token = runCatching {
+                val obj = JsonInstant.parseToJsonElement(body) as kotlinx.serialization.json.JsonObject
+                obj["accessToken"]?.toString()?.trim('"').orEmpty()
+            }.getOrNull().orEmpty()
+            if (token.isEmpty()) throw ThemeCatalogParser.CatalogException("设备凭据无效")
+            accessToken = token
+        }
+    }
+
+    private fun deviceName(): String = android.os.Build.MODEL?.takeIf { it.isNotBlank() } ?: "RikkaHub MoMo"
+
+    private fun errorMessageOf(body: String): String? = runCatching {
+        JsonInstant.parseToJsonElement(body)
+            .let { (it as? kotlinx.serialization.json.JsonObject)?.get("error")?.toString()?.trim('"') }
+    }.getOrNull()
 
     // ---- 下载 ----
 

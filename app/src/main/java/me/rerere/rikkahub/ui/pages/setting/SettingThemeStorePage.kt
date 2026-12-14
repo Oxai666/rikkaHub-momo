@@ -34,6 +34,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
@@ -73,11 +74,13 @@ import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.utils.plus
 import me.rerere.ui.components.RikkaConfirmDialog
 import org.koin.androidx.compose.koinViewModel
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingThemeStorePage(vm: ThemeStoreVM = koinViewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
+    val settings by vm.settings.collectAsStateWithLifecycle()
     val toaster = LocalToaster.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -288,6 +291,39 @@ fun SettingThemeStorePage(vm: ThemeStoreVM = koinViewModel()) {
                         }
                     }
                 }
+                val display = settings.displaySetting
+                if (display.themeWallpaper.isNotEmpty()) {
+                    item("adjust") {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                stringResource(R.string.theme_store_adjust_title),
+                                style = MaterialTheme.typography.labelLarge,
+                            )
+                            AdjustSlider(
+                                label = stringResource(R.string.theme_store_adjust_blur) +
+                                    "  ${display.themeWallpaperBlur.roundToInt()} dp",
+                                value = display.themeWallpaperBlur,
+                                range = 0f..64f,
+                                onChange = vm::setWallpaperBlur,
+                            )
+                            AdjustSlider(
+                                label = stringResource(R.string.theme_store_adjust_dim) +
+                                    "  ${(display.themeWallpaperDim * 100).roundToInt()}%",
+                                value = display.themeWallpaperDim,
+                                range = 0f..1f,
+                                onChange = vm::setWallpaperDim,
+                            )
+                            AdjustSlider(
+                                label = stringResource(R.string.theme_store_adjust_opacity) +
+                                    "  ${(display.themeWallpaperSurfaceOpacity * 100).roundToInt()}%",
+                                value = display.themeWallpaperSurfaceOpacity,
+                                range = 0f..1f,
+                                onChange = vm::setWallpaperSurfaceOpacity,
+                            )
+                        }
+                    }
+                }
+
                 if (state.installed.isEmpty()) {
                     item("installedEmpty") {
                         Column(modifier = Modifier.padding(vertical = 24.dp)) {
@@ -759,4 +795,17 @@ private fun formatSize(bytes: Long): String = when {
     bytes < 1024 -> "$bytes B"
     bytes < 1024 * 1024 -> "${bytes / 1024} KB"
     else -> "%.1f MB".format(bytes / 1024.0 / 1024.0)
+}
+
+@Composable
+private fun AdjustSlider(
+    label: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    onChange: (Float) -> Unit,
+) {
+    Column {
+        Text(label, style = MaterialTheme.typography.labelMedium)
+        Slider(value = value, onValueChange = onChange, valueRange = range)
+    }
 }

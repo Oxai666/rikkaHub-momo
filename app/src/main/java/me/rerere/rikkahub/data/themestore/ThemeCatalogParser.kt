@@ -14,7 +14,7 @@ import kotlinx.serialization.json.JsonPrimitive
  * - SukiSU Nova（catalog.json）：`{schema, maintenance, themes: [...]}` 对象，需要访问令牌
  */
 object ThemeCatalogParser {
-    class CatalogException(message: String) : Exception(message)
+    class CatalogException(message: String, val unauthorized: Boolean = false) : Exception(message)
 
     private val lenient = Json {
         ignoreUnknownKeys = true

@@ -2710,4 +2710,8 @@
   <string name="theme_store_deactivate_summary">Wallpaper and font will be removed. Colours can be restored to the pre-theme ones or kept as they are now.</string>
   <string name="theme_store_deactivate_keep">Keep current colours</string>
   <string name="theme_store_deactivate_restore">Restore previous colours</string>
+  <string name="theme_store_adjust_title">Theme adjustments</string>
+  <string name="theme_store_adjust_blur">Wallpaper blur</string>
+  <string name="theme_store_adjust_dim">Wallpaper dim</string>
+  <string name="theme_store_adjust_opacity">Surface opacity</string>
 </resources>

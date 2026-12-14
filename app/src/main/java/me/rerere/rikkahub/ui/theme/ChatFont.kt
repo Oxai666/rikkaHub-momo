@@ -26,6 +26,15 @@ fun ChatFontProvider(
     }
 }
 
+/** 主题商店带来的界面字体（相对 filesDir 的路径）；空或读不到返回 null。 */
+@Composable
+fun rememberThemeFontFamily(path: String): FontFamily? {
+    val context = LocalContext.current
+    return remember(path) {
+        if (path.isBlank()) null else loadCustomFontFamily(context, path)
+    }
+}
+
 @Composable
 fun rememberChatFontFamily(displaySetting: DisplaySetting): FontFamily {
     val context = LocalContext.current
