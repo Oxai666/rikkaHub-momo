@@ -14,6 +14,7 @@ import java.io.ByteArrayOutputStream
  */
 internal class BoundedOutputStream(private val cap: Int) : java.io.OutputStream() {
     private val buf = ByteArrayOutputStream(minOf(cap + SLACK, 16_384))
+
     /** Total bytes the remote process wrote, including the ones we discarded. */
     private var total: Long = 0L
 

@@ -86,6 +86,9 @@ internal object BrowserDiffHelper {
      * single boolean across both sides without re-comparing lengths.
      */
     private fun truncate(s: String): Pair<String, Boolean> =
-        if (s.length <= MAX_CHARS_PER_SIDE) s to false
-        else s.substring(0, MAX_CHARS_PER_SIDE) to true
+        if (s.length <= MAX_CHARS_PER_SIDE) {
+            s to false
+        } else {
+            s.substring(0, MAX_CHARS_PER_SIDE) to true
+        }
 }

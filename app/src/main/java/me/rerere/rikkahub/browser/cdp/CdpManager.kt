@@ -1,8 +1,6 @@
 package me.rerere.rikkahub.browser.cdp
 
 import android.util.Log
-import java.io.IOException
-import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -14,6 +12,8 @@ import kotlinx.coroutines.sync.withLock
 import me.rerere.rikkahub.browser.BrowserEventBus
 import me.rerere.rikkahub.browser.hook.HookRuleStore
 import me.rerere.rikkahub.browser.hook.NetworkBodyStore
+import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * CDP 生命周期总管：attach / detach / 规则联动。
@@ -164,8 +164,11 @@ class CdpManager(
     private suspend fun detachLocked(tabId: String) {
         val conn = connections.remove(tabId) ?: return
         val breakpoints = runCatching { conn.detach() }.getOrDefault(emptyList())
-        if (breakpoints.isNotEmpty()) persistedBreakpoints[tabId] = breakpoints
-        else persistedBreakpoints.remove(tabId)
+        if (breakpoints.isNotEmpty()) {
+            persistedBreakpoints[tabId] = breakpoints
+        } else {
+            persistedBreakpoints.remove(tabId)
+        }
     }
 
     /**

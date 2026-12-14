@@ -3,8 +3,8 @@ package me.rerere.rikkahub.browser.cdp
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.int
@@ -43,7 +43,14 @@ class CdpDebugController(
         session.send("Debugger.setSkipAllPauses", buildJsonObject { put("skip", false) })
         for (bp in existing) {
             // setBreakpoint 内部已按 CDP 返回的新 id 登记本地表；失败仅跳过该断点
-            runCatching { setBreakpoint(bp.url, bp.lineNumber, bp.columnNumber, bp.condition.takeIf { it.isNotEmpty() }) }
+            runCatching {
+                setBreakpoint(
+                    bp.url,
+                    bp.lineNumber,
+                    bp.columnNumber,
+                    bp.condition.takeIf { it.isNotEmpty() }
+                )
+            }
         }
     }
 
@@ -126,7 +133,9 @@ class CdpDebugController(
         val value = when (type) {
             "string" -> "\"${remote["value"]?.jsonPrimitive?.contentOrNull ?: ""}\""
             "undefined" -> "undefined"
-            "object" -> (remote["value"]?.jsonPrimitive?.toString() ?: remote["description"]?.jsonPrimitive?.contentOrNull) ?: "[object]"
+            "object" -> (remote["value"]?.jsonPrimitive?.toString()
+                ?: remote["description"]?.jsonPrimitive?.contentOrNull)
+                ?: "[object]"
             else -> remote["value"]?.jsonPrimitive?.toString() ?: "undefined"
         }
         return truncate(value)
@@ -143,7 +152,9 @@ class CdpDebugController(
         return if (scopeIndex == null) {
             frame.scopes.mapIndexed { i, s ->
                 val names = runCatching { propertyNames(s.objectId) }.getOrDefault(emptyList())
-                "[$i] ${s.type}${if (s.name.isNotEmpty()) " (${s.name})" else ""}: ${names.joinToString(", ").ifEmpty { "<empty>" }}"
+                "[$i] ${s.type}${if (s.name.isNotEmpty()) " (${s.name})" else ""}: ${names.joinToString(
+                    ", "
+                ).ifEmpty { "<empty>" }}"
             }.joinToString("\n").ifEmpty { "no scopes" }
         } else {
             val scope = frame.scopes.getOrNull(scopeIndex)
@@ -233,7 +244,7 @@ class CdpDebugController(
             val rendered = when (type) {
                 "string" -> "\"${value?.get("value")?.jsonPrimitive?.contentOrNull ?: ""}\""
                 "undefined", "null" -> type
-                "object", "function" -> value?.get("description")?.jsonPrimitive?.contentOrNull ?: "[${type}]"
+                "object", "function" -> value?.get("description")?.jsonPrimitive?.contentOrNull ?: "[$type]"
                 else -> value?.get("value")?.jsonPrimitive?.toString() ?: "?"
             }
             truncate("$name = $rendered")

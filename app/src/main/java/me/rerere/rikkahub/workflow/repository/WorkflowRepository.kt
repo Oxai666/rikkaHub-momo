@@ -205,8 +205,8 @@ class WorkflowRepository(
                 workflowId = row.workflowId,
                 firedAtMs = row.firedAtMs,
                 status =
-                    runCatching { WorkflowRunStatus.valueOf(row.status) }
-                        .getOrDefault(WorkflowRunStatus.FAILED),
+                runCatching { WorkflowRunStatus.valueOf(row.status) }
+                    .getOrDefault(WorkflowRunStatus.FAILED),
                 durationMs = row.durationMs,
                 errorMessage = row.errorMessage,
             )

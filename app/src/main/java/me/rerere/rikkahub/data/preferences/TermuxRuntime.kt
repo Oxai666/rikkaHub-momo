@@ -10,10 +10,15 @@ package me.rerere.rikkahub.data.preferences
  * TermuxPreferences collector has emitted) gets sensible behavior.
  */
 object TermuxRuntime {
-    @Volatile var commandTimeoutMs: Long  = TermuxDefaults.DEFAULT_COMMAND_TIMEOUT_MS
-    @Volatile var verifyTimeoutMs: Long   = TermuxDefaults.DEFAULT_VERIFY_TIMEOUT_MS
+    @Volatile var commandTimeoutMs: Long = TermuxDefaults.DEFAULT_COMMAND_TIMEOUT_MS
+
+    @Volatile var verifyTimeoutMs: Long = TermuxDefaults.DEFAULT_VERIFY_TIMEOUT_MS
+
     @Volatile var defaultWorkingDir: String = TermuxDefaults.DEFAULT_WORKING_DIR
-    @Volatile var maxStdoutBytes: Int     = TermuxDefaults.DEFAULT_MAX_STDOUT
-    @Volatile var maxStderrBytes: Int     = TermuxDefaults.DEFAULT_MAX_STDERR
+
+    @Volatile var maxStdoutBytes: Int = TermuxDefaults.DEFAULT_MAX_STDOUT
+
+    @Volatile var maxStderrBytes: Int = TermuxDefaults.DEFAULT_MAX_STDERR
+
     @Volatile var aptWrapEnabled: Boolean = TermuxDefaults.DEFAULT_APT_WRAP_ENABLED
 }

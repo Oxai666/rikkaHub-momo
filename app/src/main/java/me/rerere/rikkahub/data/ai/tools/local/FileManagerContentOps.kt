@@ -8,7 +8,6 @@ import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import me.rerere.ai.ui.UIMessagePart
-import java.util.Base64 as JBase64
 import me.rerere.common.http.optBoolean
 import me.rerere.common.http.optInt
 import me.rerere.common.http.optString
@@ -16,6 +15,7 @@ import me.rerere.rikkahub.data.ai.tools.CREDENTIAL_WITHHELD_NOTE
 import me.rerere.rikkahub.data.ai.tools.ToolErrors
 import me.rerere.rikkahub.data.ai.tools.isSensitiveCredentialPath
 import me.rerere.rikkahub.data.ai.tools.redactCredentialFileText
+import java.util.Base64 as JBase64
 
 /**
  * Phase 25 — content:// branches for the file-manager tools. Routed in from
@@ -43,7 +43,12 @@ internal fun listFilesContent(context: Context, raw: String, obj: JsonObject): L
     guardOrNull(raw)?.let { return it }
     // MediaStore URIs aren't tree-listable.
     if (raw.startsWith("content://media/")) {
-        return fmTextPart(ToolErrors.envelopeFor(error = "listing_not_supported", message = "MediaStore URIs are read-only via openInputStream; use a granted Pictures/DCIM tree to list").toString())
+        return fmTextPart(
+            ToolErrors.envelopeFor(
+                error = "listing_not_supported",
+                message = "MediaStore URIs are read-only via openInputStream; use a granted Pictures/DCIM tree to list"
+            ).toString()
+        )
     }
     val doc = ContentUriResolver.resolve(context, raw)
         ?: return fmTextPart(ContentUriResolver.notGrantedEnvelope(raw))
@@ -56,7 +61,10 @@ internal fun listFilesContent(context: Context, raw: String, obj: JsonObject): L
     var truncated = false
     fun collect(d: DocumentFile) {
         for (f in d.listFiles()) {
-            if (collected.size >= limit) { truncated = true; return }
+            if (collected.size >= limit) {
+                truncated = true
+                return
+            }
             collected.add(f)
             if (recursive && f.isDirectory) collect(f)
         }
@@ -259,7 +267,8 @@ internal fun findFilesContent(context: Context, raw: String, obj: JsonObject): L
     fun walk(d: DocumentFile) {
         for (f in d.listFiles()) {
             if (visited >= CONTENT_FIND_VISIT_CAP || collected.size >= limit) {
-                truncated = true; return
+                truncated = true
+                return
             }
             visited++
             if ((f.name ?: "").contains(query, ignoreCase = true)) collected.add(f)
@@ -334,7 +343,9 @@ internal fun moveOrCopyContent(
                 }
                 val f = java.io.File(expanded)
                 if (f.exists() && !overwrite) {
-                    return@use fmTextPart(fmErrEnvelope("destination_exists", "Destination exists. Pass overwrite=true."))
+                    return@use fmTextPart(
+                        fmErrEnvelope("destination_exists", "Destination exists. Pass overwrite=true.")
+                    )
                 }
                 f.parentFile?.mkdirs()
                 f.outputStream()

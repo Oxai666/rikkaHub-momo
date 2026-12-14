@@ -64,8 +64,11 @@ class SubAgentRegistry {
 
     fun list(activeOnly: Boolean): List<SubAgentRun> {
         val all = _runs.value.values
-        return if (activeOnly) all.filter { it.status == SubAgentStatus.RUNNING || it.status == SubAgentStatus.PENDING }
-        else all.toList()
+        return if (activeOnly) {
+            all.filter { it.status == SubAgentStatus.RUNNING || it.status == SubAgentStatus.PENDING }
+        } else {
+            all.toList()
+        }
     }
 
     fun activeCountForAssistant(parentAssistantId: String): Int =
@@ -99,7 +102,10 @@ class SubAgentRegistry {
     fun cancelAllForParent(parentChatId: String): Int {
         var count = 0
         val toCancel = _runs.value.values
-            .filter { it.parentChatId == parentChatId && (it.status == SubAgentStatus.RUNNING || it.status == SubAgentStatus.PENDING) }
+            .filter {
+                it.parentChatId == parentChatId &&
+                    (it.status == SubAgentStatus.RUNNING || it.status == SubAgentStatus.PENDING)
+            }
             .map { it.id }
         for (runId in toCancel) {
             if (requestCancel(runId)) count++

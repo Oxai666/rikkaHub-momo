@@ -54,5 +54,3 @@ enum class KeyPoolStrategy {
 data class KeyPoolConfig(
     val strategy: KeyPoolStrategy = KeyPoolStrategy.STICKY_UNTIL_FAILURE,
 )
-
-

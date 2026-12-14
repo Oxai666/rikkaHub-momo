@@ -101,7 +101,11 @@ object ContentUriResolver {
      */
     fun notGrantedEnvelope(raw: String): String {
         val authority = authorityOf(raw) ?: "unknown"
-        return ToolErrors.envelopeFor(error = "directory_not_granted", message = "call grant_directory_access first", extra = ToolErrors.extraOf("authority" to authority)).toString()
+        return ToolErrors.envelopeFor(
+            error = "directory_not_granted",
+            message = "call grant_directory_access first",
+            extra = ToolErrors.extraOf("authority" to authority)
+        ).toString()
     }
 
     /** Extract the authority from a content:// URI by pure string parsing (JVM-safe). */

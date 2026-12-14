@@ -2,10 +2,10 @@ package me.rerere.rikkahub.data.ai.tools
 
 import android.content.Context
 import android.content.SharedPreferences
+import me.rerere.rikkahub.data.log.AppLog
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
-import me.rerere.rikkahub.data.log.AppLog
 
 private const val TAG = "HeadlessConversations"
 private const val PREFS_NAME = "headless_conversations"
@@ -48,6 +48,7 @@ object HeadlessConversations {
 
     private val ids: MutableSet<Uuid> = ConcurrentHashMap.newKeySet()
     private val autoApproveIds: MutableSet<Uuid> = ConcurrentHashMap.newKeySet()
+
     @Volatile private var prefs: SharedPreferences? = null
 
     /**

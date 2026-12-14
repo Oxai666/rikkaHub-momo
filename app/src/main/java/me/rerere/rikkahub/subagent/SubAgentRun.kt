@@ -15,14 +15,14 @@ import kotlin.uuid.Uuid
 @Serializable
 data class SubAgentRun(
     val id: String,
-    val parentChatId: String?,         // the parent assistant chat that dispatched this — used for /stop cascade
+    val parentChatId: String?, // the parent assistant chat that dispatched this — used for /stop cascade
     val parentAssistantId: String,
     val label: String,
     val task: String,
-    val modelId: String?,              // null = inherited from parent
-    val tools: List<String>?,          // null = inherited from parent
+    val modelId: String?, // null = inherited from parent
+    val tools: List<String>?, // null = inherited from parent
     val runInBackground: Boolean,
-    val noResult: Boolean = false,   // #78/#79: suppress result text from encodeRun/parent notification
+    val noResult: Boolean = false, // #78/#79: suppress result text from encodeRun/parent notification
     val timeoutSeconds: Int,
     val maxTrips: Int,
     val status: SubAgentStatus,

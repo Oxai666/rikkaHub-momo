@@ -22,19 +22,25 @@ object BrowserToolDefaults {
     const val BACK = "browser_back"
     const val FORWARD = "browser_forward"
     const val WAIT_FOR = "browser_wait_for"
+
     /** CDP 探针：列当前进程的 WebView 调试目标。只读、不碰页面，默认开。 */
     const val DEBUG_TARGETS = "browser_debug_targets"
+
     /** Hook 规则管理：读类默认开，写类默认关。 */
     const val HOOK_LIST = "browser_hook_list"
     const val HOOK_HITS = "browser_hook_hits"
     const val NETWORK_LIST = "browser_network_list"
+
     /** 可交互元素快照：给 AI 一份「点这里」的清单，省去猜 selector。只读、默认开。 */
     const val SNAPSHOT = "browser_snapshot"
+
     /** 证据库：抓到的请求/命中/报错落盘，重启后可查。读默认开，清空默认关。 */
     const val EVIDENCE_LIST = "browser_evidence_list"
     const val EVIDENCE_CLEAR = "browser_evidence_clear"
+
     /** 页面 console 输出（log/warn/error/info/debug）。只读、零副作用，默认开。 */
     const val CONSOLE_LIST = "browser_console_list"
+
     /** CDP 断点调试：读类默认开，写类默认关。 */
     const val DEBUG_STATUS = "browser_debug_status"
     const val DEBUG_LIST_BREAKPOINTS = "browser_debug_list_breakpoints"
@@ -56,8 +62,10 @@ object BrowserToolDefaults {
     const val SELECT = "browser_select"
     const val PRESS_KEY = "browser_press_key"
     const val EVAL_JS = "browser_eval_js"
+
     /** 通过 CDP 会话执行 JS。写类（能读到 cookie），默认关。 */
     const val DEBUG_EVAL = "browser_debug_eval"
+
     /**
      * Token-cost optimisation pass — composite "click + read" tool. One round trip
      * instead of click → wait → get_text. Default OFF: it's still a write tool, the
@@ -143,13 +151,13 @@ object BrowserToolDefaults {
 
     /** Per-tool timeout (`withTimeoutOrNull` around each browser tool dispatch). */
     const val DEFAULT_PER_TOOL_TIMEOUT_MS = 30_000L
-    const val MIN_PER_TOOL_TIMEOUT_MS = 10_000L          // 10 s
-    const val MAX_PER_TOOL_TIMEOUT_MS = 600_000L         // 10 min
+    const val MIN_PER_TOOL_TIMEOUT_MS = 10_000L // 10 s
+    const val MAX_PER_TOOL_TIMEOUT_MS = 600_000L // 10 min
 
     /** Single-task window (hard cap on one AI-driven browser task to bound runaway loops). */
-    const val DEFAULT_SINGLE_TASK_TIMEOUT_MS = 300_000L  // 5 min
-    const val MIN_SINGLE_TASK_TIMEOUT_MS = 60_000L       // 1 min
-    const val MAX_SINGLE_TASK_TIMEOUT_MS = 3_600_000L    // 60 min
+    const val DEFAULT_SINGLE_TASK_TIMEOUT_MS = 300_000L // 5 min
+    const val MIN_SINGLE_TASK_TIMEOUT_MS = 60_000L // 1 min
+    const val MAX_SINGLE_TASK_TIMEOUT_MS = 3_600_000L // 60 min
 
     /** Clamp a per-tool timeout (ms) into the supported range. */
     fun clampPerToolTimeoutMs(ms: Long): Long =

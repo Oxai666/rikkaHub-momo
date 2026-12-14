@@ -21,6 +21,7 @@ class NetworkBodyStore(
     }
 
     private val lock = Any()
+
     // accessOrder=true：get 即刷新新旧
     private val map = LinkedHashMap<String, NetworkBody>(32, 0.75f, true)
     private val totalBytes = AtomicLong(0)

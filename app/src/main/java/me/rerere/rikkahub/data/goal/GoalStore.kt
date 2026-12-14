@@ -25,7 +25,10 @@ object GoalStore {
     private const val DIR = "agent-state"
     private const val FILE = "goals.json"
 
-    private val json = Json { ignoreUnknownKeys = true; prettyPrint = true }
+    private val json = Json {
+        ignoreUnknownKeys = true
+        prettyPrint = true
+    }
 
     private val goals = ConcurrentHashMap<String, Goal>()
     private val flows = ConcurrentHashMap<String, MutableStateFlow<Goal?>>()

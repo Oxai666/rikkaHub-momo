@@ -53,8 +53,6 @@ object PermissionHelper {
     fun batteryOptimizationsListIntent(): Intent =
         Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
 
-
-
     /**
      * "All files access" — gates File.listFiles() on shared storage paths like
      * /storage/emulated/0/Download. Without it, scoped storage hides every

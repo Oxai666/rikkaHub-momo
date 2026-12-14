@@ -1,6 +1,5 @@
 package me.rerere.rikkahub.browser
 
-import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -10,6 +9,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import me.rerere.rikkahub.browser.cdp.DebugPausedState
 import me.rerere.rikkahub.browser.hook.HookHitRecord
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * 浏览器事件总线（裁剪版，来自太墟 BrowserEventBus）。

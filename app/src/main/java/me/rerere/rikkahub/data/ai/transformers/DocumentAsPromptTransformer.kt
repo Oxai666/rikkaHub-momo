@@ -45,7 +45,7 @@ object DocumentAsPromptTransformer : InputMessageTransformer {
                                   $content
                                   ```
                                   </UploadFile>
-                                  """.trimMargin()
+                                """.trimMargin()
                                 add(0, UIMessagePart.Text(prompt))
                             }
                         }

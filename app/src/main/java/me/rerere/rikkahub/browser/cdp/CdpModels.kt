@@ -11,7 +11,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class CdpTargetInfo(
     val id: String,
-    val type: String,           // "page" / "service_worker" / "shared_worker" / "webview" ...
+    val type: String, // "page" / "service_worker" / "shared_worker" / "webview" ...
     val title: String = "",
     val url: String = "",
     val webSocketDebuggerUrl: String = "",
@@ -19,7 +19,7 @@ data class CdpTargetInfo(
 
 @Serializable
 data class DebugScope(
-    val type: String,           // local / closure / global / ...
+    val type: String, // local / closure / global / ...
     val name: String = "",
     val objectId: String,
 )
@@ -29,8 +29,8 @@ data class DebugCallFrame(
     val callFrameId: String,
     val functionName: String,
     val url: String,
-    val lineNumber: Int,        // 0-based（CDP 原生）
-    val columnNumber: Int,      // 0-based（CDP 原生）
+    val lineNumber: Int, // 0-based（CDP 原生）
+    val columnNumber: Int, // 0-based（CDP 原生）
     val scopes: List<DebugScope> = emptyList(),
 )
 
@@ -38,7 +38,7 @@ data class DebugCallFrame(
 @Serializable
 data class DebugPausedState(
     val tabId: String,
-    val reason: String,                     // breakpoint / exception / etc.
+    val reason: String, // breakpoint / exception / etc.
     val hitBreakpoints: List<String> = emptyList(),
     val callFrames: List<DebugCallFrame> = emptyList(),
     val at: Long = System.currentTimeMillis(),
@@ -46,10 +46,10 @@ data class DebugPausedState(
 
 @Serializable
 data class DebugBreakpoint(
-    val id: String,             // CDP 返回的 breakpointId
-    val tabId: String,          // 本地归属（CDP 断点本身按 url 全局命中，归属用于多 tab 管理）
+    val id: String, // CDP 返回的 breakpointId
+    val tabId: String, // 本地归属（CDP 断点本身按 url 全局命中，归属用于多 tab 管理）
     val url: String,
-    val lineNumber: Int,        // 0-based（CDP 原生）
+    val lineNumber: Int, // 0-based（CDP 原生）
     val columnNumber: Int = 0,
     val condition: String = "",
 )

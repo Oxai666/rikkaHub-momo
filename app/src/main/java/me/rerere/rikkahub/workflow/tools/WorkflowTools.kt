@@ -1,15 +1,15 @@
 package me.rerere.rikkahub.workflow.tools
 
-import me.rerere.common.http.optString
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
-import kotlinx.serialization.json.JsonPrimitive
 import me.rerere.ai.core.InputSchema
 import me.rerere.ai.core.Tool
 import me.rerere.ai.ui.UIMessagePart
+import me.rerere.common.http.optString
 import me.rerere.rikkahub.workflow.execution.WorkflowEngine
 import me.rerere.rikkahub.workflow.model.WorkflowDefinition
 import me.rerere.rikkahub.workflow.model.WorkflowJson
@@ -40,7 +40,7 @@ fun workflowCreateTool(
     Tool(
         name = "workflow_create",
         description =
-            """
+        """
             Create a new event-driven workflow. Workflows fire when their trigger fires AND
             every condition passes, then run the actions in order through the existing tool
             dispatcher (HARDLINE applies at fire time, every action goes through the same
@@ -107,24 +107,24 @@ fun workflowCreateTool(
             {id:"b",type:"action",name:"Notify",action_type:"post_notification",
             action_args:{title:"新闻",message:"{{a}}"},position:{x:300,y:72}}],
             connections=[{source_node_id:"a",target_node_id:"b",condition:"success"}].
-            """.trimIndent(),
+        """.trimIndent(),
         parameters = {
             InputSchema.Obj(
                 properties =
-                    buildJsonObject {
-                        put(
-                            "definition",
-                            buildJsonObject {
-                                put("type", "object")
-                                put(
-                                    "description",
-                                    "The workflow definition. Required keys: name, trigger, actions. " +
-                                        "Optional: description, enabled (default true), conditions (array), " +
-                                        "cooldown_seconds (default 0), max_runs_per_day (default unlimited), id.",
-                                )
-                            },
-                        )
-                    },
+                buildJsonObject {
+                    put(
+                        "definition",
+                        buildJsonObject {
+                            put("type", "object")
+                            put(
+                                "description",
+                                "The workflow definition. Required keys: name, trigger, actions. " +
+                                    "Optional: description, enabled (default true), conditions (array), " +
+                                    "cooldown_seconds (default 0), max_runs_per_day (default unlimited), id.",
+                            )
+                        },
+                    )
+                },
                 required = listOf("definition"),
             )
         },
@@ -143,7 +143,9 @@ fun workflowCreateTool(
                     // Headless authorisation, checked after parse so shape /
                     // unknown-tool errors win over the authorisation error.
                     me.rerere.rikkahub.data.ai.tools.ToolApprovalDefaults.headlessAuthorizationDetail(
-                        parsed.definition.actionToolNames(), approvalSnapshot(), "workflow",
+                        parsed.definition.actionToolNames(),
+                        approvalSnapshot(),
+                        "workflow",
                     )?.let { return@Tool errorResponse("authorization_required", it) }
                     // Stamp the authoring assistant from the caller context — the engine reads
                     // this back at fire time to resolve the right tool surface deterministically.
@@ -152,8 +154,8 @@ fun workflowCreateTool(
                     val def =
                         parsed.definition.copy(
                             authoringAssistantId =
-                                parsed.definition.authoringAssistantId
-                                    ?: callerContext.callerAssistantId,
+                            parsed.definition.authoringAssistantId
+                                ?: callerContext.callerAssistantId,
                         )
                     // Caller-supplied "id" must not silently REPLACE an existing workflow
                     // (WorkflowDao upserts with OnConflictStrategy.REPLACE).
@@ -186,22 +188,22 @@ fun workflowListTool(repository: WorkflowRepository): Tool =
     Tool(
         name = "workflow_list",
         description =
-            """
+        """
             List all workflows. Each entry includes id, name, enabled, trigger_type, and the
             last run's status + timestamp.
-            """.trimIndent().replace("\n", " "),
+        """.trimIndent().replace("\n", " "),
         parameters = {
             InputSchema.Obj(
                 properties =
-                    buildJsonObject {
-                        put(
-                            "enabled_only",
-                            buildJsonObject {
-                                put("type", "boolean")
-                                put("description", "Only return enabled workflows (default false).")
-                            },
-                        )
-                    },
+                buildJsonObject {
+                    put(
+                        "enabled_only",
+                        buildJsonObject {
+                            put("type", "boolean")
+                            put("description", "Only return enabled workflows (default false).")
+                        },
+                    )
+                },
             )
         },
         execute = { json ->
@@ -240,23 +242,23 @@ fun workflowGetTool(repository: WorkflowRepository): Tool =
     Tool(
         name = "workflow_get",
         description =
-            """
+        """
             Fetch the full definition of one workflow plus its last 10 runs. The definition
             includes nodes + connections for canvas workflows; use it before workflow_update
             when the user asks to edit the canvas.
-            """.trimIndent().replace("\n", " "),
+        """.trimIndent().replace("\n", " "),
         parameters = {
             InputSchema.Obj(
                 properties =
-                    buildJsonObject {
-                        put(
-                            "id",
-                            buildJsonObject {
-                                put("type", "string")
-                                put("description", "Workflow id (UUID).")
-                            },
-                        )
-                    },
+                buildJsonObject {
+                    put(
+                        "id",
+                        buildJsonObject {
+                            put("type", "string")
+                            put("description", "Workflow id (UUID).")
+                        },
+                    )
+                },
                 required = listOf("id"),
             )
         },
@@ -313,26 +315,26 @@ fun workflowUpdateTool(
     Tool(
         name = "workflow_update",
         description =
-            """
+        """
             Replace an existing workflow's full definition. The id field must match an existing
             workflow; otherwise the call is rejected. Same trigger / condition / action / graph
             schema as workflow_create — use nodes + connections to edit the canvas, or actions
             for a linear workflow. See workflow_create for the full trigger/condition list and
             the node/connection example. Use workflow_get first, modify only the needed parts,
             then send the complete definition back.
-            """.trimIndent().replace("\n", " "),
+        """.trimIndent().replace("\n", " "),
         parameters = {
             InputSchema.Obj(
                 properties =
-                    buildJsonObject {
-                        put(
-                            "definition",
-                            buildJsonObject {
-                                put("type", "object")
-                                put("description", "Full workflow definition with id matching an existing row.")
-                            },
-                        )
-                    },
+                buildJsonObject {
+                    put(
+                        "definition",
+                        buildJsonObject {
+                            put("type", "object")
+                            put("description", "Full workflow definition with id matching an existing row.")
+                        },
+                    )
+                },
                 required = listOf("definition"),
             )
         },
@@ -351,7 +353,9 @@ fun workflowUpdateTool(
                     // Headless authorisation — same check as workflow_create:
                     // an unauthorised action must not be smuggled in via update.
                     me.rerere.rikkahub.data.ai.tools.ToolApprovalDefaults.headlessAuthorizationDetail(
-                        parsed.definition.actionToolNames(), approvalSnapshot(), "workflow",
+                        parsed.definition.actionToolNames(),
+                        approvalSnapshot(),
+                        "workflow",
                     )?.let { return@Tool errorResponse("authorization_required", it) }
                     val existing =
                         repository.getById(parsed.definition.id)
@@ -365,9 +369,9 @@ fun workflowUpdateTool(
                     val def =
                         parsed.definition.copy(
                             authoringAssistantId =
-                                existing.definition.authoringAssistantId
-                                    ?: parsed.definition.authoringAssistantId
-                                    ?: callerContext.callerAssistantId,
+                            existing.definition.authoringAssistantId
+                                ?: parsed.definition.authoringAssistantId
+                                ?: callerContext.callerAssistantId,
                         )
                     runCatching { repository.upsert(def) }.fold(
                         onSuccess = {
@@ -392,22 +396,22 @@ fun workflowDeleteTool(repository: WorkflowRepository): Tool =
     Tool(
         name = "workflow_delete",
         description =
-            """
+        """
             Delete a workflow and all of its run history. The triggers it owned (geofences,
             broadcast registrations, scheduled work) are torn down on the next reconciliation.
-            """.trimIndent().replace("\n", " "),
+        """.trimIndent().replace("\n", " "),
         parameters = {
             InputSchema.Obj(
                 properties =
-                    buildJsonObject {
-                        put(
-                            "id",
-                            buildJsonObject {
-                                put("type", "string")
-                                put("description", "Workflow id to delete.")
-                            },
-                        )
-                    },
+                buildJsonObject {
+                    put(
+                        "id",
+                        buildJsonObject {
+                            put("type", "string")
+                            put("description", "Workflow id to delete.")
+                        },
+                    )
+                },
                 required = listOf("id"),
             )
         },
@@ -436,29 +440,29 @@ fun workflowSetEnabledTool(repository: WorkflowRepository): Tool =
     Tool(
         name = "workflow_set_enabled",
         description =
-            """
+        """
             Enable or disable a workflow. Disabled workflows keep their definition and run
             history but their trigger receivers are unregistered (battery-friendly).
-            """.trimIndent().replace("\n", " "),
+        """.trimIndent().replace("\n", " "),
         parameters = {
             InputSchema.Obj(
                 properties =
-                    buildJsonObject {
-                        put(
-                            "id",
-                            buildJsonObject {
-                                put("type", "string")
-                                put("description", "Workflow id.")
-                            },
-                        )
-                        put(
-                            "enabled",
-                            buildJsonObject {
-                                put("type", "boolean")
-                                put("description", "True to enable, false to disable.")
-                            },
-                        )
-                    },
+                buildJsonObject {
+                    put(
+                        "id",
+                        buildJsonObject {
+                            put("type", "string")
+                            put("description", "Workflow id.")
+                        },
+                    )
+                    put(
+                        "enabled",
+                        buildJsonObject {
+                            put("type", "boolean")
+                            put("description", "True to enable, false to disable.")
+                        },
+                    )
+                },
                 required = listOf("id", "enabled"),
             )
         },
@@ -497,24 +501,24 @@ fun workflowRunTool(
     Tool(
         name = "workflow_run",
         description =
-            """
+        """
             Fire a workflow synchronously regardless of its trigger. Conditions still apply,
             cooldown still applies, daily cap still applies, HARDLINE still applies. Useful
             for testing a freshly-created workflow or for the LLM to invoke a manual
             ('Manual') workflow on demand.
-            """.trimIndent().replace("\n", " "),
+        """.trimIndent().replace("\n", " "),
         parameters = {
             InputSchema.Obj(
                 properties =
-                    buildJsonObject {
-                        put(
-                            "id",
-                            buildJsonObject {
-                                put("type", "string")
-                                put("description", "Workflow id to fire.")
-                            },
-                        )
-                    },
+                buildJsonObject {
+                    put(
+                        "id",
+                        buildJsonObject {
+                            put("type", "string")
+                            put("description", "Workflow id to fire.")
+                        },
+                    )
+                },
                 required = listOf("id"),
             )
         },

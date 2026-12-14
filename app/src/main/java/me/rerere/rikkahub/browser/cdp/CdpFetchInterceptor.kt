@@ -8,7 +8,6 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
-import java.util.Base64
 import me.rerere.rikkahub.browser.BrowserEvent
 import me.rerere.rikkahub.browser.BrowserEventBus
 import me.rerere.rikkahub.browser.CapturedRequest
@@ -16,6 +15,7 @@ import me.rerere.rikkahub.browser.hook.HookHitRecord
 import me.rerere.rikkahub.browser.hook.HookRuleStore
 import me.rerere.rikkahub.browser.hook.HookType
 import me.rerere.rikkahub.browser.hook.NetworkBodyStore
+import java.util.Base64
 
 /**
  * Fetch 域拦截器：CDP 引擎级网络改写（覆盖 Worker 与子资源——注入层够不到的范围）。
@@ -146,9 +146,14 @@ class CdpFetchInterceptor(
                 val merged = mergeHeaders(headers, decision.headers)
                 publishHit(decision.ruleId, url, "cdp_request", "modify_headers $method $url")
                 publishCapture(
-                    requestId, url, method, merged,
+                    requestId,
+                    url,
+                    method,
+                    merged,
                     if (decision.captureBody) fetchPostData(requestId, sessionId) else null,
-                    startedAt, decision.ruleId, "modify_headers",
+                    startedAt,
+                    decision.ruleId,
+                    "modify_headers",
                 )
                 continueRequest(requestId, sessionId, headers = merged)
             }

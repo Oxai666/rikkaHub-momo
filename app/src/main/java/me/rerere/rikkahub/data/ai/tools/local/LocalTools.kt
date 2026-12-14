@@ -57,7 +57,6 @@ class LocalTools(
 
     val chartDisplayTool by lazy { buildChartDisplayTool() }
 
-
     // 文件管理器：设备文件系统（含 SAF content://）的读写与检索。
     // 每个工具都过 PathSafetyGuard，工作区之外的路径同样受约束。
     private val fileManagerTools by lazy {
@@ -199,21 +198,28 @@ class LocalTools(
             tools.add(me.rerere.rikkahub.workflow.tools.postNotificationTool())
             workflowKnownNames.addAll(tools.map { it.name })
             val knownNamesProvider = { workflowKnownNames.toList() }
-            val approvalSnapshot: suspend () -> me.rerere.rikkahub.data.ai.tools.ToolApprovalDefaults.HeadlessApprovalSnapshot = {
-                me.rerere.rikkahub.data.ai.tools.ToolApprovalDefaults.HeadlessApprovalSnapshot(
-                    yoloEnabled = toolApprovalPreferences.currentYolo(),
-                    alwaysAllowGrants = toolApprovalPreferences.current(),
-                )
-            }
+            val approvalSnapshot:
+                suspend () -> me.rerere.rikkahub.data.ai.tools.ToolApprovalDefaults.HeadlessApprovalSnapshot = {
+                    me.rerere.rikkahub.data.ai.tools.ToolApprovalDefaults.HeadlessApprovalSnapshot(
+                        yoloEnabled = toolApprovalPreferences.currentYolo(),
+                        alwaysAllowGrants = toolApprovalPreferences.current(),
+                    )
+                }
             tools.addAll(
                 listOf(
                     me.rerere.rikkahub.workflow.tools.workflowCreateTool(
-                        workflowRepository, knownNamesProvider, invocationContext, approvalSnapshot,
+                        workflowRepository,
+                        knownNamesProvider,
+                        invocationContext,
+                        approvalSnapshot,
                     ),
                     me.rerere.rikkahub.workflow.tools.workflowListTool(workflowRepository),
                     me.rerere.rikkahub.workflow.tools.workflowGetTool(workflowRepository),
                     me.rerere.rikkahub.workflow.tools.workflowUpdateTool(
-                        workflowRepository, knownNamesProvider, invocationContext, approvalSnapshot,
+                        workflowRepository,
+                        knownNamesProvider,
+                        invocationContext,
+                        approvalSnapshot,
                     ),
                     me.rerere.rikkahub.workflow.tools.workflowDeleteTool(workflowRepository),
                     me.rerere.rikkahub.workflow.tools.workflowSetEnabledTool(workflowRepository),

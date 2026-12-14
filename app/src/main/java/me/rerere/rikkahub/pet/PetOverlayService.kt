@@ -24,15 +24,15 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.RouteActivity
 import me.rerere.rikkahub.data.event.AppEvent
 import me.rerere.rikkahub.data.event.AppEventBus
-import me.rerere.rikkahub.RouteActivity
 import me.rerere.rikkahub.service.ChatService
 import org.koin.android.ext.android.inject
 import kotlin.math.abs
@@ -242,7 +242,7 @@ class PetOverlayService : Service() {
         val view = petView ?: return false
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                        downRawX = event.rawX
+                downRawX = event.rawX
                 downRawY = event.rawY
                 dragOffsetX = event.rawX - params.x
                 dragOffsetY = event.rawY - params.y

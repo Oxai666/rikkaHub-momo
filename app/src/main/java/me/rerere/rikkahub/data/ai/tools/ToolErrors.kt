@@ -60,12 +60,16 @@ object ToolErrors {
     const val INTERNAL_ERROR = -32603
 
     // ---- MCP 扩展码 ----
+
     /** 实现自定义错误的通用桶：映射不到标准码的归入此处，细粒度见 data.error。 */
     const val SERVER_ERROR = -32000
+
     /** MCP：请求的资源不存在。 */
     const val RESOURCE_NOT_FOUND = -32002
+
     /** MCP：请求被取消。 */
     const val REQUEST_CANCELLED = -32800
+
     /** MCP：内容超限。 */
     const val CONTENT_TOO_LARGE = -32801
 

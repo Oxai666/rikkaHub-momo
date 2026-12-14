@@ -23,8 +23,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import me.rerere.rikkahub.R
-import me.rerere.rikkahub.data.pty.RootPtySessionRegistry
 import me.rerere.rikkahub.RouteActivity
+import me.rerere.rikkahub.data.pty.RootPtySessionRegistry
 import org.koin.android.ext.android.inject
 
 private const val TAG = "RootPtyFgs"

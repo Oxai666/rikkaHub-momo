@@ -2,19 +2,19 @@ package me.rerere.rikkahub.workflow.condition
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.usage.UsageEvents
+import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.location.LocationManager
 import android.net.wifi.WifiManager
-import android.app.usage.UsageEvents
-import android.app.usage.UsageStatsManager
 import android.os.BatteryManager
 import android.os.PowerManager
 import androidx.core.content.ContextCompat
-import me.rerere.rikkahub.workflow.model.WorkflowContext
 import me.rerere.rikkahub.data.log.AppLog
+import me.rerere.rikkahub.workflow.model.WorkflowContext
 
 /**
  * Phase 12 — builds a [WorkflowContext] snapshot at evaluation time.

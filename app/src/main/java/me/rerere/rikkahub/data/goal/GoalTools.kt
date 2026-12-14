@@ -83,7 +83,10 @@ private fun createGoalTool(key: String): Tool = Tool(
         if (objective.isBlank()) {
             return@Tool listOf(
                 UIMessagePart.Text(
-                    buildJsonObject { put("ok", false); put("error", "objective is required") }.toString()
+                    buildJsonObject {
+                        put("ok", false)
+                        put("error", "objective is required")
+                    }.toString()
                 )
             )
         }
@@ -111,7 +114,9 @@ private fun createGoalTool(key: String): Tool = Tool(
         GoalStore.clearBlocked(key)
         GoalStore.resetContinuation(key)
         listOf(UIMessagePart.Text(buildJsonObject {
-            put("ok", true); put("objective", objective); put("status", "active")
+            put("ok", true)
+            put("objective", objective)
+            put("status", "active")
         }.toString()))
     },
 )
@@ -153,7 +158,10 @@ private fun updateGoalTool(key: String): Tool = Tool(
         if (goal == null) {
             return@Tool listOf(
                 UIMessagePart.Text(
-                    buildJsonObject { put("ok", false); put("error", "NO_GOAL") }.toString()
+                    buildJsonObject {
+                        put("ok", false)
+                        put("error", "NO_GOAL")
+                    }.toString()
                 )
             )
         }

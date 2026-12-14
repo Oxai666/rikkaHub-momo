@@ -9,7 +9,9 @@ import kotlinx.coroutines.withContext
 /** 进程级开关由启动偏好持有；detach 只关闭 CDP 会话，不撤销用户的调试授权。 */
 object WebViewDebugging {
     @Volatile private var enabled = false
+
     @Volatile private var provider = "unknown"
+
     @Volatile private var lastFailure: String? = null
 
     /** 主线程执行并等待完成；不缓存成功或失败，每次 attach 都允许重试。 */

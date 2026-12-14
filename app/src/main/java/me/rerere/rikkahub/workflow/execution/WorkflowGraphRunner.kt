@@ -232,8 +232,11 @@ class WorkflowGraphRunner(
         }
         is JsonArray -> buildJsonArray { element.forEach { add(resolveJson(it, results)) } }
         is JsonPrimitive -> {
-            if (element.isString) JsonPrimitive(resolveString(element.content, results))
-            else element
+            if (element.isString) {
+                JsonPrimitive(resolveString(element.content, results))
+            } else {
+                element
+            }
         }
     }
 

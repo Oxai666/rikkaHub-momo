@@ -25,7 +25,7 @@ import java.io.InputStream
 import java.nio.charset.Charset
 
 private const val WEB_FETCH_TIMEOUT_MS = 30_000L
-internal const val WEB_FETCH_BODY_CAP = 8 * 1024  // 8 KB
+internal const val WEB_FETCH_BODY_CAP = 8 * 1024 // 8 KB
 
 /** Cap for extracted prose. Higher than the raw cap because prose is all signal. */
 internal const val WEB_FETCH_EXTRACT_CAP = 32 * 1024
@@ -163,7 +163,10 @@ fun webFetchTool(client: OkHttpClient): Tool = Tool(
                 })
                 put("extract_mode", buildJsonObject {
                     put("type", "string")
-                    put("description", "raw (default), article (main prose, use to read a page), text, links, or metadata")
+                    put(
+                        "description",
+                        "raw (default), article (main prose, use to read a page), text, links, or metadata"
+                    )
                 })
                 put("max_chars", buildJsonObject {
                     put("type", "integer")

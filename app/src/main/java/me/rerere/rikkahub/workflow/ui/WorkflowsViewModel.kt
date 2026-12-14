@@ -6,17 +6,17 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import me.rerere.rikkahub.data.ai.tools.local.LocalToolOption
+import me.rerere.rikkahub.data.datastore.SettingsStore
+import me.rerere.rikkahub.data.model.Assistant
+import me.rerere.rikkahub.data.model.Conversation
+import me.rerere.rikkahub.data.preferences.ToolApprovalPreferences
+import me.rerere.rikkahub.data.repository.ConversationRepository
 import me.rerere.rikkahub.workflow.execution.WorkflowEngine
 import me.rerere.rikkahub.workflow.execution.WorkflowEngine.FireOutcome
 import me.rerere.rikkahub.workflow.model.WorkflowDefinition
 import me.rerere.rikkahub.workflow.model.WorkflowRun
 import me.rerere.rikkahub.workflow.repository.WorkflowRepository
-import me.rerere.rikkahub.data.repository.ConversationRepository
-import me.rerere.rikkahub.data.model.Conversation
-import me.rerere.rikkahub.data.preferences.ToolApprovalPreferences
-import me.rerere.rikkahub.data.datastore.SettingsStore
-import me.rerere.rikkahub.data.model.Assistant
-import me.rerere.rikkahub.data.ai.tools.local.LocalToolOption
 import me.rerere.rikkahub.workflow.repository.WorkflowRepository.Loaded
 
 class WorkflowsViewModel(
@@ -47,8 +47,11 @@ class WorkflowsViewModel(
         toolApprovalPreferences.current().contains(CONVERSATION_SEND_TOOL)
 
     suspend fun setConversationSendAllowed(allowed: Boolean) {
-        if (allowed) toolApprovalPreferences.grantAlways(CONVERSATION_SEND_TOOL)
-        else toolApprovalPreferences.revoke(CONVERSATION_SEND_TOOL)
+        if (allowed) {
+            toolApprovalPreferences.grantAlways(CONVERSATION_SEND_TOOL)
+        } else {
+            toolApprovalPreferences.revoke(CONVERSATION_SEND_TOOL)
+        }
     }
 
     companion object {

@@ -96,8 +96,11 @@ object BrowserTabs {
         val id = _activeId.value
         _tabs.update { list ->
             list.map {
-                if (it.id != id) it
-                else it.copy(url = url, title = title?.takeIf { t -> t.isNotBlank() } ?: it.title)
+                if (it.id != id) {
+                    it
+                } else {
+                    it.copy(url = url, title = title?.takeIf { t -> t.isNotBlank() } ?: it.title)
+                }
             }
         }
     }

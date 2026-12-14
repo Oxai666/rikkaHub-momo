@@ -57,7 +57,10 @@ class BrowserEvidenceStore(
     private val maxBodyChars: Int = 32 * 1024,
 ) {
 
-    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = false }
+    private val json = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = false
+    }
     private val dir: File get() = File(context.filesDir, "browser-evidence").apply { mkdirs() }
 
     private val writeQueue = Channel<Pair<String, EvidenceEntry>>(

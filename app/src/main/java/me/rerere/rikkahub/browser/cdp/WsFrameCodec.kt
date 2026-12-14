@@ -56,7 +56,10 @@ object WsFrameCodec {
     fun encodeText(text: String): ByteArray = encodeClientFrame(OP_TEXT, text.toByteArray(Charsets.UTF_8))
 
     fun encodeClose(code: Int, reason: String): ByteArray =
-        encodeClientFrame(OP_CLOSE, byteArrayOf(((code shr 8) and 0xFF).toByte(), (code and 0xFF).toByte()) + reason.toByteArray(Charsets.UTF_8))
+        encodeClientFrame(
+            OP_CLOSE,
+            byteArrayOf(((code shr 8) and 0xFF).toByte(), (code and 0xFF).toByte()) + reason.toByteArray(Charsets.UTF_8)
+        )
 
     fun encodePong(pingPayload: ByteArray): ByteArray = encodeClientFrame(OP_PONG, pingPayload)
 

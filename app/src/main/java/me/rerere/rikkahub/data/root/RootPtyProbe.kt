@@ -6,10 +6,10 @@ import android.util.Log
 import com.termux.terminal.RootPtyTransport
 import com.termux.terminal.TerminalSession
 import com.termux.terminal.TerminalSessionClient
-import me.rerere.rikkahub.service.RootPtyForegroundService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import me.rerere.rikkahub.service.RootPtyForegroundService
 
 /**
  * S0 smoke test for the root PTY: open one headless terminal, show its visible screen, then close

@@ -7,9 +7,9 @@ import android.webkit.WebView
 import androidx.webkit.ScriptHandler
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
-import java.util.concurrent.ConcurrentHashMap
 import kotlinx.serialization.json.JsonPrimitive
 import me.rerere.rikkahub.browser.inject.PageScriptInstaller
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * 每引擎一个安装器：为每个 tab 的 WebView 装 `TaixuBridge`（addJavascriptInterface）
@@ -87,7 +87,8 @@ class HookInstaller(
         val literal = JsonPrimitive(payload).toString()
         runCatching {
             view.evaluateJavascript(
-                "window.__rikkaApplyRules&&window.__rikkaApplyRules($literal)", null
+                "window.__rikkaApplyRules&&window.__rikkaApplyRules($literal)",
+                null
             )
         }
     }

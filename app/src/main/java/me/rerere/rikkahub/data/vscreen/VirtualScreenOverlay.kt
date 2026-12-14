@@ -331,7 +331,10 @@ object VirtualScreenOverlay {
         val to = mapToScreen(view, x2, y2) ?: return
         CoroutineScope(Dispatchers.IO).launch {
             VirtualScreenManager.swipe(
-                from.first, from.second, to.first, to.second,
+                from.first,
+                from.second,
+                to.first,
+                to.second,
                 durationMs.coerceIn(80, 2_000).toLong(),
             )
         }

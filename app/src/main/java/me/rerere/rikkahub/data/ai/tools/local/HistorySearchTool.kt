@@ -51,13 +51,15 @@ fun historySearchTool(context: Context, conversationId: String?): Tool = Tool(
                 })
                 put("index", buildJsonObject {
                     put("type", "integer")
-                    put("description", "Which archive to search (1 = 压缩会话1, 2 = 压缩会话2, …). Required for read and search.")
+                    put(
+                        "description",
+                        "Which archive to search (1 = 压缩会话1, 2 = 压缩会话2, …). Required for read and search."
+                    )
                 })
                 put("keyword", buildJsonObject {
                     put("type", "string")
                     put("description", "Keyword to look for. Required for search.")
                 })
-
             },
             required = listOf("action")
         )
@@ -126,9 +128,11 @@ fun historySearchTool(context: Context, conversationId: String?): Tool = Tool(
                     )
                 }
                 val text = runCatching { entry.file.readText(Charsets.UTF_8) }
-                    .getOrElse { return@Tool listOf(UIMessagePart.Text(
-                        buildJsonObject { put("error", "read_failed: ${it.message}") }.toString()
-                    )) }
+                    .getOrElse {
+                        return@Tool listOf(UIMessagePart.Text(
+                            buildJsonObject { put("error", "read_failed: ${it.message}") }.toString()
+                        ))
+                    }
                 // 存档可能很长，截断保护上下文
                 listOf(
                     UIMessagePart.Text(
@@ -174,7 +178,10 @@ fun historySearchTool(context: Context, conversationId: String?): Tool = Tool(
                 if (entries.isEmpty()) {
                     return@Tool listOf(
                         UIMessagePart.Text(
-                            buildJsonObject { put("error", "archive_not_found"); put("index", index) }.toString()
+                            buildJsonObject {
+                                put("error", "archive_not_found")
+                                put("index", index)
+                            }.toString()
                         )
                     )
                 }

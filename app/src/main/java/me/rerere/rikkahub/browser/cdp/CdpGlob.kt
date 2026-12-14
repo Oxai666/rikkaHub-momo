@@ -16,8 +16,11 @@ object CdpGlob {
                 '?' -> sb.append('.')
                 else -> {
                     // 非 glob 元字符全部按正则字面量转义
-                    if (c.isLetterOrDigit() || c == '_') sb.append(c)
-                    else sb.append('\\').append(c)
+                    if (c.isLetterOrDigit() || c == '_') {
+                        sb.append(c)
+                    } else {
+                        sb.append('\\').append(c)
+                    }
                 }
             }
         }

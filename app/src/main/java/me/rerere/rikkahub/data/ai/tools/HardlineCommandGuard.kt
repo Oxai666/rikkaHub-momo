@@ -56,6 +56,7 @@ object HardlineCommandGuard {
      * shutdown / reboot / mkfs rules by wrapping them in a shell-eval invocation.
      */
     private const val CMD_POS_BARE = "(?:^|[;&|\\n`]|\\\$\\()"
+
     // `busybox sh -c "…"` is a common Android invocation form, hence the optional
     // busybox prefix. `ash` is BusyBox's default shell.
     private const val SHELL_EVAL_OPEN =
@@ -63,15 +64,15 @@ object HardlineCommandGuard {
 
     private const val CMD_POS =
         "(?:(?:" + CMD_POS_BARE + ")|(?:" + SHELL_EVAL_OPEN + "))" +
-        "\\s*" +
-        "(?:sudo\\s+(?:-[^\\s]+\\s+)*)?" +
-        "(?:env\\s+(?:\\w+=\\S*\\s+)*)?" +
-        "(?:(?:exec|nohup|setsid|time)\\s+)*" +
-        "\\s*" +
-        // Optional absolute-path prefix so /usr/sbin/shutdown matches the same way bare
-        // 'shutdown' does. The greedy `[\w./_-]*/` consumes everything up to the last
-        // slash so the trailing command name is what's matched by the (cmd1|cmd2) group.
-        "(?:[\\w./_-]*/)?"
+            "\\s*" +
+            "(?:sudo\\s+(?:-[^\\s]+\\s+)*)?" +
+            "(?:env\\s+(?:\\w+=\\S*\\s+)*)?" +
+            "(?:(?:exec|nohup|setsid|time)\\s+)*" +
+            "\\s*" +
+            // Optional absolute-path prefix so /usr/sbin/shutdown matches the same way bare
+            // 'shutdown' does. The greedy `[\w./_-]*/` consumes everything up to the last
+            // slash so the trailing command name is what's matched by the (cmd1|cmd2) group.
+            "(?:[\\w./_-]*/)?"
 
     /**
      * End-of-path anchor: whitespace, a shell-eval closing quote, or end of input.
@@ -188,9 +189,15 @@ object HardlineCommandGuard {
         // payload, but we can refuse to evaluate the result of a decoder.
         // Long-form --decode/--revert also decode (the old short-flag-only pattern was
         // bypassed by `base64 --decode | sh`); busybox/toybox wrappers and ash are shells too.
-        Regex("\\b(base64|xxd)\\s+(?:-[^\\s]*\\s+)*(?:-[dr]\\b|--decode\\b|--decod[e]?\\b|--revert\\b|--recover\\b)[^|]*\\|\\s*(?:eval\\b|(?:busybox|toybox)\\s+(?:-[^\\s]*\\s+)*(?:bash|sh|zsh|dash|ksh|csh|ash)\\b|(?:bash|sh|zsh|dash|ksh|csh|ash)\\b)", IGNORE_CASE) to
+        Regex(
+            "\\b(base64|xxd)\\s+(?:-[^\\s]*\\s+)*(?:-[dr]\\b|--decode\\b|--decod[e]?\\b|--revert\\b|--recover\\b)[^|]*\\|\\s*(?:eval\\b|(?:busybox|toybox)\\s+(?:-[^\\s]*\\s+)*(?:bash|sh|zsh|dash|ksh|csh|ash)\\b|(?:bash|sh|zsh|dash|ksh|csh|ash)\\b)",
+            IGNORE_CASE
+        ) to
             "encoded payload piped to shell",
-        Regex("\\bprintf\\s+[\"'][^\"']*\\\\x[^\"']*[\"'][^|]*\\|\\s*(?:eval\\b|(?:busybox|toybox)\\s+(?:-[^\\s]*\\s+)*(?:bash|sh|zsh|dash|ksh|csh|ash)\\b|(?:bash|sh|zsh|dash|ksh|csh|ash)\\b)", IGNORE_CASE) to
+        Regex(
+            "\\bprintf\\s+[\"'][^\"']*\\\\x[^\"']*[\"'][^|]*\\|\\s*(?:eval\\b|(?:busybox|toybox)\\s+(?:-[^\\s]*\\s+)*(?:bash|sh|zsh|dash|ksh|csh|ash)\\b|(?:bash|sh|zsh|dash|ksh|csh|ash)\\b)",
+            IGNORE_CASE
+        ) to
             "hex-encoded payload piped to shell",
         // `eval \$(…)` — running the output of an arbitrary subshell as code. The subshell
         // body itself can be anything, by definition opaque to a regex floor.
@@ -267,7 +274,9 @@ object HardlineCommandGuard {
                     ?.joinToString(" ")
                 if (exe != null || args != null) {
                     checkCommand("${exe.orEmpty()} ${args.orEmpty()}")
-                } else null
+                } else {
+                    null
+                }
             }
             // 设备侧 shell、SSH 与沙箱工作区 shell 同构（单命令或 commands 批量），统一检查 command 与 commands[]。
             toolName in SHELL_COMMAND_TOOLS -> checkSingleOrBatchCommands(input)
@@ -276,7 +285,8 @@ object HardlineCommandGuard {
             // root PTY 的输入走 data；registry 内部本来也查，这里只是让中央那道闸门能覆盖到
             toolName == "pty_write" ->
                 checkCommand(input.optString("data"))
-            toolName == "app_force_stop" || toolName == "app_disable" || toolName == "app_enable" || toolName == "app_uninstall" -> {
+            toolName == "app_force_stop" || toolName == "app_disable" || toolName == "app_enable" ||
+                toolName == "app_uninstall" -> {
                 val pkg = input.optString("package")
                 checkCommand("am force-stop $pkg") // 复用 checkCommand 的 shell 注入防护；包名本身由工具内 PACKAGE_REGEX 兜底
             }

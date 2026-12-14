@@ -1,8 +1,8 @@
 package me.rerere.rikkahub.browser.hook
 
+import kotlinx.serialization.json.Json
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
-import kotlinx.serialization.json.Json
 
 /**
  * Hook 规则表：规则 + 持久脚本 + 版本化 payload 缓存。

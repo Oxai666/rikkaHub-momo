@@ -1,13 +1,13 @@
 package me.rerere.rikkahub.workflow.trigger
 
+import android.bluetooth.BluetoothDevice
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.media.AudioManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.wifi.WifiManager
-import android.bluetooth.BluetoothDevice
-import android.media.AudioManager
 import android.os.BatteryManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -55,7 +55,9 @@ class WorkflowBroadcastReceiver : BroadcastReceiver(), KoinComponent {
                 connected = isWifiConnected(context),
                 ssid = currentWifiSsid(context),
             )
-        } else null
+        } else {
+            null
+        }
         val previousWifi = if (wifiState != null) WifiStateStore.previous(context) else null
         if (wifiState != null) WifiStateStore.remember(context, wifiState)
         val bluetoothAddress = runCatching {
@@ -77,7 +79,9 @@ class WorkflowBroadcastReceiver : BroadcastReceiver(), KoinComponent {
                     bluetoothAddress = bluetoothAddress,
                     headsetState = headsetState,
                 )
-            ) return@forEach
+            ) {
+                return@forEach
+            }
             engine.fire(loaded.entity.id)
         }
     }

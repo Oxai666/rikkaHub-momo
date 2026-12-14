@@ -2,16 +2,16 @@ package me.rerere.rikkahub.workflow.tools
 
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 import me.rerere.ai.core.InputSchema
 import me.rerere.ai.core.Tool
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.data.ai.tools.ToolErrors
-import me.rerere.rikkahub.service.ChatService
 import me.rerere.rikkahub.data.repository.ConversationRepository
+import me.rerere.rikkahub.service.ChatService
 import org.koin.java.KoinJavaComponent
 import kotlin.uuid.Uuid
 
@@ -69,7 +69,9 @@ fun conversationSendMessageTool(): Tool = Tool(
             conversations.getRecentConversations(50)
                 .firstOrNull { it.title.equals(rawTitle, ignoreCase = true) }
                 ?.id
-        } else null
+        } else {
+            null
+        }
         if (id == null) {
             return@Tool error("conversation_not_found", "conversation_id or a matching conversation_title is required")
         }

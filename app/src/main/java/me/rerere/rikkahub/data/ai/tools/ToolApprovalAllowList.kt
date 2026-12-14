@@ -18,7 +18,7 @@ object ToolApprovalAllowList {
     private val perChat: MutableSet<String> =
         java.util.concurrent.ConcurrentHashMap.newKeySet()
 
-    private fun key(conversationId: Uuid, toolName: String) = "${conversationId}::${toolName}"
+    private fun key(conversationId: Uuid, toolName: String) = "$conversationId::$toolName"
 
     /** True iff "Allow for this chat" has been granted for [toolName] in [conversationId]. */
     fun isAllowedForChat(conversationId: Uuid, toolName: String): Boolean =
@@ -32,7 +32,7 @@ object ToolApprovalAllowList {
     /** Drop every per-chat grant for the given conversation. Used by /new and the fresh-
      *  chat reset path so a new conversation starts with a clean slate. */
     fun clearChat(conversationId: Uuid) {
-        val prefix = "${conversationId}::"
+        val prefix = "$conversationId::"
         perChat.removeIf { it.startsWith(prefix) }
     }
 
@@ -47,7 +47,7 @@ object ToolApprovalAllowList {
     /** Snapshot of every grant for [conversationId]. Used by the "what have I allowed?"
      *  UI surface so it can render one row per active grant + a revoke button. */
     fun listForChat(conversationId: Uuid): List<String> {
-        val prefix = "${conversationId}::"
+        val prefix = "$conversationId::"
         return perChat.asSequence()
             .filter { it.startsWith(prefix) }
             .map { it.removePrefix(prefix) }

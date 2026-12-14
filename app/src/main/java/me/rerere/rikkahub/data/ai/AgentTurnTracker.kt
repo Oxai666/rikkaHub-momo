@@ -21,11 +21,14 @@ object AgentTurnTracker {
      */
     private class TurnState {
         @Volatile var navigatedAway: Boolean = false
+
         @Volatile var destination: String? = null
+
         @Volatile var didAutomate: Boolean = false
     }
 
     private val states = java.util.concurrent.ConcurrentHashMap<String, TurnState>()
+
     @Volatile private var activeSlot: String = ""
 
     /** Switch the active slot before a generation turn starts (called with conversationId). */
@@ -77,7 +80,6 @@ object AgentTurnTracker {
     fun recordAutomationAction() {
         stateFor(activeSlot).didAutomate = true
     }
-
 
     /** Snapshot-based decision inputs for a finished conversation (auto-return judgment). */
     fun snapshot(conversationId: String?): TurnSnapshot =

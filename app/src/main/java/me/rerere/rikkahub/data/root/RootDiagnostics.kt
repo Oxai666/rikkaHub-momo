@@ -90,14 +90,24 @@ object RootDiagnostics {
         val specs = when (brand()) {
             RomBrand.XIAOMI -> listOf(
                 Spec("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity"),
-                Spec("com.miui.securitycenter", "com.miui.permcenter.permissions.PermissionsEditorActivity", "extra_pkgname"),
+                Spec(
+                    "com.miui.securitycenter",
+                    "com.miui.permcenter.permissions.PermissionsEditorActivity",
+                    "extra_pkgname"
+                ),
             )
             RomBrand.HUAWEI -> listOf(
                 Spec("com.huawei.systemmanager", "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity"),
-                Spec("com.huawei.systemmanager", "com.huawei.systemmanager.appcontrol.activity.StartupAppControlActivity"),
+                Spec(
+                    "com.huawei.systemmanager",
+                    "com.huawei.systemmanager.appcontrol.activity.StartupAppControlActivity"
+                ),
             )
             RomBrand.HONOR -> listOf(
-                Spec("com.hihonor.systemmanager", "com.hihonor.systemmanager.startupmgr.ui.StartupNormalAppListActivity"),
+                Spec(
+                    "com.hihonor.systemmanager",
+                    "com.hihonor.systemmanager.startupmgr.ui.StartupNormalAppListActivity"
+                ),
             )
             RomBrand.OPPO -> listOf(
                 Spec("com.coloros.safecenter", "com.coloros.safecenter.permission.startup.StartupAppListActivity"),
@@ -206,6 +216,13 @@ object RootDiagnostics {
     )
 
     private enum class RomBrand {
-        XIAOMI, HUAWEI, HONOR, OPPO, VIVO, MEIZU, SAMSUNG, OTHER
+        XIAOMI,
+        HUAWEI,
+        HONOR,
+        OPPO,
+        VIVO,
+        MEIZU,
+        SAMSUNG,
+        OTHER
     }
 }

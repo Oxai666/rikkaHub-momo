@@ -24,7 +24,10 @@ object PlanStore {
     private const val DIR = "agent-state"
     private const val FILE = "plans.json"
 
-    private val json = Json { ignoreUnknownKeys = true; prettyPrint = true }
+    private val json = Json {
+        ignoreUnknownKeys = true
+        prettyPrint = true
+    }
 
     private val plans = ConcurrentHashMap<String, PlanSnapshot>()
     private val flows = ConcurrentHashMap<String, MutableStateFlow<PlanSnapshot>>()

@@ -45,15 +45,15 @@ class SettingTermuxViewModel(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
             initialValue =
-                TermuxRuntimeConfig(
-                    commandTimeoutMs = TermuxDefaults.DEFAULT_COMMAND_TIMEOUT_MS,
-                    turnBudgetMs = TermuxDefaults.DEFAULT_TURN_BUDGET_MS,
-                    verifyTimeoutMs = TermuxDefaults.DEFAULT_VERIFY_TIMEOUT_MS,
-                    defaultWorkingDir = TermuxDefaults.DEFAULT_WORKING_DIR,
-                    maxStdoutBytes = TermuxDefaults.DEFAULT_MAX_STDOUT,
-                    maxStderrBytes = TermuxDefaults.DEFAULT_MAX_STDERR,
-                    aptWrapEnabled = TermuxDefaults.DEFAULT_APT_WRAP_ENABLED,
-                ),
+            TermuxRuntimeConfig(
+                commandTimeoutMs = TermuxDefaults.DEFAULT_COMMAND_TIMEOUT_MS,
+                turnBudgetMs = TermuxDefaults.DEFAULT_TURN_BUDGET_MS,
+                verifyTimeoutMs = TermuxDefaults.DEFAULT_VERIFY_TIMEOUT_MS,
+                defaultWorkingDir = TermuxDefaults.DEFAULT_WORKING_DIR,
+                maxStdoutBytes = TermuxDefaults.DEFAULT_MAX_STDOUT,
+                maxStderrBytes = TermuxDefaults.DEFAULT_MAX_STDERR,
+                aptWrapEnabled = TermuxDefaults.DEFAULT_APT_WRAP_ENABLED,
+            ),
         )
 
     // --- Write helpers. Unit conversion happens here so [TermuxPreferences] always receives ms/bytes. ---

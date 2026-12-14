@@ -29,8 +29,8 @@ object ToolApprovalDefaults {
     val ALWAYS_ASK: Set<String> = setOf(
         // Shell / arbitrary code execution
         "termux_run_command",
-        "termux_session_start",  // opens a persistent interactive shell; the meaningful consent moment
-        "transcribe_audio_file",  // shells out to whisper-cli via Termux; reads arbitrary audio files
+        "termux_session_start", // opens a persistent interactive shell; the meaningful consent moment
+        "transcribe_audio_file", // shells out to whisper-cli via Termux; reads arbitrary audio files
         "eval_javascript",
 
         // Remote shell (SSH)
@@ -78,19 +78,19 @@ object ToolApprovalDefaults {
         "scroll",
         "set_text",
         "click_node",
-        "click_and_read",  // click + post-click tree read: same side effect as click_node
+        "click_and_read", // click + post-click tree read: same side effect as click_node
         "global_action",
-        "phone_use",       // operates other apps through its own accessibility service; same trust footprint as tap
+        "phone_use", // operates other apps through its own accessibility service; same trust footprint as tap
         "launch_app",
-        "launch_activity",   // launches a specific activity, same trust footprint as launch_app
-        "open_url",          // can dial tel:, draft mailto:, hand a URI to any app
-        "open_file",         // ACTION_VIEW on a user-supplied path — same surface as launch_app
-        "wake_screen",       // acquires wake lock, turns screen on at night
+        "launch_activity", // launches a specific activity, same trust footprint as launch_app
+        "open_url", // can dial tel:, draft mailto:, hand a URI to any app
+        "open_file", // ACTION_VIEW on a user-supplied path — same surface as launch_app
+        "wake_screen", // acquires wake lock, turns screen on at night
 
         // Privacy / hardware actuation
         "take_photo",
         "record_audio",
-        "speech_to_text",    // activates the microphone + uploads audio to recognizer
+        "speech_to_text", // activates the microphone + uploads audio to recognizer
         "verify_fingerprint",
         "share",
         "set_torch",
@@ -123,7 +123,7 @@ object ToolApprovalDefaults {
         // Notification listener side effects (read-only listing is free, mutating is not)
         "dismiss_notification",
         "notification_action_click",
-        "notification_reply",       // fires a notification's direct-reply RemoteInput action
+        "notification_reply", // fires a notification's direct-reply RemoteInput action
 
         // File manager — all ops are side-effecting or read PII from arbitrary paths
         "list_files",
@@ -265,18 +265,18 @@ object ToolApprovalDefaults {
         // Phase 25 — Phase 3 second cut. Every mutating tool is approval-gated; the
         // read-only tools (keystore_verify, keystore_list_keys, list_storage_volumes,
         // list_granted_directories, list_zip_contents) are deliberately NOT in this set.
-        "send_sms",                 // sends a real SMS — costs money / leaves the device
-        "set_wallpaper",            // changes a visible device setting
-        "keystore_generate_key",    // creates a hardware key (NO_ALWAYS_ALLOW below)
-        "keystore_sign",            // signs arbitrary data with the user's key
-        "keystore_encrypt",         // encrypts with the user's key
-        "keystore_decrypt",         // decrypts ciphertext (NO_ALWAYS_ALLOW below)
-        "keystore_delete_key",      // destroys a key
-        "nfc_read_tag",             // opens a foreground reader session
-        "nfc_write_tag",            // writes NDEF to a physical tag (NO_ALWAYS_ALLOW below)
-        "grant_directory_access",   // persistent read+write to a whole tree (NO_ALWAYS_ALLOW below)
-        "zip_files",                // writes an archive to disk / a granted tree
-        "unzip_file",               // writes extracted files to disk / a granted tree
+        "send_sms", // sends a real SMS — costs money / leaves the device
+        "set_wallpaper", // changes a visible device setting
+        "keystore_generate_key", // creates a hardware key (NO_ALWAYS_ALLOW below)
+        "keystore_sign", // signs arbitrary data with the user's key
+        "keystore_encrypt", // encrypts with the user's key
+        "keystore_decrypt", // decrypts ciphertext (NO_ALWAYS_ALLOW below)
+        "keystore_delete_key", // destroys a key
+        "nfc_read_tag", // opens a foreground reader session
+        "nfc_write_tag", // writes NDEF to a physical tag (NO_ALWAYS_ALLOW below)
+        "grant_directory_access", // persistent read+write to a whole tree (NO_ALWAYS_ALLOW below)
+        "zip_files", // writes an archive to disk / a granted tree
+        "unzip_file", // writes extracted files to disk / a granted tree
 
         // agent-keyboard control — every tool that mutates the focused text field or cursor
         // is side-effecting and approval-gated. The two read tools (keyboard_read_field,
@@ -434,6 +434,7 @@ object ToolApprovalDefaults {
      */
     fun mcpRelayNeedsApproval(toolName: String, storedNeedsApproval: Boolean): Boolean =
         requiresApproval(toolName) && storedNeedsApproval
+
     /**
      * Snapshot of the persistent authorisation state a headless fire consults.
      * Read once per fire (not per action) so a grant revoked mid-run cannot

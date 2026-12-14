@@ -1,6 +1,5 @@
 package me.rerere.rikkahub.browser.cdp
 
-import java.util.concurrent.ConcurrentHashMap
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -10,6 +9,7 @@ import kotlinx.serialization.json.put
 import me.rerere.rikkahub.browser.BrowserEventBus
 import me.rerere.rikkahub.browser.hook.HookRuleStore
 import me.rerere.rikkahub.browser.hook.NetworkBodyStore
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * 单 tab 的完整 CDP 连接：一个 WebSocket 会话承载 page 会话 + auto-attach 的 worker 子会话。

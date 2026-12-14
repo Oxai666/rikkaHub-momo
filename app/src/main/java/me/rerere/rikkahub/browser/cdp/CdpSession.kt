@@ -4,8 +4,8 @@ import android.util.Log
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
@@ -41,9 +41,13 @@ class CdpSession(
     private val json = Json { ignoreUnknownKeys = true }
     private val nextId = AtomicInteger(0)
     private val pending = ConcurrentHashMap<Int, CompletableDeferred<JsonObject>>()
-    private val eventChannel = Channel<Pair<JsonObject, String?>>(capacity = 256, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    private val eventChannel =
+        Channel<Pair<JsonObject, String?>>(capacity = 256, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
     @Volatile private var droppedEvents = 0L
+
     @Volatile private var listener: EventListener? = null
+
     @Volatile private var closedByUs = false
     private var pumpJob: Job? = null
 

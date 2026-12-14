@@ -5,10 +5,10 @@ import android.util.Log
 import java.io.File
 import java.io.FileOutputStream
 import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.util.Date
+import java.util.Locale
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -124,7 +124,7 @@ object FileLogSink {
         line: String,
     ) {
         val dir = logsDir ?: return
-        val file = File(dir, "${kind}-${dateFormat.format(Date())}.log")
+        val file = File(dir, "$kind-${dateFormat.format(Date())}.log")
         if (file.exists() && file.length() > maxFileSizeOf(kind)) {
             rotateFiles(file, maxFilesOf(kind))
         }
@@ -147,7 +147,12 @@ object FileLogSink {
         for (i in maxFiles - 1 downTo 1) {
             val from = File(file.path + ".$i")
             val to = File(file.path + ".${i + 1}")
-            if (from.exists()) runCatching { if (to.exists()) to.delete(); from.renameTo(to) }
+            if (from.exists()) {
+                runCatching {
+                    if (to.exists()) to.delete()
+                    from.renameTo(to)
+                }
+            }
         }
         val first = File(file.path + ".1")
         if (first.exists()) runCatching { first.delete() }
@@ -202,7 +207,12 @@ private fun readFileTailLines(
             raf.readFully(buf)
             val lines = String(buf, Charsets.UTF_8).lines()
             val completeLines = if (startOffset > 0L && lines.size > 1) lines.drop(1) else lines
-            val nonEmpty = if (completeLines.lastOrNull()?.isEmpty() == true) completeLines.dropLast(1) else completeLines
+            val nonEmpty = if (completeLines.lastOrNull()?.isEmpty() ==
+                true) {
+                completeLines.dropLast(1)
+            } else {
+                completeLines
+            }
             if (nonEmpty.size >= maxLines || startOffset == 0L) {
                 nonEmpty.takeLast(maxLines)
             } else {

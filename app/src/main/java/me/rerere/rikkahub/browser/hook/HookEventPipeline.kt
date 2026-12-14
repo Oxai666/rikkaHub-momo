@@ -1,18 +1,18 @@
 package me.rerere.rikkahub.browser.hook
 
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import me.rerere.rikkahub.browser.BrowserEvent
 import me.rerere.rikkahub.browser.BrowserEventBus
 import me.rerere.rikkahub.browser.CapturedRequest
 import me.rerere.rikkahub.browser.hook.HookEventParser.HookBridgeEvent
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * 页内事件管道：桥的 onEvent → 有界 Channel → 消费协程解析分发。
@@ -111,7 +111,8 @@ class HookEventPipeline(
             )
             is HookBridgeEvent.HookError -> eventBus.publish(
                 BrowserEvent.ConsoleLogged(
-                    event.tabId, "WARNING",
+                    event.tabId,
+                    "WARNING",
                     "hook runtime error [${event.stage}]: ${event.message}",
                     event.ts,
                 )
@@ -196,7 +197,8 @@ class HookEventPipeline(
             scope.launch {
                 eventBus.publish(
                     BrowserEvent.ConsoleLogged(
-                        "", "WARNING",
+                        "",
+                        "WARNING",
                         "hook event backlog: $total events dropped (page too chatty; narrow your hook targets)",
                         System.currentTimeMillis(),
                     )

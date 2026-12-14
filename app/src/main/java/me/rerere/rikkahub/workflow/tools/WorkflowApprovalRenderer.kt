@@ -84,7 +84,9 @@ object WorkflowApprovalRenderer {
                 sb.appendLine("  - ${node.type}: ${node.name.ifBlank { node.id }}$detail")
             }
             def.connections.forEach { edge ->
-                sb.appendLine("    ${edge.sourceNodeId} -> ${edge.targetNodeId}${edge.condition?.let { " [$it]" } ?: ""}")
+                sb.appendLine(
+                    "    ${edge.sourceNodeId} -> ${edge.targetNodeId}${edge.condition?.let { " [$it]" } ?: ""}"
+                )
             }
         }
         sb.appendLine()

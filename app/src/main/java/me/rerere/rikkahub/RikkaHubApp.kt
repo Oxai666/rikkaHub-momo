@@ -1,6 +1,5 @@
 package me.rerere.rikkahub
 
-import kotlin.uuid.Uuid
 import android.app.Application
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -55,6 +54,7 @@ import org.koin.android.ext.koin.androidLogger
 import org.koin.androidx.workmanager.koin.workManagerFactory
 import org.koin.core.context.startKoin
 import java.io.File
+import kotlin.uuid.Uuid
 
 private const val TAG = "RikkaHubApp"
 

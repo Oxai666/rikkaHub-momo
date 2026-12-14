@@ -2,17 +2,17 @@ package me.rerere.rikkahub.browser.cdp
 
 import android.net.LocalSocket
 import android.net.LocalSocketAddress
+import android.os.Process
 import java.io.BufferedReader
+import java.io.ByteArrayOutputStream
+import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.io.InputStreamReader
 import java.io.OutputStream
-import java.io.File
-import java.net.Socket
 import java.net.InetSocketAddress
+import java.net.Socket
 import java.net.URI
-import java.io.ByteArrayOutputStream
-import android.os.Process
 import kotlin.concurrent.thread
 
 /**
@@ -67,7 +67,9 @@ class LocalSocketCdpTransport(
         return object : CdpConnection {
             override val input get() = socket.inputStream
             override val output get() = socket.outputStream
-            override fun close() { runCatching { socket.close() } }
+            override fun close() {
+                runCatching { socket.close() }
+            }
         }
     }
 }
@@ -86,7 +88,9 @@ class TcpCdpTransport(private val host: String, private val port: Int) : CdpTran
         return object : CdpConnection {
             override val input get() = socket.inputStream
             override val output get() = socket.outputStream
-            override fun close() { runCatching { socket.close() } }
+            override fun close() {
+                runCatching { socket.close() }
+            }
         }
     }
 }
@@ -253,11 +257,14 @@ private class StreamWsConnection(
 ) : WsConnection {
     private var listener: WsConnection.Listener? = null
     private val decoder = WsFrameDecoder()
+
     @Volatile private var closed = false
     private var closeCode = 1000
     private var closeReason = "client detach"
+
     // 文本分片重组（CDP 大 payload 可能分片）
     private val textBuffer = ByteArrayOutputStream()
+
     // setListener 之前到达的消息缓存（握手后服务器可能立即推送事件），setListener 时重放
     private val earlyTexts = ArrayDeque<String>()
     private val lock = Any()
@@ -270,7 +277,9 @@ private class StreamWsConnection(
         val headers = String(headerBytes, Charsets.UTF_8)
         if (!WsFrameCodec.validateHandshake(headers, key)) {
             conn.close()
-            throw IOException("websocket handshake rejected for $path: ${headers.lineSequence().firstOrNull() ?: "empty"}")
+            throw IOException(
+                "websocket handshake rejected for $path: ${headers.lineSequence().firstOrNull() ?: "empty"}"
+            )
         }
         // 头部若多读出了帧字节，喂给解码器
         val extra = headerBytes.size - (headers.indexOf("\r\n\r\n") + 4)
@@ -374,9 +383,16 @@ private class StreamWsConnection(
                 }
                 WsFrameCodec.OP_PONG -> Unit // 无需处理
                 WsFrameCodec.OP_CLOSE -> {
-                    val code = if (f.payload.size >= 2)
-                        ((f.payload[0].toInt() and 0xFF) shl 8) or (f.payload[1].toInt() and 0xFF) else 1005
-                    finish(null, code, String(f.payload.copyOfRange(2.coerceAtMost(f.payload.size), f.payload.size), Charsets.UTF_8))
+                    val code = if (f.payload.size >= 2) {
+                        ((f.payload[0].toInt() and 0xFF) shl 8) or (f.payload[1].toInt() and 0xFF)
+                    } else {
+                        1005
+                    }
+                    finish(
+                        null,
+                        code,
+                        String(f.payload.copyOfRange(2.coerceAtMost(f.payload.size), f.payload.size), Charsets.UTF_8)
+                    )
                     return
                 }
             }

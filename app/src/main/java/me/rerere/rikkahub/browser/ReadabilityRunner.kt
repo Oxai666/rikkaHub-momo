@@ -121,8 +121,11 @@ object ReadabilityRunner {
         if (raw == null || raw == "null" || raw == "\"null\"") return null
         return runCatching {
             val outer = Json.parseToJsonElement(raw)
-            val inner = if (outer is JsonPrimitive && outer.isString) outer.contentOrNull.orEmpty()
-                        else outer.toString()
+            val inner = if (outer is JsonPrimitive && outer.isString) {
+                outer.contentOrNull.orEmpty()
+            } else {
+                outer.toString()
+            }
             val element = Json.parseToJsonElement(inner)
             // The JS payload returned `null` directly (no article) — surface as null.
             if (element is JsonPrimitive && element.contentOrNull == null) return@runCatching null

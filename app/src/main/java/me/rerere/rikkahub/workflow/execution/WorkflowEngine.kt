@@ -20,6 +20,7 @@ import me.rerere.ai.core.Tool
 import me.rerere.rikkahub.data.ai.tools.HardlineCommandGuard
 import me.rerere.rikkahub.data.ai.tools.local.LocalTools
 import me.rerere.rikkahub.data.datastore.SettingsStore
+import me.rerere.rikkahub.data.log.AppLog
 import me.rerere.rikkahub.workflow.condition.ConditionEvaluator
 import me.rerere.rikkahub.workflow.condition.ContextProvider
 import me.rerere.rikkahub.workflow.model.WorkflowAction
@@ -28,7 +29,6 @@ import me.rerere.rikkahub.workflow.model.WorkflowRunStatus
 import me.rerere.rikkahub.workflow.repository.WorkflowRepository
 import java.time.LocalDate
 import java.time.ZoneId
-import me.rerere.rikkahub.data.log.AppLog
 
 /**
  * Phase 12 — workflow execution engine. The single entry point for any workflow fire.
@@ -148,10 +148,10 @@ class WorkflowEngine(
                 kind = me.rerere.rikkahub.data.agentrun.AgentRunKind.Workflow,
                 domainId = workflowId,
                 metadata =
-                    buildJsonObject {
-                        put("name", entity.name)
-                        put("trigger", def.trigger::class.simpleName ?: "unknown")
-                    },
+                buildJsonObject {
+                    put("name", entity.name)
+                    put("trigger", def.trigger::class.simpleName ?: "unknown")
+                },
             )
 
         if (!entity.enabled) {
@@ -326,14 +326,14 @@ class WorkflowEngine(
             id = ledgerId,
             status = ledgerStatus,
             lastError =
-                error
-                    ?: if (ledgerStatus ==
-                        me.rerere.rikkahub.data.agentrun.AgentRunStatus.cancelled
-                    ) {
-                        status.name
-                    } else {
-                        null
-                    },
+            error
+                ?: if (ledgerStatus ==
+                    me.rerere.rikkahub.data.agentrun.AgentRunStatus.cancelled
+                ) {
+                    status.name
+                } else {
+                    null
+                },
         )
         return FireOutcome(status, error, summary)
     }
@@ -378,7 +378,8 @@ internal object CooldownGate {
  * Per-action timeout is the action's [WorkflowAction.timeoutSeconds] field; default 60s.
  */
 class WorkflowActionRunner(
-    private val approvalSnapshot: suspend () -> me.rerere.rikkahub.data.ai.tools.ToolApprovalDefaults.HeadlessApprovalSnapshot,
+    private val approvalSnapshot:
+    suspend () -> me.rerere.rikkahub.data.ai.tools.ToolApprovalDefaults.HeadlessApprovalSnapshot,
 ) {
     data class RunResult(
         val success: Boolean,
@@ -427,7 +428,10 @@ class WorkflowActionRunner(
                     )
             if (action.tool in me.rerere.rikkahub.data.ai.tools.ToolApprovalDefaults.NO_ALWAYS_ALLOW ||
                 (tool.needsApproval(action.args) &&
-                    !me.rerere.rikkahub.data.ai.tools.ToolApprovalDefaults.isHeadlessAutoApproved(action.tool, snapshot))
+                    !me.rerere.rikkahub.data.ai.tools.ToolApprovalDefaults.isHeadlessAutoApproved(
+                        action.tool,
+                        snapshot
+                    ))
             ) {
                 logSafe(
                     "workflow action $idx tool=${action.tool} skipped: " +
@@ -521,7 +525,10 @@ class WorkflowActionRunner(
         if (success == false) {
             val error = runCatching { obj["error"]?.jsonPrimitive?.contentOrNull }.getOrNull().orEmpty()
             val message = runCatching { obj["message"]?.jsonPrimitive?.contentOrNull }.getOrNull().orEmpty()
-            return listOfNotNull(error.ifBlank { null }, message.ifBlank { null }).joinToString(": ").ifBlank { "tool_error" }
+            return listOfNotNull(
+                error.ifBlank { null },
+                message.ifBlank { null }
+            ).joinToString(": ").ifBlank { "tool_error" }
         }
         val ok = runCatching { obj["ok"]?.jsonPrimitive?.booleanOrNull }.getOrNull()
         if (ok == false) {

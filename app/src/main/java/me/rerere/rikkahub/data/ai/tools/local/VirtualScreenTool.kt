@@ -3,8 +3,8 @@ package me.rerere.rikkahub.data.ai.tools.local
 import android.content.Context
 import android.graphics.Bitmap
 import android.util.Base64
-import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
@@ -61,7 +61,10 @@ fun virtualScreenTool(context: Context): Tool = Tool(
                 })
                 put("x", buildJsonObject {
                     put("type", "integer")
-                    put("description", "X coordinate in virtual-screen pixels. Used by action=tap as the tap point, and by action=swipe as the start point.")
+                    put(
+                        "description",
+                        "X coordinate in virtual-screen pixels. Used by action=tap as the tap point, and by action=swipe as the start point."
+                    )
                 })
                 put("y", buildJsonObject {
                     put("type", "integer")
@@ -81,11 +84,17 @@ fun virtualScreenTool(context: Context): Tool = Tool(
                 })
                 put("package", buildJsonObject {
                     put("type", "string")
-                    put("description", "Package name to launch on the virtual screen, e.g. com.android.settings. Required by action=launch.")
+                    put(
+                        "description",
+                        "Package name to launch on the virtual screen, e.g. com.android.settings. Required by action=launch."
+                    )
                 })
                 put("activity", buildJsonObject {
                     put("type", "string")
-                    put("description", "Optional activity: '.Settings' or a full 'pkg/.Activity'. Omit to auto-resolve the launcher activity.")
+                    put(
+                        "description",
+                        "Optional activity: '.Settings' or a full 'pkg/.Activity'. Omit to auto-resolve the launcher activity."
+                    )
                 })
                 put("width", buildJsonObject {
                     put("type", "integer")
@@ -97,7 +106,10 @@ fun virtualScreenTool(context: Context): Tool = Tool(
                 })
                 put("mirror", buildJsonObject {
                     put("type", "boolean")
-                    put("description", "true mirrors the phone's own screen instead of creating an empty display. Default false.")
+                    put(
+                        "description",
+                        "true mirrors the phone's own screen instead of creating an empty display. Default false."
+                    )
                 })
                 put("fps", buildJsonObject {
                     put("type", "integer")
@@ -242,7 +254,11 @@ fun virtualScreenTool(context: Context): Tool = Tool(
                 val duration = (input.jsonObject["duration_ms"]?.jsonPrimitive?.intOrNull ?: 250)
                     .coerceIn(80, 3_000).toLong()
                 val ok = VirtualScreenManager.swipe(
-                    x1.toFloat(), y1.toFloat(), x2.toFloat(), y2.toFloat(), duration,
+                    x1.toFloat(),
+                    y1.toFloat(),
+                    x2.toFloat(),
+                    y2.toFloat(),
+                    duration,
                 )
                 listOf(
                     UIMessagePart.Text(

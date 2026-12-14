@@ -104,7 +104,9 @@ object CdpProbe {
                     // 不是连接失败。两件事的排查方向完全不同，这里直接说清楚。
                     val hint = if (e.message?.contains("Try again") == true) {
                         "（读超时：socket 连上了但对面不响应 HTTP）"
-                    } else ""
+                    } else {
+                        ""
+                    }
                     errors += "$socketName: GET /json ${e.javaClass.simpleName}: ${e.message}$hint"
                 }
             } finally {

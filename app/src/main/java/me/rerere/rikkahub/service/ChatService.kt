@@ -581,10 +581,14 @@ class ChatService(
                 val notices = if (queued.answer) session.inbox.takeNotices() else emptyList()
                 // 续写：parts 为空表示这一轮不追加用户消息，
                 // 直接把现有历史再喂一遍，让模型接着上一条 assistant 往下写
-                val userNode = if (queued.parts.isEmpty()) null else UIMessage(
-                    role = MessageRole.USER,
-                    parts = processedContent,
-                ).toMessageNode()
+                val userNode = if (queued.parts.isEmpty()) {
+                    null
+                } else {
+                    UIMessage(
+                        role = MessageRole.USER,
+                        parts = processedContent,
+                    ).toMessageNode()
+                }
                 session.update {
                     it.copy(
                         messageNodes = it.messageNodes +

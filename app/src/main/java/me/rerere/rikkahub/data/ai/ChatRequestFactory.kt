@@ -63,7 +63,6 @@ internal fun loadPlanModePrompt(context: android.content.Context): String = runC
         .use { it.readText() }
 }.getOrDefault("")
 
-
 /**
  * 一轮对话的请求上下文，按会话固定的配置解析一次。
  *

@@ -13,24 +13,34 @@ import kotlinx.serialization.Serializable
 enum class HookType {
     /** target = URL glob（支持 `*` `?` 通配，如 api 下的任意路径、任意子域） */
     FETCH,
+
     /** target = URL glob（同 FETCH） */
     XHR,
+
     /** target = URL glob（同 FETCH） */
     WEBSOCKET,
+
     /** target = 函数路径（如 `JSON.parse`、`window.eval`） */
     FUNCTION,
+
     /** target = 对象.方法 路径（语义同 FUNCTION，保留别名便于 agent 表达） */
     METHOD,
+
     /** target = 属性路径（如 `document.cookie`、`navigator.userAgent`） */
     PROPERTY,
+
     /** target = `local` / `session` */
     STORAGE,
+
     /** target = `*` 或 cookie 名 */
     COOKIE,
+
     /** target = level glob（`*` / `error` / `log,warn`） */
     CONSOLE,
+
     /** target = `*` / `setInterval` / `setTimeout` */
     TIMER,
+
     /** target = `*` / `random` / `uuid` 等 */
     CRYPTO
 }

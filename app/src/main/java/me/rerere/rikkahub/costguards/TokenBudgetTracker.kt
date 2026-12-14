@@ -79,7 +79,9 @@ object TokenBudgetTracker {
             cached += usage.cachedTokens.coerceIn(0, usage.promptTokens.coerceAtLeast(0)).toLong()
             cost += usage.cost ?: 0.0
             // usage is cumulative across model steps and remains the correct billable/session total.
-            val totalThis = (usage.totalTokens.takeIf { it > 0 } ?: (usage.promptTokens + usage.completionTokens)).toLong()
+            val totalThis = (usage.totalTokens.takeIf {
+                it > 0
+            } ?: (usage.promptTokens + usage.completionTokens)).toLong()
             total += totalThis
             // The per-request prompt peak and hit rate, however, belong to the latest request only.
             val requestUsage = msg.lastRequestUsage()

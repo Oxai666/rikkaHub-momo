@@ -1,10 +1,10 @@
 package me.rerere.rikkahub.utils
 
 import android.content.Context
-import kotlinx.serialization.json.booleanOrNull
-import kotlinx.serialization.json.jsonPrimitive
 import android.net.Uri
 import android.util.Log
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.jsonPrimitive
 import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.Screen
@@ -48,8 +48,12 @@ private val ALLOWED_MIME_TYPES = setOf(
 )
 
 private val ALLOWED_FILE_EXTENSIONS_MIME = setOf(
-    "application/json", "application/javascript", "application/xml",
-    "application/x-yaml", "application/yaml", "application/x-sh",
+    "application/json",
+    "application/javascript",
+    "application/xml",
+    "application/x-yaml",
+    "application/yaml",
+    "application/x-sh",
 )
 
 private val ALLOWED_FILE_EXTENSIONS = setOf(

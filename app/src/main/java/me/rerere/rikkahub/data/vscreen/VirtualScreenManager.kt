@@ -234,7 +234,10 @@ object VirtualScreenManager {
                     quality = quality.coerceIn(10, 100),
                     displayId = displayId,
                 )
-                Log.i(TAG, "virtual screen ready on port $port (${width}x$height, mirror=$mirror, fps=$fps, quality=$quality, display=$displayId)")
+                Log.i(
+                    TAG,
+                    "virtual screen ready on port $port (${width}x$height, mirror=$mirror, fps=$fps, quality=$quality, display=$displayId)"
+                )
                 // 记下来：App 进程被系统回收之后靠它把状态认回来
                 persist(
                     context,
@@ -544,26 +547,26 @@ object VirtualScreenManager {
         if (state.displayId < 0) return@withContext LaunchResult(false, "拿不到 displayId，重建一次虚拟屏试试")
         if (state.mirror) return@withContext LaunchResult(false, "镜像模式不能投应用，先关掉「镜像当前屏幕」")
 
-            val component = activity?.let {
-                if ('/' in it) it else "$packageName/$it"
-            } ?: resolveLauncherActivity(packageName)
-                ?: return@withContext LaunchResult(
-                    false,
-                    "找不到 $packageName 的启动 Activity。确认包名正确，或者显式传 activity。",
-                )
+        val component = activity?.let {
+            if ('/' in it) it else "$packageName/$it"
+        } ?: resolveLauncherActivity(packageName)
+            ?: return@withContext LaunchResult(
+                false,
+                "找不到 $packageName 的启动 Activity。确认包名正确，或者显式传 activity。",
+            )
 
-            val result = RootShell.exec("am start --display ${state.displayId} -n $component", 20_000)
-            if (result.ok) {
-                persistLaunch(context, packageName, activity)
-                LaunchResult(true, component)
-            } else {
-                LaunchResult(
-                    false,
-                    "am start 失败（退出码 ${result.exitCode}）：" +
-                        result.stderr.trim().ifBlank { result.stdout.trim() },
-                )
-            }
+        val result = RootShell.exec("am start --display ${state.displayId} -n $component", 20_000)
+        if (result.ok) {
+            persistLaunch(context, packageName, activity)
+            LaunchResult(true, component)
+        } else {
+            LaunchResult(
+                false,
+                "am start 失败（退出码 ${result.exitCode}）：" +
+                    result.stderr.trim().ifBlank { result.stdout.trim() },
+            )
         }
+    }
 
     /** 用命令行问系统要这个包的启动 Activity，例如 `com.android.settings/.Settings`。 */
     private suspend fun resolveLauncherActivity(packageName: String): String? {

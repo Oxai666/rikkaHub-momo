@@ -37,12 +37,12 @@ class TermuxPreferences(private val context: Context) {
     private val store = context.termuxDataStore
 
     private val commandTimeoutKey = longPreferencesKey("command_timeout_ms")
-    private val turnBudgetKey     = longPreferencesKey("turn_budget_ms")
-    private val verifyTimeoutKey  = longPreferencesKey("verify_timeout_ms")
-    private val workingDirKey     = stringPreferencesKey("working_dir")
-    private val maxStdoutKey      = intPreferencesKey("max_stdout_bytes")
-    private val maxStderrKey      = intPreferencesKey("max_stderr_bytes")
-    private val aptWrapKey        = booleanPreferencesKey("apt_wrap_enabled")
+    private val turnBudgetKey = longPreferencesKey("turn_budget_ms")
+    private val verifyTimeoutKey = longPreferencesKey("verify_timeout_ms")
+    private val workingDirKey = stringPreferencesKey("working_dir")
+    private val maxStdoutKey = intPreferencesKey("max_stdout_bytes")
+    private val maxStderrKey = intPreferencesKey("max_stderr_bytes")
+    private val aptWrapKey = booleanPreferencesKey("apt_wrap_enabled")
     private val lastVerifiedMsKey = longPreferencesKey("last_verified_ms")
 
     init {
@@ -56,13 +56,13 @@ class TermuxPreferences(private val context: Context) {
         // a flow .first() against an in-memory replay.
         if (android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) {
             val initial = snapshotBlocking()
-            TermuxRuntime.commandTimeoutMs   = initial.commandTimeoutMs
-            TermuxRuntime.verifyTimeoutMs    = initial.verifyTimeoutMs
-            TermuxRuntime.defaultWorkingDir  = initial.defaultWorkingDir
-            TermuxRuntime.maxStdoutBytes     = initial.maxStdoutBytes
-            TermuxRuntime.maxStderrBytes     = initial.maxStderrBytes
-            TermuxRuntime.aptWrapEnabled     = initial.aptWrapEnabled
-            ToolRuntimeLimits.turnBudgetMs   = initial.turnBudgetMs
+            TermuxRuntime.commandTimeoutMs = initial.commandTimeoutMs
+            TermuxRuntime.verifyTimeoutMs = initial.verifyTimeoutMs
+            TermuxRuntime.defaultWorkingDir = initial.defaultWorkingDir
+            TermuxRuntime.maxStdoutBytes = initial.maxStdoutBytes
+            TermuxRuntime.maxStderrBytes = initial.maxStderrBytes
+            TermuxRuntime.aptWrapEnabled = initial.aptWrapEnabled
+            ToolRuntimeLimits.turnBudgetMs = initial.turnBudgetMs
             // Issue #14: restore the "verified/connected" indicator across app restarts.
             me.rerere.rikkahub.data.ai.tools.local.TermuxIntegration.restoreVerifiedAt(initial.lastVerifiedMs)
         }
@@ -211,14 +211,24 @@ class TermuxPreferences(private val context: Context) {
     suspend fun snapshot(): TermuxRuntimeConfig {
         val prefs = store.data.first()
         return TermuxRuntimeConfig(
-            commandTimeoutMs   = TermuxDefaults.clampCommandTimeoutMs(prefs[commandTimeoutKey] ?: TermuxDefaults.DEFAULT_COMMAND_TIMEOUT_MS),
-            turnBudgetMs       = TermuxDefaults.clampTurnBudgetMs(prefs[turnBudgetKey]         ?: TermuxDefaults.DEFAULT_TURN_BUDGET_MS),
-            verifyTimeoutMs    = TermuxDefaults.clampVerifyTimeoutMs(prefs[verifyTimeoutKey]    ?: TermuxDefaults.DEFAULT_VERIFY_TIMEOUT_MS),
-            defaultWorkingDir  = TermuxDefaults.clampWorkingDir(prefs[workingDirKey]            ?: TermuxDefaults.DEFAULT_WORKING_DIR),
-            maxStdoutBytes     = TermuxDefaults.clampMaxStdout(prefs[maxStdoutKey]              ?: TermuxDefaults.DEFAULT_MAX_STDOUT),
-            maxStderrBytes     = TermuxDefaults.clampMaxStderr(prefs[maxStderrKey]              ?: TermuxDefaults.DEFAULT_MAX_STDERR),
-            aptWrapEnabled     = prefs[aptWrapKey]                                              ?: TermuxDefaults.DEFAULT_APT_WRAP_ENABLED,
-            lastVerifiedMs     = prefs[lastVerifiedMsKey]                                       ?: 0L,
+            commandTimeoutMs = TermuxDefaults.clampCommandTimeoutMs(
+                prefs[commandTimeoutKey] ?: TermuxDefaults.DEFAULT_COMMAND_TIMEOUT_MS
+            ),
+            turnBudgetMs = TermuxDefaults.clampTurnBudgetMs(
+                prefs[turnBudgetKey] ?: TermuxDefaults.DEFAULT_TURN_BUDGET_MS
+            ),
+            verifyTimeoutMs = TermuxDefaults.clampVerifyTimeoutMs(
+                prefs[verifyTimeoutKey] ?: TermuxDefaults.DEFAULT_VERIFY_TIMEOUT_MS
+            ),
+            defaultWorkingDir = TermuxDefaults.clampWorkingDir(
+                prefs[workingDirKey] ?: TermuxDefaults.DEFAULT_WORKING_DIR
+            ),
+            maxStdoutBytes = TermuxDefaults.clampMaxStdout(prefs[maxStdoutKey] ?: TermuxDefaults.DEFAULT_MAX_STDOUT),
+            maxStderrBytes = TermuxDefaults.clampMaxStderr(prefs[maxStderrKey] ?: TermuxDefaults.DEFAULT_MAX_STDERR),
+            aptWrapEnabled =
+            prefs[aptWrapKey]
+                ?: TermuxDefaults.DEFAULT_APT_WRAP_ENABLED,
+            lastVerifiedMs = prefs[lastVerifiedMsKey] ?: 0L,
         )
     }
 
