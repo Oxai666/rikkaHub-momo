@@ -1,8 +1,8 @@
 # RikkaHub MoMo 功能总览
 
 > 标注说明：`[原生]` = 继承自上游 RikkaHub 3.3.4 基线；`[上游]` = 已同步的上游 3.4.0 更新；`[新增]` = 相对上游增加或改写的部分。
-> 版本 3.4.0 · 1,152 个 Kotlin 文件 · 231,776 行 · 14 个 Gradle 模块
-> 分支 `feat/flit-ui`，代码 HEAD `5881bfb6`；UI 已换成 Material 3 Expressive + FLIT 风格。
+> 版本 3.4.0 · 1,154 个 Kotlin 文件 · 232,660 行 · 14 个 Gradle 模块
+> 分支 `feat/flit-ui`，代码 HEAD `01d42275`；UI 已换成 Material 3 Expressive + FLIT 风格。
 
 ---
 
@@ -106,7 +106,8 @@ mcp__<server>__<tool>
 | 永久允许 | 审批栏盾牌按钮写进 DataStore 名单，可逐条撤销或全部撤销 |
 | 输入框快捷开关 | 折叠态搜索位已换成盾牌图标，灰=关 红=开；搜索入口移到加号面板 |
 | 需审批的工具 | 工作区写 / 编辑 / shell、root、shizuku、termux、虚拟屏幕、phone_use、设备文件写、浏览器写、技能增删改、子代理派发、MCP 全部 |
-| HARDLINE | `rm -rf /`、`mkfs`、`dd` 到块设备、`shutdown`、fork 炸弹、编码载荷管道 —— YOLO 也拦 |
+| HARDLINE | `rm -rf /`、`mkfs`、`dd` 到块设备、`shutdown`、fork 炸弹、编码载荷管道 —— YOLO 也拦；装配工具表时统一包一层（`ChatToolFactory.guardHardline`），`workspace_shell` / `root_shell` / `termux_run_command` / `pty_write` / `shizuku_exec` / termux 会话 / 工作流动作走同一道闸门 |
+| 子代理派发 | 审批副标题直接显示这次给的工具白名单；传 `["*"]` 会写明「继承父助手全部工具（含 root_shell / phone_use / workspace_shell 等）」 |
 | Root PTY | `pty_open` 打开时审批一次；会话内输入不逐条审批；单次 `pty_write` 仍有 2 KB 上限和 hardline 拦截；`pty_open` / `pty_write` / `pty_close` 写入本地审计日志 |
 | 工作流 | `workflow_*` 创建/修改需要审批；工作流动作在无人值守下只认 YOLO 或持久 Always Allow；`pty_*`、`root_shell`、`shizuku_exec`、`workspace_shell` 不能作为工作流动作 |
 
@@ -152,6 +153,7 @@ mcp__<server>__<tool>
 | **后台命令不限并发** · 不再限制每个会话同时运行 5 个后台命令；输出仍写日志文件而非堆内存 | `[新增]` |
 | **Rootfs 预置镜像**（Ubuntu 26.04.1 / 24.04.5，按 ABI 选） | `[新增]` |
 | **从本地归档安装 Rootfs** | `[新增]` |
+| **安装时可填 SHA-256**（对不上拒绝安装；留空保持老行为） | `[新增]` |
 | **文件页新建 / 搜索 / 排序 / 全选** | `[新增]` |
 
 ---
@@ -189,6 +191,7 @@ mcp__<server>__<tool>
 |---|---|
 | 本地备份（zip：settings.json + 数据库 + 附件） | `[原生]` |
 | WebDAV、S3、自动备份提醒、事务式恢复 | `[原生]` |
+| **备份不含凭据**（settings.json 里的 API key / OAuth token / 密钥池 / Web 服务访问密码一律清空） | `[新增]` |
 
 ---
 
@@ -322,9 +325,31 @@ mcp__<server>__<tool>
 
 ---
 
-## 十七、构建与打包
+## 十七、安全与凭据
+
+| 能力 | 说明 |
+|---|---|
+| API Key / OAuth token 落盘加密 | `settings.preferences_pb` 里 providers / keyPools 两个字段用 Android Keystore AES-GCM（`SecretCipher`，密文带 `v1:` 前缀）加解密；覆盖 OpenAI / Google / Claude 的 apiKey、ChatGPT / Grok 的 access/refresh token、密钥池里每把 key。老明文在启动时一次性迁移；解不开（换机恢复 / Keystore 被清）时该 key 降级为空串，配置表保住 |
+| 系统云备份排除 | `data_extraction_rules.xml` 显式排除 `datastore/` 与 `sharedpref`（不写 include 时 Android 12+ 默认全量云备份） |
+| Web 服务鉴权 | 本机 Web 服务没有访问密码不启动；有密码时强制 JWT（HMAC-SHA256，改密码后旧 token 立即失效）；JWT 开关与密码框在服务器运行中锁定（`jwtEnabled` 只在建 Ktor 模块时读一次） |
+| 浏览器 WebView | 关闭 `allowFileAccess` / `allowFileAccessFromFileURLs`（原先为 skill 卡片开的 file:// 入口已不存在）；`browser_*` 工具仍只接受 http(s) / about |
+| 出口防护 | `web_fetch` / `web_extract` 走 `GuardedDns` + 拦截器：每一跳解析都拒绝 loopback / 私网 / CGNAT / ULA / 169.254.169.254，30s callTimeout |
+| 备份脱敏 | 见「十二、备份与同步」：备份 zip 里的 settings.json 不含任何凭据 |
+
+---
+
+## 十八、构建与打包
 
 除了 GitHub Actions，本项目也可以在 **Termux / aarch64 真机**上本地打出 APK，适合改完代码直接装机验证。
+
+### GitHub Actions
+
+| workflow | 触发 | 作用 |
+|---|---|---|
+| `ci.yml` | push `master`/`feat/**`、PR、手动 | `./gradlew test`（563 条）+ `spotlessCheck`，都拦门 |
+| `build-debug.yml` | 同上 | 出 release 包（debug 签名回落）→ artifact `bdcc-release-debugsigned-<sha>` |
+| `release.yml` | 推 `x.y.z` tag / 手动（`inputs.version`） | 正式签名 + draft Release，附件 `rikkahub-<ver>-arm64-v8a.apk` |
+| `daily-build.yml` | 每天定时 / 手动 | nightly prerelease（固定 tag `nightly`） |
 
 ### 当前依赖
 
@@ -399,5 +424,6 @@ Termux 打包用于本地快速验证；正式发布仍走 GitHub Actions。
 | 内置技能 | 0（已清空，走用户自建） |
 | 设置页（含详情页） | 32 |
 | 相对 3.4.0 基线的自有提交 | 304 |
+| CI 单测 | 563 条（`ci.yml`，spotless 拦门） |
 | 官方 3.4.0 同步状态 | P0/P1 已同步；P2（IM 模式、用量 Sheet、无障碍等）未合 |
-| Kotlin 代码行 | 231,776 |
+| Kotlin 代码行 | 232,660 |
