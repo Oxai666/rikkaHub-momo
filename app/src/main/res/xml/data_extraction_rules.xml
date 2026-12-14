@@ -1,19 +1,18 @@
-<?xml version="1.0" encoding="utf-8"?><!--
-   Sample data extraction rules file; uncomment and customize as necessary.
-   See https://developer.android.com/about/versions/12/backup-restore#xml-changes
-   for details.
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android 12+ 的备份规则（API <= 30 走 backup_rules.xml）。
+
+  这里必须显式排除 datastore / shared_prefs：没有 <include> 时系统默认全量备份，
+  settings.preferences_pb 里的提供商配置（含 API key、OAuth token）和服务器访问密码
+  会被传进 Google Drive。数据在自己的 WebDAV / S3 备份里能带走，但不该进系统云备份。
 -->
 <data-extraction-rules>
   <cloud-backup>
-    <!-- TODO: Use <include> and <exclude> to control what is backed up.
-    <include .../>
-    <exclude .../>
-    -->
+    <exclude domain="file" path="datastore/" />
+    <exclude domain="shared_prefs" path="." />
   </cloud-backup>
-  <!--
   <device-transfer>
-      <include .../>
-      <exclude .../>
+    <exclude domain="file" path="datastore/" />
+    <exclude domain="shared_prefs" path="." />
   </device-transfer>
-  -->
 </data-extraction-rules>

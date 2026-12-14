@@ -194,6 +194,10 @@ class SettingsStore internal constructor(
         // 统计
         val LAUNCH_COUNT = intPreferencesKey("launch_count")
 
+        // 内部标记：老数据里的明文 apiKey / key pool 是否已经重写成密文。
+        // 不是 Settings 的字段，不参与设置对比。
+        val SECRETS_SEALED = booleanPreferencesKey("secrets_sealed_v1")
+
         // 赞助提醒
         val SPONSOR_ALERT_DISMISSED_AT = intPreferencesKey("sponsor_alert_dismissed_at")
 
@@ -247,6 +251,30 @@ class SettingsStore internal constructor(
                 Log.e(TAG, "Failed to load settings", e)
                 Runtime.getRuntime().halt(1)
                 throw e
+            }
+            // 老数据里的 apiKey / key pool 还是明文，读盘时只在内存里解密，盘上没变。
+            // 这里补一次性重写把密文落地；失败只记日志，不挡启动。
+            runCatching { migrateSecretsToCipherOnce() }
+                .onFailure { Log.w(TAG, "secret migration failed", it) }
+        }
+    }
+
+    /**
+     * 一次性把明文 secret 重写成密文。
+     *
+     * 只写 providers / keyPools 两个字段；已有标记就跳过。写的是 [state] 里那份（已经是
+     * 解密后的明文），编码时 [sealedJson] 会再加密一遍。
+     */
+    private suspend fun migrateSecretsToCipherOnce() {
+        persistMutex.withLock {
+            val preferences = dataStore.data.first()
+            if (preferences[SECRETS_SEALED] == true) return@withLock
+            val current = state.value
+            dataStore.edit { editable ->
+                SETTINGS_FIELDS
+                    .filter { it.key == PROVIDERS || it.key == KEY_POOLS }
+                    .forEach { it.write(editable, current) }
+                editable[SECRETS_SEALED] = true
             }
         }
     }

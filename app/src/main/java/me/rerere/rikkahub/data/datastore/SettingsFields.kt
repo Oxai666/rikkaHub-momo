@@ -57,6 +57,27 @@ private inline fun <reified T> json(
     decode = { JsonInstant.decodeFromString<T>(it) },
 )
 
+/**
+ * 存成 JSON 字符串，但对里面的凭据字段加密（[seal] 写盘前、[unseal] 读盘后）。
+ *
+ * 只给 providers 和 keyPools 用：这两个字段里放的是 API Key / OAuth token，
+ * 明文躺着的话 root 设备、`adb backup`、WebDAV/S3 备份都能直接拿走。
+ * 加解密本身在 [SecretFields] 里，字段类型不变，ai 模块不用知道这件事。
+ */
+private inline fun <reified T> sealedJson(
+    key: Preferences.Key<String>,
+    property: KProperty1<Settings, T>,
+    noinline set: Settings.(T) -> Settings,
+    noinline seal: (T) -> T,
+    noinline unseal: (T) -> T,
+) = SettingsField(
+    key,
+    property,
+    set,
+    encode = { JsonInstant.encodeToString(seal(it)) },
+    decode = { unseal(JsonInstant.decodeFromString<T>(it)) },
+)
+
 private fun uuid(
     key: Preferences.Key<String>,
     property: KProperty1<Settings, Uuid>,
@@ -110,7 +131,7 @@ internal val SETTINGS_FIELDS: List<SettingsField<*, *>> = with(SettingsStore) {
         plain(SUB_AGENT_FOREGROUND_RECEIPT, Settings::subAgentForegroundReceipt) {
             copy(subAgentForegroundReceipt = it)
         },
-        json(KEY_POOLS, Settings::keyPools) { copy(keyPools = it) },
+        sealedJson(KEY_POOLS, Settings::keyPools, { copy(keyPools = it) }, ::sealKeyPools, ::unsealKeyPools),
         json(KEY_POOL_STRATEGIES, Settings::keyPoolStrategies) { copy(keyPoolStrategies = it) },
         json(FAVORITE_MODELS, Settings::favoriteModels) { copy(favoriteModels = it) },
         uuid(SELECT_MODEL, Settings::chatModelId) { copy(chatModelId = it) },
@@ -146,8 +167,8 @@ internal val SETTINGS_FIELDS: List<SettingsField<*, *>> = with(SettingsStore) {
         plain(ENABLE_AUTO_COMPRESS, Settings::enableAutoCompress) { copy(enableAutoCompress = it) },
         plain(AUTO_COMPRESS_THRESHOLD, Settings::autoCompressThreshold) { copy(autoCompressThreshold = it) },
 
-        // 提供商
-        json(PROVIDERS, Settings::providers) { copy(providers = it) },
+        // 提供商（apiKey / OAuth token 落盘加密）
+        sealedJson(PROVIDERS, Settings::providers, { copy(providers = it) }, ::sealProviders, ::unsealProviders),
 
         // 助手
         uuid(SELECT_ASSISTANT, Settings::assistantId) { copy(assistantId = it) },
