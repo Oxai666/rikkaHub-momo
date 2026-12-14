@@ -21,6 +21,7 @@ import me.rerere.rikkahub.ui.pages.mediacreation.MediaCreationVM
 import me.rerere.rikkahub.ui.pages.memory.MemoryFileVM
 import me.rerere.rikkahub.ui.pages.quickstart.QuickStartVM
 import me.rerere.rikkahub.ui.pages.search.SearchVM
+import me.rerere.rikkahub.ui.pages.setting.ApkToolsVM
 import me.rerere.rikkahub.ui.pages.setting.ReaVM
 import me.rerere.rikkahub.ui.pages.setting.SettingVM
 import me.rerere.rikkahub.ui.pages.setting.ThemeStoreVM
@@ -58,6 +59,7 @@ val viewModelModule = module {
     viewModelOf(::SettingVM)
     viewModelOf(::ThemeStoreVM)
     viewModelOf(::ReaVM)
+    viewModelOf(::ApkToolsVM)
     viewModelOf(::DebugVM)
     viewModelOf(::HistoryVM)
     viewModelOf(::AssistantVM)

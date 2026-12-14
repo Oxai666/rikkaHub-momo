@@ -2725,4 +2725,14 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="rea_copy">复制</string>
   <string name="rea_copied">已复制</string>
   <string name="rea_hint">到「设置 → MCP」新建一个 Streamable HTTP 服务器，把这个地址填进去；不用了就回这里点停止。</string>
+  <string name="apk_tools_title">APK 分析工具链</string>
+  <string name="apk_tools_desc">jadx 1.5.6、apktool 3.0.3、APKEditor 1.4.9、smali / baksmali 3.0.10、cstool、file_editor。装进工作区 rootfs 并建 /usr/local/bin 软链。</string>
+  <string name="apk_tools_desc_short">jadx / apktool / APKEditor / smali / baksmali / cstool</string>
+  <string name="apk_tools_installed">已安装（/.eta-apk-analysis-ready）</string>
+  <string name="apk_tools_not_installed">还没安装</string>
+  <string name="apk_tools_install">安装</string>
+  <string name="apk_tools_reinstall">重新安装</string>
+  <string name="apk_tools_uninstall">卸载</string>
+  <string name="apk_tools_refresh">刷新</string>
+  <string name="apk_tools_installing">正在下载并安装…</string>
 </resources>

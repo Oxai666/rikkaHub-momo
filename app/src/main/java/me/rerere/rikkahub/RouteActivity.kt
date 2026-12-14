@@ -128,6 +128,7 @@ import me.rerere.rikkahub.ui.pages.setting.SettingPetPage
 import me.rerere.rikkahub.ui.pages.setting.SettingThemePage
 import me.rerere.rikkahub.ui.pages.setting.SettingThemeStorePage
 import me.rerere.rikkahub.ui.pages.setting.SettingReaPage
+import me.rerere.rikkahub.ui.pages.setting.SettingApkToolsPage
 import me.rerere.rikkahub.ui.pages.setting.SettingDonatePage
 import me.rerere.rikkahub.ui.pages.setting.SettingFilesPage
 import me.rerere.rikkahub.ui.pages.setting.SettingMcpDetailPage
@@ -473,6 +474,10 @@ class RouteActivity : ComponentActivity() {
                                 SettingReaPage()
                             }
 
+                            entry<Screen.SettingApkTools> {
+                                SettingApkToolsPage()
+                            }
+
                             entry<Screen.SettingPreferences> {
                                 SettingPreferencesPage()
                             }
@@ -796,6 +801,9 @@ sealed interface Screen : NavKey {
 
     @Serializable
     data object SettingRea : Screen
+
+    @Serializable
+    data object SettingApkTools : Screen
 
     @Serializable
     data object SettingPreferences : Screen

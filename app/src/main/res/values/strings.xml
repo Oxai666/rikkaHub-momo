@@ -2723,4 +2723,14 @@
   <string name="rea_copy">Copy</string>
   <string name="rea_copied">Copied</string>
   <string name="rea_hint">Add a Streamable HTTP MCP server with this URL in Settings → MCP. Stop it here when you are done.</string>
+  <string name="apk_tools_title">APK Analysis Toolchain</string>
+  <string name="apk_tools_desc">jadx 1.5.6, apktool 3.0.3, APKEditor 1.4.9, smali / baksmali 3.0.10, cstool and file_editor. Installed into the workspace rootfs with /usr/local/bin links.</string>
+  <string name="apk_tools_desc_short">jadx / apktool / APKEditor / smali / baksmali / cstool</string>
+  <string name="apk_tools_installed">Installed (/.eta-apk-analysis-ready)</string>
+  <string name="apk_tools_not_installed">Not installed</string>
+  <string name="apk_tools_install">Install</string>
+  <string name="apk_tools_reinstall">Reinstall</string>
+  <string name="apk_tools_uninstall">Uninstall</string>
+  <string name="apk_tools_refresh">Refresh</string>
+  <string name="apk_tools_installing">Downloading and installing…</string>
 </resources>

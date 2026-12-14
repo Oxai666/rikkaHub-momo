@@ -314,6 +314,12 @@ fun SettingPage(vm: SettingVM = koinViewModel()) {
                         onClick = { navController.navigate(Screen.SettingTermux) },
                     )
                     SettingGroupItem(
+                        title = stringResource(R.string.apk_tools_title),
+                        subtitle = stringResource(R.string.apk_tools_desc_short),
+                        icon = { SettingGroupIcon(Icons.Rounded.Build) },
+                        onClick = { navController.navigate(Screen.SettingApkTools) },
+                    )
+                    SettingGroupItem(
                         title = stringResource(R.string.rea_title),
                         subtitle = stringResource(R.string.rea_desc_short),
                         icon = { SettingGroupIcon(Icons.Rounded.Code) },
