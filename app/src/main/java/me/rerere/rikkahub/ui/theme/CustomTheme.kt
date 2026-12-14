@@ -36,20 +36,32 @@ data class CustomTheme(
         val spec = ColorSpecs.get(specVersion)
 
         val primaryPalette = spec.getPrimaryPalette(
-            variant, sourceHct, dark, platform, contrastLevel,
+            variant,
+            sourceHct,
+            dark,
+            platform,
+            contrastLevel,
         )
         val secondaryPalette = if (secondaryColorArgb != null) {
             TonalPalette.fromInt(secondaryColorArgb.toInt())
         } else {
             spec.getSecondaryPalette(
-                variant, sourceHct, dark, platform, contrastLevel,
+                variant,
+                sourceHct,
+                dark,
+                platform,
+                contrastLevel,
             )
         }
         val tertiaryPalette = if (tertiaryColorArgb != null) {
             TonalPalette.fromInt(tertiaryColorArgb.toInt())
         } else {
             spec.getTertiaryPalette(
-                variant, sourceHct, dark, platform, contrastLevel,
+                variant,
+                sourceHct,
+                dark,
+                platform,
+                contrastLevel,
             )
         }
 
@@ -64,13 +76,25 @@ data class CustomTheme(
             secondaryPalette,
             tertiaryPalette,
             spec.getNeutralPalette(
-                variant, sourceHct, dark, platform, contrastLevel,
+                variant,
+                sourceHct,
+                dark,
+                platform,
+                contrastLevel,
             ),
             spec.getNeutralVariantPalette(
-                variant, sourceHct, dark, platform, contrastLevel,
+                variant,
+                sourceHct,
+                dark,
+                platform,
+                contrastLevel,
             ),
             spec.getErrorPalette(
-                variant, sourceHct, dark, platform, contrastLevel,
+                variant,
+                sourceHct,
+                dark,
+                platform,
+                contrastLevel,
             ),
         )
         return scheme.toColorScheme()
