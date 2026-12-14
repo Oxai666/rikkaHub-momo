@@ -2,17 +2,19 @@
 <!--
   Android 12+ 的备份规则（API <= 30 走 backup_rules.xml）。
 
-  这里必须显式排除 datastore / shared_prefs：没有 <include> 时系统默认全量备份，
+  这里必须显式排除 datastore / sharedpref：没有 <include> 时系统默认全量备份，
   settings.preferences_pb 里的提供商配置（含 API key、OAuth token）和服务器访问密码
   会被传进 Google Drive。数据在自己的 WebDAV / S3 备份里能带走，但不该进系统云备份。
+
+  注意 domain 的名字是 sharedpref（不是 shared_prefs），lint 的 FullBackupContent 会查。
 -->
 <data-extraction-rules>
   <cloud-backup>
     <exclude domain="file" path="datastore/" />
-    <exclude domain="shared_prefs" path="." />
+    <exclude domain="sharedpref" path="." />
   </cloud-backup>
   <device-transfer>
     <exclude domain="file" path="datastore/" />
-    <exclude domain="shared_prefs" path="." />
+    <exclude domain="sharedpref" path="." />
   </device-transfer>
 </data-extraction-rules>
