@@ -90,7 +90,8 @@ jobs:
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: bdcc-release-${{ github.sha }}
+          # 和 release.yml 的 artifact 区分开：这边是 debug 签名的日常包
+          name: bdcc-release-debugsigned-${{ github.sha }}
           path: app/build/outputs/apk/github/release/*.apk
           if-no-files-found: warn
           retention-days: 14
@@ -106,7 +107,8 @@ jobs:
       # 所以每次构建成功后把新生成的 schema 提回当前分支。[skip ci] 防止
       # 这次提交再触发一轮构建。
       - name: Commit generated Room schemas
-        if: success()
+        # 只在分支上提交：tag ref 上 git push HEAD:<tag> 必然失败（release.yml 有同样的判断）
+        if: success() && github.ref_type == 'branch'
         # 提 schema 是收尾动作，失败不该把整个构建标红 —— 分支保护、
         # 并发推送冲突都可能让这次 push 失败，但包本身是好的。
         continue-on-error: true

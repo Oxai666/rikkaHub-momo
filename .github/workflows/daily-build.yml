@@ -35,6 +35,7 @@ jobs:
     needs: check
     if: needs.check.outputs.should_build == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     permissions:
       contents: write   # 发布 Release 需要写权限
 
@@ -79,16 +80,43 @@ jobs:
             ~/.gradle/wrapper
           key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
 
+      # secrets 一律走 env 再引用，不直接插值进脚本：值里出现 ' / " / $ 会把脚本拼坏，
+      # 而且插值出来的命令行会留在日志里。
       - name: Prepare build files
+        env:
+          KEY_BASE64: ${{ secrets.KEY_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEYSTORE_ALIAS: ${{ secrets.KEYSTORE_ALIAS }}
+          SIGNING_CONFIG: ${{ secrets.SIGNING_CONFIG }}
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
-          # 解码base64编码的keystore文件
-          echo "${{ secrets.KEY_BASE64 }}" | base64 -d > app/app.key
+          mkdir -p app
 
-          # 写入签名配置到local.properties
-          echo "${{ secrets.SIGNING_CONFIG }}" > local.properties
+          # 签名：优先用整段 SIGNING_CONFIG；没有就用三个独立 secret 拼（和 release.yml 同口径）。
+          # 两者都没有就留空，app/build.gradle.kts 会退回 debug 签名，fork 上照样能出包。
+          if [ -n "$SIGNING_CONFIG" ]; then
+            printf '%s\n' "$SIGNING_CONFIG" > local.properties
+            echo "使用 SIGNING_CONFIG"
+          elif [ -n "$KEY_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEYSTORE_ALIAS" ]; then
+            printf '%s' "$KEY_BASE64" | base64 -d > app/app.key
+            printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
+              "$GITHUB_WORKSPACE/app/app.key" "$KEYSTORE_PASSWORD" "$KEYSTORE_ALIAS" "$KEYSTORE_PASSWORD" \
+              > local.properties
+            echo "使用独立签名 secret (alias=$KEYSTORE_ALIAS)"
+          else
+            echo "没有签名 secret，release 退回 debug 签名"
+          fi
 
-          # 写入Google Services配置
-          echo '${{ secrets.GOOGLE_SERVICES_JSON }}' > app/google-services.json
+          # google-services.json 必须是合法 JSON：空文件会让 google-services 插件直接失败
+          # （12-13 那次 Daily Build 挂的就是这里）。没有 secret 就给占位。
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+            echo "使用仓库 secret 里的真实配置"
+          else
+            printf '%s' '{"project_info":{"project_number":"0","project_id":"bdcc-debug","storage_bucket":"bdcc-debug.appspot.com"},"client":[{"client_info":{"mobilesdk_app_id":"1:0:android:0000000000000000","android_client_info":{"package_name":"me.rerere.rikkahub"}},"oauth_client":[],"api_key":[{"current_key":"AIzaSyAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"}],"services":{"appinvite_service":{"other_platform_oauth_client":[]}}},{"client_info":{"mobilesdk_app_id":"1:0:android:1111111111111111","android_client_info":{"package_name":"me.rerere.rikkahub.debug"}},"oauth_client":[],"api_key":[{"current_key":"AIzaSyBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"}],"services":{"appinvite_service":{"other_platform_oauth_client":[]}}}]}' > app/google-services.json
+            echo "使用占位配置"
+          fi
+          python3 -c "import json;json.load(open('app/google-services.json'));print('google-services.json ok')"
 
       - name: Gradle Build
         run: |

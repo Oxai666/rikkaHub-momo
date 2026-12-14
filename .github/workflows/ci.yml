@@ -1,0 +1,78 @@
+name: CI
+
+# 只跑 JVM 单测和格式检查，不出包。出包看 build-debug.yml（日常）和 release.yml（发版）。
+#
+# 为什么单独开一个 workflow：本仓库的开发机没有 JDK，本地编译跑不了，
+# 唯一能验证「这刀没砍坏东西」的地方就是这里。
+
+on:
+  push:
+    branches:
+      - master
+      - 'feat/**'
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          # spotless 的 ratchetFrom("origin/master") 要能看到 origin/master，
+          # 浅克隆里没有这个引用，spotlessCheck 会直接报错。
+          fetch-depth: 0
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'jetbrains'
+          java-version: '21'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # web 模块的 preBuild 会调 buildWebUi，依赖得先装好
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: web-ui/pnpm-lock.yaml
+
+      - name: Install web-ui dependencies
+        working-directory: web-ui
+        run: pnpm install --frozen-lockfile
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Make gradlew executable
+        run: chmod +x gradlew
+
+      # Firebase 插件要求 app/google-services.json 存在，结构和 build-debug.yml 里那份一致
+      - name: Provide placeholder google-services.json
+        run: |
+          mkdir -p app
+          printf '%s' '{"project_info":{"project_number":"0","project_id":"bdcc-debug","storage_bucket":"bdcc-debug.appspot.com"},"client":[{"client_info":{"mobilesdk_app_id":"1:0:android:0000000000000000","android_client_info":{"package_name":"me.rerere.rikkahub"}},"oauth_client":[],"api_key":[{"current_key":"AIzaSyAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"}],"services":{"appinvite_service":{"other_platform_oauth_client":[]}}},{"client_info":{"mobilesdk_app_id":"1:0:android:1111111111111111","android_client_info":{"package_name":"me.rerere.rikkahub.debug"}},"oauth_client":[],"api_key":[{"current_key":"AIzaSyBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"}],"services":{"appinvite_service":{"other_platform_oauth_client":[]}}}]}' > app/google-services.json
+          python3 -c "import json;json.load(open('app/google-services.json'));print('google-services.json ok')"
+
+      - name: Unit tests
+        run: ./gradlew test --stacktrace --no-daemon
+
+      - name: Spotless check
+        run: ./gradlew spotlessCheck --stacktrace --no-daemon

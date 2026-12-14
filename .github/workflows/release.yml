@@ -14,6 +14,11 @@ on:
     tags:
       - '[0-9]+.[0-9]+.[0-9]+'
   workflow_dispatch:
+    inputs:
+      version:
+        description: '发布版本号（留空 = 读 app/build.gradle.kts 的 versionName）；tag 触发时忽略此项'
+        required: false
+        default: ''
 
 concurrency:
   group: release-${{ github.ref }}
@@ -34,17 +39,26 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      # tag 必须和 versionName 一致，避免打错 tag 发出版本号对不上的包
+      # tag 触发时：tag 必须和 versionName 一致，避免打错 tag 发出版本号对不上的包。
+      # workflow_dispatch 触发的 ref 是分支名（比如 feat/flit-ui），拿它去比 versionName
+      # 永远不相等，所以手动触发时改用 inputs.version，没填就回落 versionName。
       - name: Check version
         id: version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
         run: |
-          TAG="${GITHUB_REF_NAME}"
           VERSION_NAME=$(sed -n 's/^ *versionName = "\(.*\)"/\1/p' app/build.gradle.kts)
-          if [ "$TAG" != "$VERSION_NAME" ]; then
-            echo "::error::tag ($TAG) 与 versionName ($VERSION_NAME) 不一致"
-            exit 1
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            VERSION="$GITHUB_REF_NAME"
+            if [ "$VERSION" != "$VERSION_NAME" ]; then
+              echo "::error::tag ($VERSION) 与 versionName ($VERSION_NAME) 不一致"
+              exit 1
+            fi
+          else
+            VERSION="${INPUT_VERSION:-$VERSION_NAME}"
+            echo "手动触发（ref=$GITHUB_REF_NAME），使用版本号 $VERSION"
           fi
-          echo "version=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Set up JDK
         uses: actions/setup-java@v4
@@ -80,18 +94,23 @@ jobs:
 
       # 有密钥就配正式签名。storeFile 必须给绝对路径：Gradle 的 file() 在 app
       # 模块里按模块目录解析，写 app/app.key 会指到 app/app/app.key 上去。
+      # secrets 走 env 再引用，不直接插值进脚本（值里出现 ' / " / $ 会拼坏命令行）。
       - name: Prepare signing (optional)
+        env:
+          KEY_BASE64: ${{ secrets.KEY_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEYSTORE_ALIAS: ${{ secrets.KEYSTORE_ALIAS }}
         run: |
-          if [ -n "${{ secrets.KEY_BASE64 }}" ]; then
-            echo "${{ secrets.KEY_BASE64 }}" | base64 -d > app/app.key
+          if [ -n "$KEY_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEYSTORE_ALIAS" ]; then
+            printf '%s' "$KEY_BASE64" | base64 -d > app/app.key
             printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
               "$GITHUB_WORKSPACE/app/app.key" \
-              "${{ secrets.KEYSTORE_PASSWORD }}" \
-              "${{ secrets.KEYSTORE_ALIAS }}" \
-              "${{ secrets.KEYSTORE_PASSWORD }}" > local.properties
-            echo "使用正式签名 (alias=${{ secrets.KEYSTORE_ALIAS }})"
+              "$KEYSTORE_PASSWORD" \
+              "$KEYSTORE_ALIAS" \
+              "$KEYSTORE_PASSWORD" > local.properties
+            echo "使用正式签名 (alias=$KEYSTORE_ALIAS)"
           else
-            echo "没有 KEY_BASE64，release 退回 debug 签名"
+            echo "签名 secret 不全（需要 KEY_BASE64 + KEYSTORE_PASSWORD + KEYSTORE_ALIAS），release 退回 debug 签名"
           fi
 
       # Firebase 插件要求 app/google-services.json 存在，否则
@@ -103,10 +122,12 @@ jobs:
       # 用单行 printf 而不是 heredoc：YAML 的 run: | 块会把内容整体缩进，
       # heredoc 的结束标记没法顶格，命令会一直读下去直到 EOF 报错。
       - name: Provide placeholder google-services.json
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
           mkdir -p app
-          if [ -n "${{ secrets.GOOGLE_SERVICES_JSON }}" ]; then
-            echo '${{ secrets.GOOGLE_SERVICES_JSON }}' > app/google-services.json
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
             echo "使用仓库 secret 里的真实配置"
           else
             printf '%s' '{"project_info":{"project_number":"0","project_id":"bdcc-debug","storage_bucket":"bdcc-debug.appspot.com"},"client":[{"client_info":{"mobilesdk_app_id":"1:0:android:0000000000000000","android_client_info":{"package_name":"me.rerere.rikkahub"}},"oauth_client":[],"api_key":[{"current_key":"AIzaSyAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"}],"services":{"appinvite_service":{"other_platform_oauth_client":[]}}},{"client_info":{"mobilesdk_app_id":"1:0:android:1111111111111111","android_client_info":{"package_name":"me.rerere.rikkahub.debug"}},"oauth_client":[],"api_key":[{"current_key":"AIzaSyBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"}],"services":{"appinvite_service":{"other_platform_oauth_client":[]}}}]}' > app/google-services.json
@@ -123,7 +144,8 @@ jobs:
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: bdcc-release-${{ github.sha }}
+          # 和 build-debug.yml 的 artifact 区分开：那个是 debug 签名的日常包
+          name: bdcc-release-signed-${{ github.sha }}
           path: app/build/outputs/apk/github/release/*.apk
           if-no-files-found: warn
           retention-days: 14
@@ -134,7 +156,15 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/github/release/*-arm64-v8a-release.apk "dist/rikkahub-${VERSION}-arm64-v8a.apk"
+          # splits 配置一改（app/build.gradle.kts 的 splits.abi）这个文件名就不存在了，
+          # 裸 cp 会直接让发版挂掉，这里给出明确报错并把产物目录打出来
+          APK=$(ls app/build/outputs/apk/github/release/*-arm64-v8a-release.apk 2>/dev/null | head -n1 || true)
+          if [ -z "$APK" ]; then
+            echo "::error::找不到 arm64 APK，产物目录："
+            ls -l app/build/outputs/apk/github/release/ || true
+            exit 1
+          fi
+          cp "$APK" "dist/rikkahub-${VERSION}-arm64-v8a.apk"
           if [ -f app/build/outputs/mapping/githubRelease/mapping.txt ]; then
             cp app/build/outputs/mapping/githubRelease/mapping.txt "dist/mapping-${VERSION}.txt"
             (cd dist && zip -j "mapping-${VERSION}.zip" "mapping-${VERSION}.txt" && rm "mapping-${VERSION}.txt")
