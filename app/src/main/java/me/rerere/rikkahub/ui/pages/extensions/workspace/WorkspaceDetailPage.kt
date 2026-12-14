@@ -413,8 +413,8 @@ fun WorkspaceDetailPage(id: String) {
                 workspace = workspace,
                 onConfirmFile = vm::installRootfsFromFile,
                 onDismiss = { showInstallDialog = false },
-                onConfirm = { url ->
-                    vm.installRootfs(url)
+                onConfirm = { url, sha256 ->
+                    vm.installRootfs(url, sha256)
                     showInstallDialog = false
                 },
             )
@@ -802,10 +802,12 @@ private fun RootfsProgress(progress: RootfsInstallProgress) {
 private fun InstallRootfsDialog(
     workspace: WorkspaceEntity,
     onDismiss: () -> Unit,
-    onConfirm: (String) -> Unit,
+    onConfirm: (String, String?) -> Unit,
     onConfirmFile: (String) -> Unit,
 ) {
     var url by rememberSaveable(workspace.id) { mutableStateOf(DEFAULT_ROOTFS_URL) }
+    // 可选的 SHA-256：填了就校验归档，对不上直接失败（不填保持老行为）
+    var sha256 by rememberSaveable(workspace.id) { mutableStateOf("") }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var importError by remember { mutableStateOf<String?>(null) }
@@ -856,6 +858,14 @@ private fun InstallRootfsDialog(
                     label = { Text(stringResource(R.string.workspace_detail_download_url)) },
                     maxLines = 5,
                 )
+                OutlinedTextField(
+                    value = sha256,
+                    onValueChange = { sha256 = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("SHA-256（可选）") },
+                    supportingText = { Text("填了就校验归档完整性，对不上会拒绝安装") },
+                    singleLine = true,
+                )
                 Text(
                     text = stringResource(R.string.workspace_detail_rootfs_presets),
                     style = MaterialTheme.typography.labelLarge,
@@ -891,7 +901,7 @@ private fun InstallRootfsDialog(
         },
         confirmButton = {
             TextButton(
-                onClick = { onConfirm(url.trim()) },
+                onClick = { onConfirm(url.trim(), sha256.trim().takeIf { it.isNotEmpty() }) },
                 enabled = url.isNotBlank(),
             ) {
                 Text(stringResource(R.string.common_install))

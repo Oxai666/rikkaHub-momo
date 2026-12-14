@@ -206,13 +206,13 @@ fun browserOpenTool(context: Context, invocationContext: ToolInvocationContext? 
         // API key, or credit-card-shaped digit run, attach a warning so the LLM treats
         // the destination with care. Best-effort, not a security boundary.
         val exfilHits = SensitiveContentDetector.scanUrlQuery(url)
-        // Scheme allow-list IS a security boundary: the browser WebViews run with
-        // allowFileAccess on (skill webview cards open file:// pages there), so a
-        // model-driven file:// navigation followed by browser_get_text would read
-        // app-private files (datastore, DB, known_hosts) into the conversation —
-        // including via prompt injection from a browsed page. file://, content://,
-        // javascript:, intent: etc. are therefore rejected at the tool boundary.
-        // Scheme-less input is passed through unchanged (pre-existing behaviour).
+        // Scheme allow-list IS a security boundary: 虽然 configureWebViewForRikka 已经把
+        // allowFileAccess/allowFileAccessFromFileURLs 关掉了，这里再挡一道 —— 一旦哪天
+        // 又把那个开关打开，模型驱动的 file:// 导航 + browser_get_text 就能把 app 私有文件
+        // （datastore、DB、known_hosts）读进对话，还有被浏览页面 prompt injection 触发的可能。
+        // 所以 file://、content://、javascript:、intent: 一律在工具边界拒掉；
+        // 不带 scheme 的输入保持原样透传（既有行为）。
+        // 注：fork 里「skill webview 卡片开 file://」那条路径已经没有了。
         val scheme = url?.let { android.net.Uri.parse(it.trim()).scheme?.lowercase() }
         val rawOut = if (url == null) {
             missingArgEnvelope("url", "url is required and must be a non-empty string")

@@ -363,7 +363,7 @@ class WorkspaceDetailVM(
         }
     }
 
-    fun installRootfs(url: String) {
+    fun installRootfs(url: String, sha256: String? = null) {
         viewModelScope.launch {
             _installError.value = null
             val workspace = state.value.workspace ?: return@launch
@@ -371,7 +371,7 @@ class WorkspaceDetailVM(
             try {
                 terminalSessionManager.closeWorkspace(workspace.root)
                 backgroundShellManager.killWorkspace(workspace.id)
-                repository.installRootfs(workspace.id, url) { progress ->
+                repository.installRootfs(workspace.id, url, sha256) { progress ->
                     _installProgress.value = progress
                 }
                 loadWorkspace()

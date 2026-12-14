@@ -127,8 +127,10 @@ fun Route.filesRoutes(
             val filesDir = context.filesDir
             val file = File(filesDir, relativePath)
 
-            // Ensure the file is within the app's files directory
-            if (!file.canonicalPath.startsWith(filesDir.canonicalPath)) {
+            // Ensure the file is within the app's files directory.
+            // 用 Path.startsWith 按路径段比，不要用字符串前缀：字符串前缘分不清
+            // /data/.../files 和 /data/.../files_backup 这种兄弟目录。
+            if (!file.canonicalFile.toPath().startsWith(filesDir.canonicalFile.toPath())) {
                 throw BadRequestException("Invalid file path")
             }
 

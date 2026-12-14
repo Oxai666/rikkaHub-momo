@@ -35,18 +35,13 @@ internal fun configureWebViewForRikka(webView: WebView) {
         // sites that store IndexedDB shadow data via the old WebSQL fallback.
         @Suppress("DEPRECATION")
         databaseEnabled = true
-        // Phase 20D needs this — skill webview cards produce file:// URLs into the
-        // app's private data dir. Cross-origin protection still applies via the
-        // file:// unique-origin rule (http(s) pages can't fetch file:// content).
-        allowFileAccess = true
-        // Required for skill webview assets: when a skill's viewer page (e.g.
-        // virtual-piano's ui.html) is opened from a file:// URL it needs to load
-        // sibling asset files (audio, images, sub-pages) also via file://. Without
-        // this flag the WebView blocks those requests silently (no error, just empty
-        // <audio> elements). This only enables file:// → file:// sub-resource loads;
-        // http(s) pages still cannot reach app-private file:// paths.
+        // 关掉本地文件访问。原来为了「skill webview 卡片开 file:// 页面」把它开成 true，
+        // 但这个 fork 里已经没有那个调用方了（全仓库搜不到第二个 file:// 的 WebView 入口），
+        // 留下的是纯风险：allowFileAccess + allowFileAccessFromFileURLs 意味着任意本地
+        // HTML 都能读 app 私有目录（datastore / DB / known_hosts）。
+        allowFileAccess = false
         @Suppress("DEPRECATION")
-        allowFileAccessFromFileURLs = true
+        allowFileAccessFromFileURLs = false
         allowContentAccess = false
         useWideViewPort = true
         loadWithOverviewMode = true

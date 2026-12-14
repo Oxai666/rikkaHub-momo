@@ -207,6 +207,7 @@ class WorkspaceRepository(
     suspend fun installRootfs(
         id: String,
         url: String,
+        expectedSha256: String? = null,
         onProgress: (RootfsInstallProgress) -> Unit = {},
     ): Boolean {
         val workspace = dao.getById(id) ?: return false
@@ -215,7 +216,7 @@ class WorkspaceRepository(
         try {
             // runInterruptible 让协程取消转成线程中断, 打断 install 内阻塞的下载/解压循环
             runInterruptible(Dispatchers.IO) {
-                rootfsInstaller.install(workspace.root, url, onProgress)
+                rootfsInstaller.install(workspace.root, url, onProgress, expectedSha256)
             }
             updateShellState(workspace, WorkspaceShellStatus.READY.name)
             return true
@@ -241,6 +242,7 @@ class WorkspaceRepository(
     suspend fun installRootfsFromFile(
         id: String,
         archivePath: String,
+        expectedSha256: String? = null,
         onProgress: (RootfsInstallProgress) -> Unit = {},
     ): Boolean {
         val workspace = dao.getById(id) ?: return false
@@ -248,7 +250,7 @@ class WorkspaceRepository(
         updateShellState(workspace, WorkspaceShellStatus.INSTALLING.name)
         try {
             runInterruptible(Dispatchers.IO) {
-                rootfsInstaller.installFromArchive(workspace.root, File(archivePath), onProgress)
+                rootfsInstaller.installFromArchive(workspace.root, File(archivePath), onProgress, expectedSha256)
             }
             updateShellState(workspace, WorkspaceShellStatus.READY.name)
             return true

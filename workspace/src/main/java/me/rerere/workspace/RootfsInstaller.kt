@@ -8,6 +8,7 @@ import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.nio.file.Files
+import java.security.MessageDigest
 import java.util.Locale
 import java.util.zip.GZIPInputStream
 import org.tukaani.xz.XZInputStream
@@ -20,6 +21,7 @@ class RootfsInstaller(
         root: String,
         url: String,
         onProgress: (RootfsInstallProgress) -> Unit = {},
+        expectedSha256: String? = null,
     ) {
         require(url.isNotBlank()) { "Rootfs download url is required" }
         manager.ensureWorkspace(root)
@@ -33,6 +35,9 @@ class RootfsInstaller(
             stagingDir.deleteRecursively()
             stagingDir.mkdirs()
             download(url, archive, onProgress)
+            // 给了校验和就必须对得上：rootfs 是整个以 app uid 跑的根文件系统，
+            // 下到一个被改过的 tar.gz 等于直接执行别人的代码。
+            verifySha256(archive, expectedSha256)
             extractTar(archive, stagingDir, format, onProgress)
             linuxDir.deleteRecursively()
             require(stagingDir.renameTo(linuxDir)) {
@@ -54,6 +59,7 @@ class RootfsInstaller(
         root: String,
         archive: File,
         onProgress: (RootfsInstallProgress) -> Unit = {},
+        expectedSha256: String? = null,
     ) {
         require(archive.isFile) { "Rootfs archive not found: ${archive.absolutePath}" }
         manager.ensureWorkspace(root)
@@ -64,6 +70,7 @@ class RootfsInstaller(
         try {
             stagingDir.deleteRecursively()
             stagingDir.mkdirs()
+            verifySha256(archive, expectedSha256)
             extractTar(archive, stagingDir, format, onProgress)
             linuxDir.deleteRecursively()
             require(stagingDir.renameTo(linuxDir)) {
@@ -73,6 +80,35 @@ class RootfsInstaller(
             onProgress(RootfsInstallProgress(stage = RootfsInstallStage.INSTALLED))
         } finally {
             stagingDir.deleteRecursively()
+        }
+    }
+
+    /**
+     * 校验下载/导入的归档 SHA-256。
+     *
+     * 不填校验和（`expectedSha256 == null`）就跳过 —— 保持老行为，但装 rootfs 的人
+     * 应该填。允许 `sha256:` 前缀和大小写混写。
+     */
+    private fun verifySha256(archive: File, expectedSha256: String?) {
+        val expected = expectedSha256
+            ?.trim()
+            ?.lowercase()
+            ?.removePrefix("sha256:")
+            ?.takeIf { it.isNotEmpty() }
+            ?: return
+        val digest = MessageDigest.getInstance("SHA-256")
+        archive.inputStream().use { input ->
+            val buffer = ByteArray(BUFFER_SIZE)
+            while (true) {
+                checkInterrupted()
+                val read = input.read(buffer)
+                if (read < 0) break
+                digest.update(buffer, 0, read)
+            }
+        }
+        val actual = digest.digest().joinToString("") { "%02x".format(it) }
+        require(actual == expected) {
+            "Rootfs archive SHA-256 mismatch: expected $expected, got $actual"
         }
     }
 

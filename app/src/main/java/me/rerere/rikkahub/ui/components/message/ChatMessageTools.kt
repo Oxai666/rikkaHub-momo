@@ -228,7 +228,24 @@ fun ChainOfThoughtScope.ChatMessageToolStep(
     } else {
         null
     }
-    val stepSubtitle = approvalSubtitle ?: shellSubtitle
+    // 子代理派发：把这次的工具作用域摆到副标题上 —— 传 ["*"] 就是继承父助手全部工具，
+    // 意味着 root_shell / phone_use / workspace_shell 会在子代理里无审批地跑。
+    // 以前这些只躺在折叠的 JSON 参数里，点「允许」的人看不到。
+    val subagentSubtitle = if (tool.toolName == "subagent_dispatch") {
+        val scope = runCatching {
+            (tool.inputAsJson() as? JsonObject)?.get("tools")?.jsonArray
+                ?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
+        }.getOrNull()
+        when {
+            scope.isNullOrEmpty() -> "工具：默认只读集"
+            "*" in scope ->
+                "工具：* → 继承父助手全部工具（含 root_shell / phone_use / workspace_shell 等）"
+            else -> "工具：" + scope.joinToString(", ")
+        }
+    } else {
+        null
+    }
+    val stepSubtitle = approvalSubtitle ?: shellSubtitle ?: subagentSubtitle
 
     ControlledChainOfThoughtStep(
         expanded = expanded,
