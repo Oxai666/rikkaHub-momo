@@ -33,6 +33,23 @@ Material 3 look (cards with dividers, plain forms).
 App 有一个 `distribution` 维度的 product flavor：`github`（默认）和 `play`，共用同一个 applicationId。
 渠道差异用 `BuildConfig.IS_PLAY_STORE` 判断（如 Play 版不检查更新、不显示更新提醒）。
 
+### CI（这台机器没有 JDK，验证只能走 GitHub Actions）
+
+| workflow | 触发 | 作用 |
+|---|---|---|
+| `ci.yml` | push `master`/`feat/**`、PR、手动 | `./gradlew test`（拦门）+ `spotlessCheck`（只报告，见下） |
+| `build-debug.yml` | 同上 | 出 release 包（debug 签名，不回写 tag）→ artifact `bdcc-release-debugsigned-<sha>` |
+| `release.yml` | 推 `x.y.z` tag / 手动（`inputs.version`） | 正式签名 + draft Release |
+| `daily-build.yml` | 每天定时 / 手动 | nightly prerelease（固定 tag `nightly`） |
+
+- **spotless 目前只报告不拦门**：`feat/flit-ui` 上有 86 个文件本来就不符合 spotless，
+  要先跑一次 `./gradlew spotlessApply` 把基线收干净，才能去掉 `ci.yml` 里的 `continue-on-error`。
+- `SettingsStore` 的 `PROVIDERS` / `KEY_POOLS` 落盘是加密的（`SecretFields` + `SecretCipher`，
+  `v1:` 前缀），测试里 `SecretCipher` 会失败并被 `sealSecret` 吞掉退回明文，所以 JVM 单测照常能跑；
+  改这两个字段的存储格式时记得同步 `SettingsFieldsTest` 的 `STORED_KEYS`。
+- 给 `Settings` 加字段时，`SettingsFieldsTest` 的 `SAMPLE` 和 `STORED_KEYS` 都要一起补，
+  否则「每个字段都和默认值不同」那条断言会红。
+
 ## Module Structure
 
 - **app**: Main application module with UI, ViewModels, and core logic
