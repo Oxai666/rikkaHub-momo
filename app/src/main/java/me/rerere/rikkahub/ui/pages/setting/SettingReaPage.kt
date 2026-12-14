@@ -23,6 +23,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -31,6 +32,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.context.LocalToaster
@@ -45,6 +47,7 @@ fun SettingReaPage(vm: ReaVM = koinViewModel()) {
     val context = LocalContext.current
     val toaster = LocalToaster.current
     val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     val bundlePicker = rememberLauncherForActivityResult(
@@ -163,12 +166,14 @@ fun SettingReaPage(vm: ReaVM = koinViewModel()) {
                                 modifier = Modifier.weight(1f),
                             )
                             TextButton(onClick = {
-                                clipboard.setClipEntry(
-                                    androidx.compose.ui.platform.ClipEntry(
-                                        android.content.ClipData.newPlainText("mcp", mcpUrl)
+                                scope.launch {
+                                    clipboard.setClipEntry(
+                                        androidx.compose.ui.platform.ClipEntry(
+                                            android.content.ClipData.newPlainText("mcp", mcpUrl)
+                                        )
                                     )
-                                )
-                                toaster.show(context.getString(R.string.rea_copied))
+                                    toaster.show(context.getString(R.string.rea_copied))
+                                }
                             }) {
                                 Text(stringResource(R.string.rea_copy))
                             }
