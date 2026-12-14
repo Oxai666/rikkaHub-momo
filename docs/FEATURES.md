@@ -446,6 +446,21 @@ Termux 打包用于本地快速验证；正式发布仍走 GitHub Actions。
 
 ---
 
+---
+
+## 二十一、APK 分析工具链
+
+| 能力 | 说明 |
+|---|---|
+| 固定版本 | jadx 1.5.6、apktool 3.0.3、APKEditor 1.4.9、smali / baksmali 3.0.10（GitHub release 原包，sha256 逐个校验） |
+| 自带脚本 | `cstool.py`（Capstone CLI 兜底）、`file_editor.py`（字节编辑）随 APK assets，`install.sh` 负责铺目录 |
+| 安装 | 设置 → 外部工具 → APK 分析工具链：下 5 个 artifact → 传进 rootfs `/tmp/apk-tools` → `sh install.sh` → 铺 `/opt/eta/apk-analysis/current`、建 `/usr/local/bin` 8 条软链、写 `/.eta-apk-analysis-ready` |
+| 依赖 | rootfs 里缺才 apt 装 `openjdk-17-jdk-headless python3 python3-capstone unzip binutils` |
+| verify | java / jadx / apktool / smali / baksmali / cstool / file_editor 逐个跑一遍 |
+| 卸载 | 删 `/opt/eta/apk-analysis`、marker 和 8 条软链 |
+
+---
+
 ## 总结
 
 | 维度 | 数量 |
