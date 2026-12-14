@@ -8,6 +8,14 @@ import me.rerere.rikkahub.utils.SecretCipher
 
 private const val TAG = "SecretFields"
 
+/**
+ * 日志要能容忍「没有 Android 运行时」：JVM 单测里 android.util.Log 直接抛
+ * "Method w in android.util.Log not mocked"，日志不该把加解密这条主路径带崩。
+ */
+private fun logWarn(message: String, error: Throwable) {
+    runCatching { Log.w(TAG, message, error) }
+}
+
 /** [SecretCipher] 的输出前缀。带这个前缀才当密文，其余一律按老明文读。 */
 private const val SECRET_PREFIX = "v1:"
 
@@ -22,7 +30,7 @@ internal fun sealSecret(plaintext: String): String = when {
     plaintext.isBlank() -> plaintext
     plaintext.startsWith(SECRET_PREFIX) -> plaintext
     else -> runCatching { SecretCipher.encrypt(plaintext) }
-        .onFailure { Log.w(TAG, "encrypt failed, keeping plaintext", it) }
+        .onFailure { logWarn("encrypt failed, keeping plaintext", it) }
         .getOrDefault(plaintext)
 }
 
@@ -36,7 +44,7 @@ internal fun unsealSecret(value: String): String = when {
     value.isBlank() -> value
     !value.startsWith(SECRET_PREFIX) -> value
     else -> runCatching { SecretCipher.decrypt(value) }
-        .onFailure { Log.w(TAG, "decrypt failed, secret dropped (needs re-entry)", it) }
+        .onFailure { logWarn("decrypt failed, secret dropped (needs re-entry)", it) }
         .getOrDefault("")
 }
 

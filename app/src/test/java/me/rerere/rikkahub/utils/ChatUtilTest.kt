@@ -6,13 +6,18 @@ import org.junit.Test
 
 class ChatUtilTest {
     @Test
-    fun `allows agc camera configs as text documents`() {
+    fun `all file types can be attached`() {
+        // isAllowedFileType 现在恒为 true（选文件不再限制类型，见 ChatUtil.kt 的注释）
         assertTrue(isAllowedFileType("camera-config.agc", "application/octet-stream"))
         assertTrue(isAllowedFileType("CAMERA-CONFIG.AGC", "application/octet-stream"))
+        assertTrue(isAllowedFileType("archive.unknown", "application/octet-stream"))
     }
 
     @Test
-    fun `still rejects unknown binary file types`() {
-        assertFalse(isAllowedFileType("archive.unknown", "application/octet-stream"))
+    fun `binaries and archives are not inlined into the prompt`() {
+        // 「能不能读进上下文」由 isInlineReadableFile 判定
+        assertFalse(isInlineReadableFile("archive.zip", "application/zip"))
+        assertFalse(isInlineReadableFile("dump.bin", "application/octet-stream"))
+        assertTrue(isInlineReadableFile("notes.md", "text/markdown"))
     }
 }

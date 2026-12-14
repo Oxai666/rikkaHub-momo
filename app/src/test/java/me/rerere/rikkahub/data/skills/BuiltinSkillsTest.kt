@@ -25,6 +25,8 @@ class BuiltinSkillsTest {
     fun `builtin skills in assets are valid`() {
         // Android 单元测试的工作目录是模块根目录
         val root = File("src/main/assets/builtin_skills")
+        // 这个 fork 里 builtin_skills 资产已经删掉了（app/src/main/assets 下只剩 browser/emoji/...）
+        org.junit.Assume.assumeTrue("没有内置技能资产，跳过", root.isDirectory)
         val skillDirs = root.listFiles()?.filter { it.isDirectory }.orEmpty()
         assertTrue("No builtin skills found in ${root.absolutePath}", skillDirs.isNotEmpty())
 

@@ -255,7 +255,7 @@ class SettingsStore internal constructor(
             // 老数据里的 apiKey / key pool 还是明文，读盘时只在内存里解密，盘上没变。
             // 这里补一次性重写把密文落地；失败只记日志，不挡启动。
             runCatching { migrateSecretsToCipherOnce() }
-                .onFailure { Log.w(TAG, "secret migration failed", it) }
+                .onFailure { runCatching { Log.w(TAG, "secret migration failed", it) } }
         }
     }
 

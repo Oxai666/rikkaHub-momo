@@ -5,6 +5,8 @@ import androidx.datastore.preferences.core.mutablePreferencesOf
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.descriptors.elementNames
 import me.rerere.ai.core.ReasoningLevel
+import me.rerere.ai.provider.ApiKeyEntry
+import me.rerere.ai.provider.KeyPoolStrategy
 import me.rerere.ai.provider.ProviderSetting
 import me.rerere.asr.ASRProviderSetting
 import me.rerere.mediagen.provider.MediaGenerationProviderSetting
@@ -15,6 +17,7 @@ import me.rerere.rikkahub.data.model.PromptInjection
 import me.rerere.rikkahub.data.model.QuickMessage
 import me.rerere.rikkahub.data.model.Tag
 import me.rerere.rikkahub.data.sync.s3.S3Config
+import me.rerere.rikkahub.subagent.SubAgentProfile
 import me.rerere.rikkahub.ui.theme.CustomTheme
 import me.rerere.search.SearchCommonOptions
 import me.rerere.search.SearchServiceOptions
@@ -168,6 +171,14 @@ private val SAMPLE = Settings(
     webServerLocalhostOnly = true,
     backupReminderConfig = BackupReminderConfig(enabled = true),
     sponsorAlertDismissedAt = 7,
+    // 下面这些字段是后加进 Settings 的，SAMPLE 原来没写，
+    // 于是 "每个字段都和默认值不同" 那条断言在它们上一路红灯
+    enableWebFetchTools = false,
+    keyPools = mapOf("p1" to listOf(ApiKeyEntry(id = id(40), name = "key", key = "sk-test"))),
+    keyPoolStrategies = mapOf("p1" to KeyPoolStrategy.ROUND_ROBIN),
+    subAgents = listOf(SubAgentProfile(id = id(41), name = "sub")),
+    subAgentDefaultWorkspaceId = id(42),
+    subAgentForegroundReceipt = true,
 )
 
 private val STORED_KEYS = setOf(
@@ -223,4 +234,10 @@ private val STORED_KEYS = setOf(
     "quick_messages",
     "backup_reminder_config",
     "sponsor_alert_dismissed_at",
+    "enable_web_fetch_tools",
+    "key_pools",
+    "key_pool_strategies",
+    "sub_agents",
+    "sub_agent_default_workspace",
+    "sub_agent_foreground_receipt",
 )
