@@ -16,7 +16,10 @@ import kotlinx.serialization.json.JsonPrimitive
 object ThemeCatalogParser {
     class CatalogException(message: String) : Exception(message)
 
-    private val lenient = Json { ignoreUnknownKeys = true; isLenient = true }
+    private val lenient = Json {
+        ignoreUnknownKeys = true
+        isLenient = true
+    }
 
     fun parse(source: ThemeSource, body: String): List<StoreTheme> {
         val text = body.removePrefix("\uFEFF").trim()

@@ -5,8 +5,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import me.rerere.rikkahub.data.datastore.ChatFontFamily
 import me.rerere.rikkahub.data.datastore.SettingsStore
-import me.rerere.rikkahub.ui.theme.CustomTheme
 import me.rerere.rikkahub.ui.theme.CustomColorTokens
+import me.rerere.rikkahub.ui.theme.CustomTheme
 import java.io.File
 import kotlin.uuid.Uuid
 
@@ -152,12 +152,42 @@ class ThemeApplier(
                         } else {
                             next.displaySetting.chatFontFamily
                         },
-                        chatCustomFontPath = if (ThemePart.FONT in parts) record.previousFontPath else next.displaySetting.chatCustomFontPath,
-                        chatCustomFontName = if (ThemePart.FONT in parts) record.previousFontName else next.displaySetting.chatCustomFontName,
-                        themeWallpaper = if (ThemePart.WALLPAPER in parts) record.previousWallpaper else next.displaySetting.themeWallpaper,
-                        themeWallpaperOpacity = if (ThemePart.WALLPAPER in parts) record.previousWallpaperOpacity else next.displaySetting.themeWallpaperOpacity,
-                        themeWallpaperDim = if (ThemePart.WALLPAPER in parts) record.previousWallpaperDim else next.displaySetting.themeWallpaperDim,
-                        themeWallpaperBlur = if (ThemePart.WALLPAPER in parts) record.previousWallpaperBlur else next.displaySetting.themeWallpaperBlur,
+                        chatCustomFontPath = if (ThemePart.FONT in
+                            parts) {
+                            record.previousFontPath
+                        } else {
+                            next.displaySetting.chatCustomFontPath
+                        },
+                        chatCustomFontName = if (ThemePart.FONT in
+                            parts) {
+                            record.previousFontName
+                        } else {
+                            next.displaySetting.chatCustomFontName
+                        },
+                        themeWallpaper = if (ThemePart.WALLPAPER in
+                            parts) {
+                            record.previousWallpaper
+                        } else {
+                            next.displaySetting.themeWallpaper
+                        },
+                        themeWallpaperOpacity = if (ThemePart.WALLPAPER in
+                            parts) {
+                            record.previousWallpaperOpacity
+                        } else {
+                            next.displaySetting.themeWallpaperOpacity
+                        },
+                        themeWallpaperDim = if (ThemePart.WALLPAPER in
+                            parts) {
+                            record.previousWallpaperDim
+                        } else {
+                            next.displaySetting.themeWallpaperDim
+                        },
+                        themeWallpaperBlur = if (ThemePart.WALLPAPER in
+                            parts) {
+                            record.previousWallpaperBlur
+                        } else {
+                            next.displaySetting.themeWallpaperBlur
+                        },
                     )
                 )
             }
