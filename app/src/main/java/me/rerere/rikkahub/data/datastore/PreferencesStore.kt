@@ -194,10 +194,6 @@ class SettingsStore internal constructor(
         // 统计
         val LAUNCH_COUNT = intPreferencesKey("launch_count")
 
-        // 内部标记：老数据里的明文 apiKey / key pool 是否已经重写成密文。
-        // 不是 Settings 的字段，不参与设置对比。
-        val SECRETS_SEALED = booleanPreferencesKey("secrets_sealed_v1")
-
         // 赞助提醒
         val SPONSOR_ALERT_DISMISSED_AT = intPreferencesKey("sponsor_alert_dismissed_at")
 
@@ -260,21 +256,23 @@ class SettingsStore internal constructor(
     }
 
     /**
-     * 一次性把明文 secret 重写成密文。
+     * 一次性把盘上的明文 secret 重写成密文（见 [jsonHasPlaintextSecret]）。
      *
-     * 只写 providers / keyPools 两个字段；已有标记就跳过。写的是 [state] 里那份（已经是
-     * 解密后的明文），编码时 [sealedJson] 会再加密一遍。
+     * 只写 providers / keyPools 两个字段，并且只有真的存在明文时才写：
+     * 新装（一个 key 都没有）和已经加密过的数据都不产生写盘。
+     * 写的是 [state] 里那份（已经是解密后的明文），编码时 [sealedJson] 会再加密一遍。
      */
     private suspend fun migrateSecretsToCipherOnce() {
         persistMutex.withLock {
             val preferences = dataStore.data.first()
-            if (preferences[SECRETS_SEALED] == true) return@withLock
+            val hasPlaintext = jsonHasPlaintextSecret(preferences[PROVIDERS]) ||
+                jsonHasPlaintextSecret(preferences[KEY_POOLS])
+            if (!hasPlaintext) return@withLock
             val current = state.value
             dataStore.edit { editable ->
                 SETTINGS_FIELDS
                     .filter { it.key == PROVIDERS || it.key == KEY_POOLS }
                     .forEach { it.write(editable, current) }
-                editable[SECRETS_SEALED] = true
             }
         }
     }

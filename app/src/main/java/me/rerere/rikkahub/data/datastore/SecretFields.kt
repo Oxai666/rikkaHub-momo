@@ -1,6 +1,11 @@
 package me.rerere.rikkahub.data.datastore
 
 import android.util.Log
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import me.rerere.ai.provider.ApiKeyEntry
 import me.rerere.ai.provider.OAuthCredential
 import me.rerere.ai.provider.ProviderSetting
@@ -14,6 +19,42 @@ private const val TAG = "SecretFields"
  */
 private fun logWarn(message: String, error: Throwable) {
     runCatching { Log.w(TAG, message, error) }
+}
+
+/** 会被加密的字段名（providers / keyPools 的 JSON 里）。 */
+private val SECRET_FIELD_NAMES = setOf("apiKey", "key", "accessToken", "refreshToken")
+
+/**
+ * 这段落盘 JSON 里有没有还没加密的明文凭据。
+ *
+ * 启动时用它判断要不要做一次重写：新装（没有任何 key）和已经加密过的数据都返回 false，
+ * 于是不产生多余的写盘 —— 那一步会把「一次写入」变成「两次」，并且被单测盯着。
+ */
+internal fun jsonHasPlaintextSecret(raw: String?): Boolean {
+    if (raw.isNullOrBlank()) return false
+    val root = runCatching { Json.parseToJsonElement(raw) }.getOrNull() ?: return false
+    var found = false
+    fun walk(element: JsonElement) {
+        if (found) return
+        when (element) {
+            is JsonObject -> element.forEach { (name, value) ->
+                val primitive = value as? JsonPrimitive
+                if (name in SECRET_FIELD_NAMES && primitive != null && primitive.isString) {
+                    val text = primitive.content
+                    if (text.isNotBlank() && !text.startsWith(SECRET_PREFIX)) {
+                        found = true
+                        return
+                    }
+                }
+                walk(value)
+            }
+
+            is JsonArray -> element.forEach(::walk)
+            else -> Unit
+        }
+    }
+    walk(root)
+    return found
 }
 
 /** [SecretCipher] 的输出前缀。带这个前缀才当密文，其余一律按老明文读。 */
