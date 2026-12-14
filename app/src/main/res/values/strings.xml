@@ -2706,4 +2706,8 @@
   <string name="theme_store_deactivate_failed">Deactivate failed: %1$s</string>
   <string name="theme_store_read_failed">Failed to read file: %1$s</string>
   <string name="theme_store_size">%1$s</string>
+  <string name="theme_store_deactivate_title">Deactivate theme</string>
+  <string name="theme_store_deactivate_summary">Wallpaper and font will be removed. Colours can be restored to the pre-theme ones or kept as they are now.</string>
+  <string name="theme_store_deactivate_keep">Keep current colours</string>
+  <string name="theme_store_deactivate_restore">Restore previous colours</string>
 </resources>

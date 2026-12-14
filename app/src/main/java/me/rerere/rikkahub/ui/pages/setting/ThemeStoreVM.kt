@@ -159,9 +159,9 @@ class ThemeStoreVM(
         }
     }
 
-    fun deactivate() {
+    fun deactivate(restoreColors: Boolean) {
         viewModelScope.launch {
-            runCatching { applier.deactivate() }
+            runCatching { applier.deactivate(restoreColors) }
                 .onSuccess { _state.update { it.copy(message = "已停用") } }
                 .onFailure { e -> _state.update { it.copy(message = "停用失败：${e.message ?: e.javaClass.simpleName}") } }
             refreshInstalled()
@@ -171,7 +171,7 @@ class ThemeStoreVM(
     fun delete(theme: InstalledTheme) {
         viewModelScope.launch {
             if (_state.value.active?.key == theme.key) {
-                runCatching { applier.deactivate() }
+                runCatching { applier.deactivate(restoreColors = true) }
             }
             service.deleteInstalled(theme.key)
             refreshInstalled()

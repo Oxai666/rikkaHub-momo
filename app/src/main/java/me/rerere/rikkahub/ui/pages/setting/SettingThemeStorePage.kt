@@ -88,6 +88,7 @@ fun SettingThemeStorePage(vm: ThemeStoreVM = koinViewModel()) {
     var applyTarget by remember { mutableStateOf<InstalledTheme?>(null) }
     var deleteTarget by remember { mutableStateOf<InstalledTheme?>(null) }
     var showSourceSheet by remember { mutableStateOf(false) }
+    var showDeactivateDialog by remember { mutableStateOf(false) }
 
     state.message?.let { message ->
         LaunchedEffect(message) {
@@ -281,7 +282,7 @@ fun SettingThemeStorePage(vm: ThemeStoreVM = koinViewModel()) {
                                 Text(stringResource(R.string.theme_store_in_use), style = MaterialTheme.typography.labelMedium)
                                 Text(active.key, style = MaterialTheme.typography.bodyMedium)
                             }
-                            TextButton(onClick = vm::deactivate) {
+                            TextButton(onClick = { showDeactivateDialog = true }) {
                                 Text(stringResource(R.string.theme_store_deactivate))
                             }
                         }
@@ -356,6 +357,31 @@ fun SettingThemeStorePage(vm: ThemeStoreVM = koinViewModel()) {
             },
             onRemove = vm::removeSource,
             onSaveToken = vm::setAccessToken,
+        )
+    }
+
+    if (showDeactivateDialog) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showDeactivateDialog = false },
+            title = { Text(stringResource(R.string.theme_store_deactivate_title)) },
+            text = { Text(stringResource(R.string.theme_store_deactivate_summary)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    showDeactivateDialog = false
+                    vm.deactivate(restoreColors = true)
+                }) { Text(stringResource(R.string.theme_store_deactivate_restore)) }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = { showDeactivateDialog = false }) {
+                        Text(stringResource(R.string.theme_store_close))
+                    }
+                    TextButton(onClick = {
+                        showDeactivateDialog = false
+                        vm.deactivate(restoreColors = false)
+                    }) { Text(stringResource(R.string.theme_store_deactivate_keep)) }
+                }
+            },
         )
     }
 

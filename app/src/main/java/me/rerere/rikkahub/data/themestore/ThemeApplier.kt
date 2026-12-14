@@ -76,8 +76,7 @@ class ThemeApplier(
             )
             settingsStore.update { current ->
                 current.copy(
-                    // 应用主题的颜色就老老实实用主题种子色，不再让系统动态色盖掉
-                    dynamicColor = false,
+                    dynamicColor = theme.manifest.useSystemDynamicColor && android.os.Build.VERSION.SDK_INT >= 31,
                     customThemes = current.customThemes + custom,
                     themeId = custom.id,
                 )
@@ -116,13 +115,27 @@ class ThemeApplier(
             withContext(Dispatchers.IO) {
                 File(theme.dir, file).copyTo(target, overwrite = true)
             }
+            val dark = when (prefs.getString(COLOR_MODE_KEY, "SYSTEM")) {
+                "LIGHT" -> false
+                "DARK" -> true
+                else -> false
+            }
+            val manifest = theme.manifest
+            // FinaSU 的 backgroundOpacity 是前景 surface 的不透明度（越大壁纸越被盖住），
+            // 我们这边它是壁纸图的 alpha，所以取反用。
+            val wallpaperAlpha = (1f - manifest.backgroundOpacity.coerceIn(0f, 1f))
+            val dim = if (manifest.dualBackgroundDim) {
+                if (dark) manifest.backgroundNightDim else manifest.backgroundDayDim
+            } else {
+                manifest.backgroundDim
+            }
             settingsStore.update { current ->
                 current.copy(
                     displaySetting = current.displaySetting.copy(
                         themeWallpaper = target.absolutePath,
-                        themeWallpaperOpacity = theme.manifest.backgroundOpacity.coerceIn(0f, 1f),
-                        themeWallpaperDim = theme.manifest.backgroundDim.coerceIn(0f, 1f),
-                        themeWallpaperBlur = theme.manifest.backgroundBlur.coerceIn(0f, 64f),
+                        themeWallpaperOpacity = wallpaperAlpha,
+                        themeWallpaperDim = dim.coerceIn(0f, 1f),
+                        themeWallpaperBlur = manifest.backgroundBlur.coerceIn(0f, 64f),
                     )
                 )
             }
@@ -132,13 +145,17 @@ class ThemeApplier(
         return record
     }
 
-    suspend fun deactivate() {
+    /**
+     * 停用主题：壁纸和字体一律移除；颜色可以选择恢复主题前的快照，也可以保留现在的样子
+     * （对应 Maple 的 theme_deactivate_keep / theme_deactivate_restore）。
+     */
+    suspend fun deactivate(restoreColors: Boolean = true) {
         val record = service.activeTheme() ?: return
         val parts = record.parts.mapNotNull { ThemePart.fromId(it) }.toSet()
 
         settingsStore.update { current ->
             var next = current
-            if (ThemePart.COLORS in parts) {
+            if (restoreColors && ThemePart.COLORS in parts) {
                 next = next.copy(
                     dynamicColor = record.previousDynamicColor,
                     themeId = record.previousThemeId,
@@ -194,7 +211,7 @@ class ThemeApplier(
             }
             next
         }
-        if (ThemePart.DARK_MODE in parts) {
+        if (restoreColors && ThemePart.DARK_MODE in parts) {
             prefs.edit().putString(COLOR_MODE_KEY, record.previousColorMode).apply()
         }
         service.setActive(null)
