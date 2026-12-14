@@ -415,6 +415,37 @@ Termux 打包用于本地快速验证；正式发布仍走 GitHub Actions。
 
 ---
 
+---
+
+## 十九、主题商店
+
+| 能力 | 说明 |
+|---|---|
+| 主题来源 | 内置 FinaSU（`folk.mysqil.com/api/themes`）与 SukiSU Nova（`themes.oddnexus.top` + 3 个备用镜像）；可加自定义 HTTPS 来源（`filesDir/themes/sources.json`） |
+| 目录 | FinaSU 数组 / SukiSU `{schema, maintenance, themes}` 对象两种格式；拉到的原文写缓存，离线显示上次目录 |
+| 搜索筛选 | 关键词（名称 / 作者 / 描述 / 标签）+ 手机 / 平板过滤；带 `nsfw` 等标签的条目只标记不隐藏 |
+| 下载 | 主地址 + `download_mirrors` 依次回退，流式进度到 64 KB；有 `sha256` 就校验，对不上删掉重试 |
+| 安装 | `.fpt`（16 字节 IV + AES-CBC/PKCS5，密钥 = `sha256("FolkPatchThemeSecretKey2025")`）或普通 zip（`.sukisu`）；只收平铺条目 + `theme.json`，上限 128 条 / 1 GiB |
+| 导入 | 文件选择器导入 `.fpt` / zip，按内容哈希生成 `local:<hash>` 作 key |
+| 应用 | 颜色（`customColor` 20 色表或 `finasu_keyColor` ARGB → `CustomTheme` + `themeId`）、深浅色（`colorMode`）、字体（`chatFontFamily=CUSTOM` + 字体文件）、壁纸（`displaySetting.themeWallpaper` 及其透明度 / 遮罩 / 模糊，助手没设背景时兜底） |
+| 停用 | 按应用前快照恢复 themeId / dynamicColor / colorMode / 字体 / 壁纸 |
+| 存储 | `filesDir/themes/{sources.json, active.json, catalog-cache/, downloads/, installed/<key>/}` |
+| 不支持 | 背景音乐、动态壁纸、分页壁纸、导航图标、主页布局、界面语言、音效、标题图 —— 主题包里这些字段会被忽略，应用对话框里有说明 |
+
+---
+
+## 二十、REA 分析工具
+
+| 能力 | 说明 |
+|---|---|
+| 便携包 | `rea-portable-6.10.1.tar.xz`（runtime.tar.xz + jadx-headless-mcp 0.7.1 jar + start.sh），放共享存储，**不内置进 APK** |
+| 安装 | 设置 → 外部工具 → REA 分析工具：选 tar.xz → 传进当前助手工作区的 rootfs `/opt/rea` 并解压 |
+| 启动 | 后台任务跑 `start.sh`，听 `http://127.0.0.1:8788/mcp`（streamable HTTP，MCP 2025-11-25，强制 `Mcp-Session-Id`） |
+| 接入 | 到 设置 → MCP 新建 Streamable HTTP 服务器填这个地址；终止回 REA 页面点「停止」 |
+| 停止 | kill 后台进程 + `pkill -f 'rea.mjs mcp'` |
+
+---
+
 ## 总结
 
 | 维度 | 数量 |
