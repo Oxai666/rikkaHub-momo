@@ -61,7 +61,7 @@ class ThemeApplier(
             previousFontFamily = display.chatFontFamily.name,
             previousFontPath = display.chatCustomFontPath,
             previousFontName = display.chatCustomFontName,
-            previousFontThemePath = display.themeFontPath,
+            previousThemeFontPath = display.themeFontPath,
             previousWallpaper = display.themeWallpaper,
             previousWallpaperOpacity = display.themeWallpaperSurfaceOpacity,
             previousWallpaperDim = display.themeWallpaperDim,
