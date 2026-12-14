@@ -22,6 +22,7 @@ import me.rerere.rikkahub.ui.pages.memory.MemoryFileVM
 import me.rerere.rikkahub.ui.pages.quickstart.QuickStartVM
 import me.rerere.rikkahub.ui.pages.search.SearchVM
 import me.rerere.rikkahub.ui.pages.setting.SettingVM
+import me.rerere.rikkahub.ui.pages.setting.ThemeStoreVM
 import me.rerere.rikkahub.ui.pages.setting.browser.SettingBrowserViewModel
 import me.rerere.rikkahub.ui.pages.setting.termux.SettingTermuxViewModel
 import me.rerere.rikkahub.ui.pages.share.handler.ShareHandlerVM
@@ -54,6 +55,7 @@ val viewModelModule = module {
     viewModelOf(::SettingTermuxViewModel)
     viewModelOf(::SettingBrowserViewModel)
     viewModelOf(::SettingVM)
+    viewModelOf(::ThemeStoreVM)
     viewModelOf(::DebugVM)
     viewModelOf(::HistoryVM)
     viewModelOf(::AssistantVM)

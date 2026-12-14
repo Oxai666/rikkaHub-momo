@@ -1,0 +1,180 @@
+package me.rerere.rikkahub.data.themestore
+
+import android.content.Context
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import me.rerere.rikkahub.data.datastore.ChatFontFamily
+import me.rerere.rikkahub.data.datastore.SettingsStore
+import me.rerere.rikkahub.ui.theme.CustomTheme
+import me.rerere.rikkahub.ui.theme.CustomColorTokens
+import java.io.File
+import kotlin.uuid.Uuid
+
+/** 主题里能被本 App 实际应用的部分。 */
+enum class ThemePart(val id: String) {
+    COLORS("colors"),
+    DARK_MODE("dark_mode"),
+    FONT("font"),
+    WALLPAPER("wallpaper");
+
+    companion object {
+        fun fromId(id: String): ThemePart? = entries.firstOrNull { it.id == id }
+    }
+}
+
+/**
+ * 把安装好的主题应用到 RikkaHub 自己的设置上。
+ *
+ * 映射关系：
+ * - 颜色 → `CustomTheme` + `themeId` + `dynamicColor=false`
+ * - 深浅色 → SharedPreferences 里的 `colorMode`（SYSTEM / LIGHT / DARK）
+ * - 字体 → `displaySetting.chatFontFamily = CUSTOM` + 字体文件
+ * - 壁纸 → `displaySetting.themeWallpaper` 等（聊天页背景兜底）
+ */
+class ThemeApplier(
+    private val context: Context,
+    private val settingsStore: SettingsStore,
+    private val service: ThemeStoreService,
+) {
+    private val prefs = context.getSharedPreferences("rikkahub.preferences", Context.MODE_PRIVATE)
+    private val fontsDir: File = File(context.filesDir, "theme-fonts").apply { mkdirs() }
+    private val wallpaperDir: File = File(context.filesDir, "theme-wallpapers").apply { mkdirs() }
+
+    /** 这个主题包里可以应用的部分（给应用对话框显示）。 */
+    fun availableParts(theme: InstalledTheme): List<ThemePart> = buildList {
+        add(ThemePart.COLORS)
+        add(ThemePart.DARK_MODE)
+        if (theme.manifest.fontEnabled && theme.has(ThemeAsset.FONT)) add(ThemePart.FONT)
+        if (theme.manifest.backgroundEnabled && theme.has(ThemeAsset.BACKGROUND)) add(ThemePart.WALLPAPER)
+    }
+
+    suspend fun apply(theme: InstalledTheme, parts: Set<ThemePart>): ActiveThemeRecord {
+        val settings = settingsStore.settingsFlow.value
+        val display = settings.displaySetting
+        val record = ActiveThemeRecord(
+            key = theme.key,
+            appliedAt = System.currentTimeMillis(),
+            parts = parts.map { it.id },
+            previousThemeId = settings.themeId,
+            previousDynamicColor = settings.dynamicColor,
+            previousColorMode = prefs.getString(COLOR_MODE_KEY, "SYSTEM") ?: "SYSTEM",
+            previousFontFamily = display.chatFontFamily.name,
+            previousFontPath = display.chatCustomFontPath,
+            previousFontName = display.chatCustomFontName,
+            previousWallpaper = display.themeWallpaper,
+            previousWallpaperOpacity = display.themeWallpaperOpacity,
+            previousWallpaperDim = display.themeWallpaperDim,
+            previousWallpaperBlur = display.themeWallpaperBlur,
+        )
+
+        if (ThemePart.COLORS in parts) {
+            val argb = argbOf(theme.manifest) ?: throw ThemeStoreException("主题没有可用的颜色")
+            val custom = CustomTheme(
+                id = Uuid.random().toString(),
+                name = theme.manifest.name.ifEmpty { theme.record.name.ifEmpty { "主题" } },
+                primaryColorArgb = argb.toLong() and 0xFFFFFFFFL,
+            )
+            settingsStore.update { current ->
+                current.copy(
+                    dynamicColor = theme.manifest.useSystemDynamicColor && android.os.Build.VERSION.SDK_INT >= 31,
+                    customThemes = current.customThemes + custom,
+                    themeId = custom.id,
+                )
+            }
+        }
+
+        if (ThemePart.DARK_MODE in parts) {
+            val mode = when {
+                !theme.manifest.nightModeEnabled -> "LIGHT"
+                theme.manifest.nightModeFollowSys -> "SYSTEM"
+                else -> "DARK"
+            }
+            prefs.edit().putString(COLOR_MODE_KEY, mode).apply()
+        }
+
+        if (ThemePart.FONT in parts) {
+            val file = theme.fileFor(ThemeAsset.FONT) ?: throw ThemeStoreException("主题包缺少字体文件")
+            val target = File(fontsDir, "${ThemeStoreService.keyToFileName(theme.key)}-${file.replace(' ', '_')}")
+            withContext(Dispatchers.IO) {
+                File(theme.dir, file).copyTo(target, overwrite = true)
+            }
+            settingsStore.update { current ->
+                current.copy(
+                    displaySetting = current.displaySetting.copy(
+                        chatFontFamily = ChatFontFamily.CUSTOM,
+                        chatCustomFontPath = target.absolutePath,
+                        chatCustomFontName = theme.manifest.name.ifEmpty { theme.record.name },
+                    )
+                )
+            }
+        }
+
+        if (ThemePart.WALLPAPER in parts) {
+            val file = theme.fileFor(ThemeAsset.BACKGROUND) ?: throw ThemeStoreException("主题包缺少壁纸文件")
+            val target = File(wallpaperDir, "${ThemeStoreService.keyToFileName(theme.key)}-${file.replace(' ', '_')}")
+            withContext(Dispatchers.IO) {
+                File(theme.dir, file).copyTo(target, overwrite = true)
+            }
+            settingsStore.update { current ->
+                current.copy(
+                    displaySetting = current.displaySetting.copy(
+                        themeWallpaper = target.absolutePath,
+                        themeWallpaperOpacity = theme.manifest.backgroundOpacity.coerceIn(0f, 1f),
+                        themeWallpaperDim = theme.manifest.backgroundDim.coerceIn(0f, 1f),
+                        themeWallpaperBlur = theme.manifest.backgroundBlur.coerceIn(0f, 64f),
+                    )
+                )
+            }
+        }
+
+        service.setActive(record)
+        return record
+    }
+
+    suspend fun deactivate() {
+        val record = service.activeTheme() ?: return
+        val parts = record.parts.mapNotNull { ThemePart.fromId(it) }.toSet()
+
+        settingsStore.update { current ->
+            var next = current
+            if (ThemePart.COLORS in parts) {
+                next = next.copy(
+                    dynamicColor = record.previousDynamicColor,
+                    themeId = record.previousThemeId,
+                )
+            }
+            if (ThemePart.FONT in parts || ThemePart.WALLPAPER in parts) {
+                next = next.copy(
+                    displaySetting = next.displaySetting.copy(
+                        chatFontFamily = if (ThemePart.FONT in parts) {
+                            ChatFontFamily.entries.firstOrNull { it.name == record.previousFontFamily }
+                                ?: ChatFontFamily.DEFAULT
+                        } else {
+                            next.displaySetting.chatFontFamily
+                        },
+                        chatCustomFontPath = if (ThemePart.FONT in parts) record.previousFontPath else next.displaySetting.chatCustomFontPath,
+                        chatCustomFontName = if (ThemePart.FONT in parts) record.previousFontName else next.displaySetting.chatCustomFontName,
+                        themeWallpaper = if (ThemePart.WALLPAPER in parts) record.previousWallpaper else next.displaySetting.themeWallpaper,
+                        themeWallpaperOpacity = if (ThemePart.WALLPAPER in parts) record.previousWallpaperOpacity else next.displaySetting.themeWallpaperOpacity,
+                        themeWallpaperDim = if (ThemePart.WALLPAPER in parts) record.previousWallpaperDim else next.displaySetting.themeWallpaperDim,
+                        themeWallpaperBlur = if (ThemePart.WALLPAPER in parts) record.previousWallpaperBlur else next.displaySetting.themeWallpaperBlur,
+                    )
+                )
+            }
+            next
+        }
+        if (ThemePart.DARK_MODE in parts) {
+            prefs.edit().putString(COLOR_MODE_KEY, record.previousColorMode).apply()
+        }
+        service.setActive(null)
+    }
+
+    private fun argbOf(manifest: ThemeManifest): Int? {
+        manifest.keyColor?.let { return it.toInt() }
+        return CustomColorTokens[manifest.customColor.lowercase()]
+    }
+
+    companion object {
+        private const val COLOR_MODE_KEY = "colorMode"
+    }
+}

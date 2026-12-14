@@ -272,6 +272,15 @@ val appModule = module {
         )
     }
 
+    single { me.rerere.rikkahub.data.themestore.ThemeStoreService(androidContext()) }
+    single {
+        me.rerere.rikkahub.data.themestore.ThemeApplier(
+            context = androidContext(),
+            settingsStore = get(),
+            service = get(),
+        )
+    }
+
     single {
         WebServerManager(
             context = get(),

@@ -210,6 +210,11 @@ data class DisplaySetting(
     val chatFontFamily: ChatFontFamily = ChatFontFamily.DEFAULT,
     val chatCustomFontPath: String = "",
     val chatCustomFontName: String = "",
+    /** 主题商店应用的壁纸：assistant 自己没设背景时兜底用（本地文件绝对路径） */
+    val themeWallpaper: String = "",
+    val themeWallpaperOpacity: Float = 1f,
+    val themeWallpaperDim: Float = 0f,
+    val themeWallpaperBlur: Float = 0f,
     val enableVolumeKeyScroll: Boolean = false,
     val volumeKeyScrollRatio: Float = 1.0f,
     val conversationSortOrder: ConversationSortOrder = ConversationSortOrder.UPDATE_TIME,
