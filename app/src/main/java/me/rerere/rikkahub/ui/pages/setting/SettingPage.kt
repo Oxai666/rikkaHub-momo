@@ -314,6 +314,12 @@ fun SettingPage(vm: SettingVM = koinViewModel()) {
                         onClick = { navController.navigate(Screen.SettingTermux) },
                     )
                     SettingGroupItem(
+                        title = stringResource(R.string.rea_title),
+                        subtitle = stringResource(R.string.rea_desc_short),
+                        icon = { SettingGroupIcon(Icons.Rounded.Code) },
+                        onClick = { navController.navigate(Screen.SettingRea) },
+                    )
+                    SettingGroupItem(
                         title = stringResource(R.string.setting_page_virtual_screen),
                         subtitle = stringResource(R.string.setting_page_virtual_screen_desc),
                         icon = { SettingGroupIcon(androidx.compose.ui.res.painterResource(R.drawable.ic_virtual_screen)) },
