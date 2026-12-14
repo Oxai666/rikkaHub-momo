@@ -219,6 +219,8 @@ fun SettingWebPage() {
                                     }
                                 }
                             },
+                            // 没设访问密码不许启动：不鉴权的 web 服务等于把会话历史挂到局域网上
+                            enabled = serverState.isRunning || settings.webServerAccessPassword.isNotBlank(),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(56.dp),
@@ -250,6 +252,13 @@ fun SettingWebPage() {
                                     stringResource(R.string.setting_page_web_server_start)
                                 },
                                 style = MaterialTheme.typography.titleMedium,
+                            )
+                        }
+                        if (!serverState.isRunning && settings.webServerAccessPassword.isBlank()) {
+                            Text(
+                                text = "先在下方「访问」里设置访问密码——没有密码服务器不会启动（开了就是把会话和设置挂在局域网上）。",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
                             )
                         }
                     }
@@ -314,7 +323,10 @@ fun SettingWebPage() {
                                         }
                                     }
                                 },
-                                enabled = settings.webServerJwtEnabled || accessPasswordText.isNotBlank(),
+                                // 运行中改这个开关不生效：jwtEnabled 是建 Ktor 模块时取的一次值。
+                                // 所以在服务器停着的时候才允许改，没设密码时也不给开。
+                                enabled = !serverState.isRunning &&
+                                    (settings.webServerJwtEnabled || accessPasswordText.isNotBlank()),
                             )
                         },
                     )
@@ -351,6 +363,9 @@ fun SettingWebPage() {
                                 }
                             },
                             singleLine = true,
+                            // 运行中改密码会让所有已签发的 token 立刻失效（每次请求读当前密码），
+                            // 所以停止服务器后才允许改。
+                            enabled = !serverState.isRunning,
                             isError = settings.webServerJwtEnabled && accessPasswordText.isBlank(),
                             shape = RoundedCornerShape(16.dp),
                             modifier = Modifier.fillMaxWidth(),

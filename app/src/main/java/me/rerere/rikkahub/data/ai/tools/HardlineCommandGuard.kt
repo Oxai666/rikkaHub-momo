@@ -18,6 +18,12 @@ import me.rerere.common.http.optString
  * UI — that's the whole point. If the user genuinely needs to run something on this list,
  * they should run it themselves in a terminal, not through the agent.
  *
+ * ⚠ 谁来调用：装配工具表时由 `ChatToolFactory` 统一包一层（见 `guardHardline`），
+ * 每个工具的 `execute` 之前都会先过 [checkToolParsed]。之前没有这一层，全靠各工具
+ * 自己记得调，结果 workspace_shell / root_shell / termux_run_command 三条最常用的入口
+ * 谁都没调 —— 文档写的「绕不过」在当时是假的。工具内部的既有调用保留（幂等），
+ * 新加的 shell 类工具只要在 [SHELL_COMMAND_TOOLS] 里登记就会被自动覆盖。
+ *
  * The list is deliberately tiny: only commands with no recovery path.
  *   - filesystem destruction rooted at /, $HOME, /etc, /usr, /var, etc. (incl. descendants)
  *   - raw block device overwrites (dd of=/dev/sd*, > /dev/sd*)
@@ -221,6 +227,9 @@ object HardlineCommandGuard {
         "ssh_exec",
         "ssh_exec_saved",
         "shizuku_exec",
+        // root_shell 以前不在这张表里：RootTool 的注释写着「BDCC 没有那条链路，所以这里也不拦」。
+        // 中央化之后它跟其它 shell 面走同一套底线，注释也就跟着改了。
+        "root_shell",
         "workspace_shell",
         "workspace_run_background",
         "vault_ssh_exec",
@@ -264,6 +273,9 @@ object HardlineCommandGuard {
             toolName in SHELL_COMMAND_TOOLS -> checkSingleOrBatchCommands(input)
             toolName == "termux_session_send" ->
                 checkCommand(input.optString("input"))
+            // root PTY 的输入走 data；registry 内部本来也查，这里只是让中央那道闸门能覆盖到
+            toolName == "pty_write" ->
+                checkCommand(input.optString("data"))
             toolName == "app_force_stop" || toolName == "app_disable" || toolName == "app_enable" || toolName == "app_uninstall" -> {
                 val pkg = input.optString("package")
                 checkCommand("am force-stop $pkg") // 复用 checkCommand 的 shell 注入防护；包名本身由工具内 PACKAGE_REGEX 兜底

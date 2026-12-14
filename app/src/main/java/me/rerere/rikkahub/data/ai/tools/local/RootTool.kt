@@ -20,8 +20,9 @@ import me.rerere.rikkahub.data.root.RootShell
  *
  *  - 每次调用都要用户点确认（YOLO 打开时除外）。Ultra 侧靠 ToolApprovalDefaults 的
  *    ALWAYS_ASK 表统一管，BDCC 没有那张表，审批声明写在工具上，语义一致
- *  - `command` 不做静态过滤。Ultra 侧命令会过 HardlineCommandGuard.checkTool，
- *    但那是在 GenerationAgentRun 里统一做的，BDCC 没有那条链路，所以这里也不拦
+ *  - `command` 在这里不做静态过滤，但会被 chat 工具表那一层的中央闸门拦
+ *    （ChatToolFactory 装配时统一包的 guardHardline → HardlineCommandGuard.checkToolParsed，
+ *    root_shell 已登记进 SHELL_COMMAND_TOOLS）
  *  - 只有助手级开关 [me.rerere.rikkahub.data.ai.tools.LocalToolOption.Root] 打开时才注册
  *
  * su 不存在时不抛异常，返回结构化错误，让模型知道是环境问题而不是命令写错。

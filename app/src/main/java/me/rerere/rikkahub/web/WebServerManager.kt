@@ -61,6 +61,15 @@ class WebServerManager(
         }
 
         appScope.launch {
+            // 鉴权门禁：没设访问密码就不许起。这个 API 能读走全部会话、改设置、发消息，
+            // 而 CORS 还是 anyHost——不鉴权等于挂在局域网（和本机任意网页）上裸奔。
+            if (!ensureAccessPasswordBeforeStart()) {
+                _state.value = _state.value.copy(
+                    isLoading = false,
+                    error = "Access password is not configured",
+                )
+                return@launch
+            }
             // 仅本机模式绑定回环地址
             val host = if (localhostOnly) HOST_LOOPBACK else HOST_ALL_INTERFACES
             val baseState = WebServerState(
@@ -105,6 +114,27 @@ class WebServerManager(
                 _state.value = baseState.copy(error = e.message)
             }
         }
+    }
+
+    /**
+     * 起服务前的鉴权门禁。
+     *
+     * 1) 访问密码为空 → 拒绝启动（返回 false）。
+     * 2) 密码有了但 JWT 开关是关的 → 把它扳成 true 再起。
+     *    JWT 开关是建 Ktor 模块时读一次的（WebApiModule），运行中改设置不生效，
+     *    所以这里必须把落盘值也改对，不能只在内存里「假装修好了」。
+     */
+    private suspend fun ensureAccessPasswordBeforeStart(): Boolean {
+        val settings = settingsStore.awaitLoaded()
+        if (settings.webServerAccessPassword.isBlank()) {
+            Log.w(TAG, "refusing to start web server: access password is not configured")
+            return false
+        }
+        if (!settings.webServerJwtEnabled) {
+            Log.i(TAG, "access password is set but JWT is off; enabling JWT before start")
+            settingsStore.update { it.copy(webServerJwtEnabled = true) }
+        }
+        return true
     }
 
     fun reportError(message: String) {

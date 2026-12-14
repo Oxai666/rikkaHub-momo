@@ -2,6 +2,7 @@ package me.rerere.rikkahub.data.ai.tools
 
 import android.content.Context
 import android.util.Log
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import me.rerere.ai.core.Tool
 import me.rerere.ai.provider.BuiltInTools
@@ -51,6 +52,42 @@ internal fun shouldUseExternalWebSearch(assistant: Assistant, model: Model): Boo
 
 class InvalidMcpServerNamesException(val names: List<String>) :
     IllegalStateException("Invalid MCP server names: ${names.joinToString(", ")}")
+
+/**
+ * 硬底线闸门（hardline floor）的中央化。
+ *
+ * 之前硬底线靠每个工具自己记得调 `HardlineCommandGuard`，实际只有 shizuku_exec、
+ * termux 会话、root_pty 的写入和工作流动作四处调了；workspace_shell / root_shell /
+ * termux_run_command 这三条最常用的入口谁都没调 —— 文档里写的「任何白名单都绕不过」
+ * 在聊天链路上是不成立的。
+ *
+ * 现在在装配工具表时统一包一层，[HardlineCommandGuard.checkToolParsed] 命中就直接返回
+ * `hardline_blocked` 信封，原 [Tool.execute] 不会被调用。各工具内部的既有检查保留（幂等），
+ * 以后新加的 shell 类工具只要登记进 `SHELL_COMMAND_TOOLS` 就自动被覆盖。
+ */
+internal fun guardHardline(tool: Tool): Tool {
+    val execute = tool.execute
+    return tool.copy(
+        execute = { args ->
+            val reason = HardlineCommandGuard.checkToolParsed(
+                toolName = tool.name,
+                input = args as? JsonObject ?: JsonObject(emptyMap()),
+            )
+            if (reason != null) {
+                listOf(
+                    UIMessagePart.Text(
+                        ToolErrors.envelopeFor(
+                            error = ToolErrors.HARDLINE_BLOCKED,
+                            message = reason,
+                        ).toString()
+                    )
+                )
+            } else {
+                execute(args)
+            }
+        }
+    )
+}
 
 /** Creates the complete tool set for one generation run, including approval resumption. */
 class ChatToolFactory(
@@ -203,7 +240,10 @@ class ChatToolFactory(
                 }
             )
         }
-        return if (canReadToolOutputs) gated.map(::withOutputTruncation) else gated
+        // 硬底线统一兜在这里：不管哪个工具、不管走 YOLO / 永久允许 / headless 自动批准，
+        // 参数先过 HardlineCommandGuard，命中就只回一个 hardline_blocked 信封，原 execute 根本不跑。
+        val hardlineGuarded = gated.map(::guardHardline)
+        return if (canReadToolOutputs) hardlineGuarded.map(::withOutputTruncation) else hardlineGuarded
     }
 
     private fun withOutputTruncation(tool: Tool): Tool {
