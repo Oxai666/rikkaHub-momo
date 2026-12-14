@@ -53,7 +53,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import me.rerere.hugeicons.HugeIcons
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountTree
-import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.Code
@@ -313,18 +312,6 @@ fun SettingPage(vm: SettingVM = koinViewModel()) {
                         subtitle = stringResource(R.string.setting_page_termux_desc),
                         icon = { SettingGroupIcon(Icons.Rounded.Terminal) },
                         onClick = { navController.navigate(Screen.SettingTermux) },
-                    )
-                    SettingGroupItem(
-                        title = stringResource(R.string.apk_tools_title),
-                        subtitle = stringResource(R.string.apk_tools_desc_short),
-                        icon = { SettingGroupIcon(Icons.Rounded.Build) },
-                        onClick = { navController.navigate(Screen.SettingApkTools) },
-                    )
-                    SettingGroupItem(
-                        title = stringResource(R.string.rea_title),
-                        subtitle = stringResource(R.string.rea_desc_short),
-                        icon = { SettingGroupIcon(Icons.Rounded.Code) },
-                        onClick = { navController.navigate(Screen.SettingRea) },
                     )
                     SettingGroupItem(
                         title = stringResource(R.string.setting_page_virtual_screen),

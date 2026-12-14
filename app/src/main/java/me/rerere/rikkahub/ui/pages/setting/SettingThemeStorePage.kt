@@ -323,7 +323,13 @@ fun SettingThemeStorePage(vm: ThemeStoreVM = koinViewModel()) {
             progress = state.progress[theme.key],
             onDismiss = { detailTheme = null },
             onDownload = { vm.download(theme) },
-            onApply = { installed?.let { applyTarget = it } },
+            onApply = {
+                installed?.let { theme ->
+                    // 先关掉详情 sheet 再弹应用对话框，否则 AlertDialog 会被 ModalBottomSheet 的窗口盖住
+                    detailTheme = null
+                    applyTarget = theme
+                }
+            },
             onDelete = { installed?.let { deleteTarget = it } },
         )
     }

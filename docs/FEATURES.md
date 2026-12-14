@@ -434,33 +434,6 @@ Termux 打包用于本地快速验证；正式发布仍走 GitHub Actions。
 
 ---
 
-## 二十、REA 分析工具
-
-| 能力 | 说明 |
-|---|---|
-| 便携包 | `rea-portable-6.10.1.tar.xz`（runtime.tar.xz + jadx-headless-mcp 0.7.1 jar + start.sh），放共享存储，**不内置进 APK** |
-| 安装 | 设置 → 外部工具 → REA 分析工具：选 tar.xz → 传进当前助手工作区的 rootfs `/opt/rea` 并解压 |
-| 启动 | 后台任务跑 `start.sh`，听 `http://127.0.0.1:8788/mcp`（streamable HTTP，MCP 2025-11-25，强制 `Mcp-Session-Id`） |
-| 接入 | 到 设置 → MCP 新建 Streamable HTTP 服务器填这个地址；终止回 REA 页面点「停止」 |
-| 停止 | kill 后台进程 + `pkill -f 'rea.mjs mcp'` |
-
----
-
----
-
-## 二十一、APK 分析工具链
-
-| 能力 | 说明 |
-|---|---|
-| 固定版本 | jadx 1.5.6、apktool 3.0.3、APKEditor 1.4.9、smali / baksmali 3.0.10（GitHub release 原包，sha256 逐个校验） |
-| 自带脚本 | `cstool.py`（Capstone CLI 兜底）、`file_editor.py`（字节编辑）随 APK assets，`install.sh` 负责铺目录 |
-| 安装 | 设置 → 外部工具 → APK 分析工具链：下 5 个 artifact → 传进 rootfs `/tmp/apk-tools` → `sh install.sh` → 铺 `/opt/eta/apk-analysis/current`、建 `/usr/local/bin` 8 条软链、写 `/.eta-apk-analysis-ready` |
-| 依赖 | rootfs 里缺才 apt 装 `openjdk-17-jdk-headless python3 python3-capstone unzip binutils` |
-| verify | java / jadx / apktool / smali / baksmali / cstool / file_editor 逐个跑一遍 |
-| 卸载 | 删 `/opt/eta/apk-analysis`、marker 和 8 条软链 |
-
----
-
 ## 总结
 
 | 维度 | 数量 |

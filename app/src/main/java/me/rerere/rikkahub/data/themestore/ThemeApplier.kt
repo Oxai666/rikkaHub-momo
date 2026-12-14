@@ -76,7 +76,8 @@ class ThemeApplier(
             )
             settingsStore.update { current ->
                 current.copy(
-                    dynamicColor = theme.manifest.useSystemDynamicColor && android.os.Build.VERSION.SDK_INT >= 31,
+                    // 应用主题的颜色就老老实实用主题种子色，不再让系统动态色盖掉
+                    dynamicColor = false,
                     customThemes = current.customThemes + custom,
                     themeId = custom.id,
                 )
