@@ -454,7 +454,10 @@ private fun MessagePartsBlock(
                             if (role == MessageRole.USER) {
                                 ChatMessageBubble(
                                     role = role,
-                                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = settings.displaySetting.bubbleOpacity),
+                                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(
+                                        alpha = MaterialTheme.colorScheme.surfaceContainerHigh.alpha *
+                                            settings.displaySetting.bubbleOpacity,
+                                    ),
                                     onClick = { onUserMessageClick?.invoke() },
                                     // 用户气泡不占满整行，和助手的回复错开
                                     modifier = Modifier
@@ -491,7 +494,10 @@ private fun MessagePartsBlock(
                                             key(index) {
                                                 ChatMessageBubble(
                                                     role = role,
-                                                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = settings.displaySetting.bubbleOpacity),
+                                                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(
+                                        alpha = MaterialTheme.colorScheme.surfaceContainerHigh.alpha *
+                                            settings.displaySetting.bubbleOpacity,
+                                    ),
                                                     modifier = Modifier.animateContentSize(),
                                                 ) {
                                                     MarkdownBlock(

@@ -84,7 +84,7 @@ fun WorkspaceTerminalPage(id: String) {
         workspace?.let(sessionManager::ensureSession)
     }
 
-    RikkahubTheme(colorMode = ColorMode.DARK) {
+    RikkahubTheme(colorMode = ColorMode.DARK, showThemeWallpaper = false) {
         Scaffold { innerPadding ->
             WorkspaceTerminalContent(
                 root = root,

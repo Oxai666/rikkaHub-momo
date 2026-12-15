@@ -108,7 +108,7 @@ fun RootTerminalPage() {
         }
     }
 
-    RikkahubTheme(colorMode = ColorMode.DARK) {
+    RikkahubTheme(colorMode = ColorMode.DARK, showThemeWallpaper = false) {
         Scaffold { padding ->
             Column(
                 modifier = Modifier

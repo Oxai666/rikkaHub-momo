@@ -227,7 +227,7 @@ class ChatFloatingWindows(
             view.keepScreenOn = generating
             onDispose { view.keepScreenOn = false }
         }
-        RikkahubTheme {
+        RikkahubTheme(showThemeWallpaper = false) {
             CompositionLocalProvider(LocalUriHandler provides uriHandler) {
                 state?.let { content(it) }
             }

@@ -54,6 +54,8 @@ enum class ColorMode {
 @Composable
 fun RikkahubTheme(
     colorMode: ColorMode = rememberCurrentColorMode(),
+    /** 主题壁纸只在主界面画；悬浮窗、终端这种小窗口不画（否则窗口里会被整张壁纸撑坏） */
+    showThemeWallpaper: Boolean = true,
     content: @Composable () -> Unit
 ) {
     val settings by rememberUserSettingsState()
@@ -118,7 +120,7 @@ fun RikkahubTheme(
 
     // 主题商店的壁纸与字体：壁纸铺在整个应用底下，前景 surface 按主题给的不透明度变半透明
     val themeDisplay = settings.displaySetting
-    val themeWallpaperActive = themeDisplay.themeWallpaper.isNotEmpty()
+    val themeWallpaperActive = showThemeWallpaper && themeDisplay.themeWallpaper.isNotEmpty()
     val surfaceAlpha = themeDisplay.themeWallpaperSurfaceOpacity.coerceIn(0f, 1f)
     val compositedScheme = if (!themeWallpaperActive) {
         colorSchemeConverted
