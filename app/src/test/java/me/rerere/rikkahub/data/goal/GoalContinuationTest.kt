@@ -89,8 +89,9 @@ class GoalContinuationTest {
     fun `到轮数上限不续`() {
         assertNull(decideGoalContinuation(activeGoal(), true, 0, 40, 40, false))
         assertNotNull(decideGoalContinuation(activeGoal(), true, 0, 39, 40, false))
-        // 设置里写 0 也不能变成无限续
-        assertNull(decideGoalContinuation(activeGoal(), true, 0, 0, 0, false))
+        // 设置里被改成 0 时按 1 算：至少留一轮，不会变成无限续
+        assertEquals(1, decideGoalContinuation(activeGoal(), true, 0, 0, 0, false)!!.round)
+        assertNull(decideGoalContinuation(activeGoal(), true, 0, 1, 0, false))
     }
 
     @Test
