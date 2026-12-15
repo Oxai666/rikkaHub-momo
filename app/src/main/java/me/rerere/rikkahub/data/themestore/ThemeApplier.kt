@@ -148,8 +148,8 @@ class ThemeApplier(
                             FROSTED_MIN_SURFACE_ALPHA,
                         ),
                         themeWallpaperDim = dim.coerceIn(0f, 1f),
-                        // 主题没给模糊就给它一个磨砂底（24dp），不然半透明表面下面是一张锐利图，像液态玻璃
-                        themeWallpaperBlur = maxOf(manifest.backgroundBlur.coerceIn(0f, 64f), FROSTED_BLUR_DP),
+                        // 按主题给的模糊来；主题没写就是 0（壁纸保持清晰，要磨砂自己拉滑条）
+                        themeWallpaperBlur = manifest.backgroundBlur.coerceIn(0f, 64f),
                     )
                 )
             }
@@ -244,7 +244,6 @@ class ThemeApplier(
 
     companion object {
         private const val COLOR_MODE_KEY = "colorMode"
-        private const val FROSTED_BLUR_DP = 24f
         private const val FROSTED_MIN_SURFACE_ALPHA = 0.35f
     }
 }

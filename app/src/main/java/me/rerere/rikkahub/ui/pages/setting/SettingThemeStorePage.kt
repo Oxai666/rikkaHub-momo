@@ -301,9 +301,9 @@ fun SettingThemeStorePage(vm: ThemeStoreVM = koinViewModel()) {
                             )
                             AdjustSlider(
                                 label = stringResource(R.string.theme_store_adjust_blur) +
-                                    "  ${display.themeWallpaperBlur.coerceIn(8f, 64f).roundToInt()} dp",
-                                value = display.themeWallpaperBlur.coerceIn(8f, 64f),
-                                range = 8f..64f,
+                                    "  ${display.themeWallpaperBlur.coerceIn(0f, 64f).roundToInt()} dp",
+                                value = display.themeWallpaperBlur.coerceIn(0f, 64f),
+                                range = 0f..64f,
                                 onChange = vm::setWallpaperBlur,
                             )
                             AdjustSlider(

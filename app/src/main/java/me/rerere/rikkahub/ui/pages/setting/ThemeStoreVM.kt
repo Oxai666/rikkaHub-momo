@@ -215,7 +215,7 @@ class ThemeStoreVM(
         viewModelScope.launch {
             settingsStore.update {
                 it.copy(
-                    displaySetting = it.displaySetting.copy(themeWallpaperBlur = value.coerceIn(8f, 64f))
+                    displaySetting = it.displaySetting.copy(themeWallpaperBlur = value.coerceIn(0f, 64f))
                 )
             }
         }

@@ -196,7 +196,6 @@ val MaterialTheme.extendColors
     get() = LocalExtendColors.current
 
 private const val MIN_THEME_SURFACE_ALPHA = 0.5f
-private const val DEFAULT_THEME_BLUR_DP = 24f
 
 /** 主题壁纸的底层：底色 + 壁纸（模糊）+ 暗度遮罩。 */
 @Composable
@@ -214,9 +213,8 @@ private fun ThemeWallpaperBackdrop(dark: Boolean, display: DisplaySetting) {
             modifier = Modifier
                 .fillMaxSize()
                 .then(
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                        val blur = display.themeWallpaperBlur.takeIf { it > 0f } ?: DEFAULT_THEME_BLUR_DP
-                        Modifier.blur(blur.coerceIn(0f, 64f).dp)
+                    if (display.themeWallpaperBlur > 0f && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        Modifier.blur(display.themeWallpaperBlur.coerceIn(0f, 64f).dp)
                     } else {
                         Modifier
                     }
