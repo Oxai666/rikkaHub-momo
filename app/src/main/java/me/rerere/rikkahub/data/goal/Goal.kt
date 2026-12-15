@@ -59,9 +59,19 @@ data class Goal(
     val timeUsedSeconds: Long = 0L,
     val createdAtMs: Long = System.currentTimeMillis(),
     val updatedAtMs: Long = System.currentTimeMillis(),
+    /**
+     * 用户改目标正文 / 状态时 +1。
+     *
+     * 自动续跑靠它认出「用户中途改过目标」：下一条续跑消息要先声明新目标取代旧的，
+     * 不能让模型接着旧目标干下去。旧 JSON 里没有这个字段，默认 0。
+     */
+    val revision: Int = 0,
+    /** 状态说明：complete 时是核对依据，blocked 时写需要用户提供什么。旧数据默认空。 */
+    val note: String = "",
 ) {
-    /** 连续受阻碍的轮数。到 3 才允许标 blocked。 */
-    val blockedStreak: Int get() = 0
-
     fun isFinished(): Boolean = status.isTerminal
+
+    /** 用户侧改过的目标（用于续跑时提醒模型目标变了） */
+    fun withObjective(objective: String): Goal =
+        copy(objective = objective, revision = revision + 1, updatedAtMs = System.currentTimeMillis())
 }

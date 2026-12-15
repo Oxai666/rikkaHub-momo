@@ -30,9 +30,7 @@ fun goalTools(conversationKey: String?): List<Tool> {
     )
 }
 
-private const val BLOCKED_THRESHOLD = 3
-
-private fun snapshotJson(goal: Goal?) = buildJsonObject {
+private fun snapshotJson(key: String, goal: Goal?) = buildJsonObject {
     if (goal == null) {
         put("has_goal", false)
         put("note", "这个会话还没有目标")
@@ -46,6 +44,11 @@ private fun snapshotJson(goal: Goal?) = buildJsonObject {
     put("time_used_seconds", goal.timeUsedSeconds)
     put("is_live", goal.status.isLive)
     put("is_terminal", goal.status.isTerminal)
+    // 续跑靠的是这些计数：模型看得到自己还剩几轮、连续几轮没进展
+    put("revision", goal.revision)
+    put("summary", goal.note)
+    put("continuation_count", GoalStore.continuationCountOf(key))
+    put("blocked_streak", GoalStore.blockedStreakOf(key))
 }
 
 private fun getGoalTool(key: String): Tool = Tool(
@@ -56,7 +59,7 @@ private fun getGoalTool(key: String): Tool = Tool(
     """.trimIndent().replace("\n", " "),
     parameters = { InputSchema.Obj(properties = buildJsonObject { }, required = emptyList()) },
     execute = {
-        listOf(UIMessagePart.Text(snapshotJson(GoalStore.get(key)).toString()))
+        listOf(UIMessagePart.Text(snapshotJson(key, GoalStore.get(key)).toString()))
     },
 )
 
@@ -111,12 +114,12 @@ private fun createGoalTool(key: String): Tool = Tool(
         }
         val goal = Goal(objective = objective)
         GoalStore.set(key, goal)
-        GoalStore.clearBlocked(key)
-        GoalStore.resetContinuation(key)
+        GoalStore.resetCounters(key)
         listOf(UIMessagePart.Text(buildJsonObject {
             put("ok", true)
             put("objective", objective)
             put("status", "active")
+            put("revision", goal.revision)
         }.toString()))
     },
 )
@@ -127,9 +130,11 @@ private fun updateGoalTool(key: String): Tool = Tool(
         Change the goal status. Only three values are accepted:
         - paused: ONLY when the user explicitly asks to stop. Never on your own initiative.
         - complete: only when the objective is genuinely achieved with no work remaining.
-          Do not mark complete just because you want to end the turn.
+          Do not mark complete just because you want to end the turn. `summary` is required and must
+          state the evidence you checked (files, test results, actual state).
         - blocked: only when the same blocker has recurred for at least three consecutive
           goal turns. One failure is not enough; report the blocker in your reply instead.
+          `summary` is required and must say what the user needs to provide or do.
         Do not attempt active / usage_limited / budget_limited — resume belongs to the user
         and the other two are set by the system.
     """.trimIndent().replace("\n", " "),
@@ -144,9 +149,9 @@ private fun updateGoalTool(key: String): Tool = Tool(
                         add(kotlinx.serialization.json.JsonPrimitive("paused"))
                     })
                 })
-                put("reason", buildJsonObject {
+                put("summary", buildJsonObject {
                     put("type", "string")
-                    put("description", "Optional one-line reason, shown to the user.")
+                    put("description", "Required for complete (evidence checked) and blocked (what the user must do).")
                 })
             },
             required = listOf("status"),
@@ -165,6 +170,30 @@ private fun updateGoalTool(key: String): Tool = Tool(
                 )
             )
         }
+        if (goal.status == GoalStatus.COMPLETE) {
+            return@Tool listOf(
+                UIMessagePart.Text(
+                    buildJsonObject {
+                        put("ok", false)
+                        put("error", "GOAL_ALREADY_COMPLETE")
+                        put("message", "the goal is already complete; do not touch it again")
+                    }.toString()
+                )
+            )
+        }
+        // 暂停 / 受阻 / 额度用尽的目标要用户点恢复才能动，模型不能自己续命
+        if (!goal.status.isLive) {
+            return@Tool listOf(
+                UIMessagePart.Text(
+                    buildJsonObject {
+                        put("ok", false)
+                        put("error", "GOAL_NOT_ACTIVE")
+                        put("status", goal.status.name.lowercase())
+                        put("message", "the goal is not active; resuming belongs to the user")
+                    }.toString()
+                )
+            )
+        }
         val next = when (raw) {
             "complete" -> GoalStatus.COMPLETE
             "paused" -> GoalStatus.PAUSED
@@ -179,20 +208,40 @@ private fun updateGoalTool(key: String): Tool = Tool(
                 )
             )
         }
+        val summary = (input.jsonObject["summary"] ?: input.jsonObject["reason"])
+            ?.jsonPrimitive?.contentOrNull.orEmpty().trim()
+        if (next != GoalStatus.PAUSED && summary.isEmpty()) {
+            return@Tool listOf(
+                UIMessagePart.Text(
+                    buildJsonObject {
+                        put("ok", false)
+                        put("error", "SUMMARY_REQUIRED")
+                        put(
+                            "message",
+                            if (next == GoalStatus.COMPLETE) {
+                                "complete needs a summary with the evidence you checked"
+                            } else {
+                                "blocked needs a summary saying what the user must provide or do"
+                            }
+                        )
+                    }.toString()
+                )
+            )
+        }
 
         // blocked 要连续三次。不到就只记一次，把计数回给模型让它继续试。
         if (next == GoalStatus.BLOCKED) {
             val streak = GoalStore.recordBlocked(key)
-            if (streak < BLOCKED_THRESHOLD) {
+            if (streak < GOAL_BLOCKED_THRESHOLD) {
                 return@Tool listOf(
                     UIMessagePart.Text(buildJsonObject {
                         put("ok", false)
                         put("error", "BLOCKED_TOO_EARLY")
                         put("streak", streak)
-                        put("required", BLOCKED_THRESHOLD)
+                        put("required", GOAL_BLOCKED_THRESHOLD)
                         put(
                             "message",
-                            "blocked needs $BLOCKED_THRESHOLD consecutive goal turns; " +
+                            "blocked needs $GOAL_BLOCKED_THRESHOLD consecutive goal turns; " +
                                 "this is attempt $streak. Keep trying, or explain the blocker in your reply."
                         )
                     }.toString())
@@ -202,8 +251,14 @@ private fun updateGoalTool(key: String): Tool = Tool(
             GoalStore.clearBlocked(key)
         }
 
-        val updated = goal.copy(status = next, updatedAtMs = System.currentTimeMillis())
+        val updated = goal.copy(
+            status = next,
+            note = summary.ifEmpty { goal.note },
+            updatedAtMs = System.currentTimeMillis(),
+        )
         GoalStore.set(key, updated)
-        listOf(UIMessagePart.Text(snapshotJson(updated).toString()))
+        // 目标走到头（完成 / 受阻）就把计数清掉，下一轮不再自动续
+        if (next.isTerminal) GoalStore.resetCounters(key)
+        listOf(UIMessagePart.Text(snapshotJson(key, updated).toString()))
     },
 )

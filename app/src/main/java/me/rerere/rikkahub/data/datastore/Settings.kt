@@ -62,6 +62,8 @@ data class Settings(
     // 回复结束后上下文占用达到聊天模型上下文窗口的 autoCompressThreshold 时自动压缩历史
     val enableAutoCompress: Boolean = true,
     val autoCompressThreshold: Float = 0.8f,
+    // 目标模式：每次运行最多自动续跑的轮数（不含用户发消息的首轮）
+    val goalMaxContinuations: Int = 40,
     val ocrModelId: Uuid = Uuid.random(),
     val ocrPrompt: String = DEFAULT_OCR_PROMPT,
     val assistantId: Uuid = DEFAULT_ASSISTANT_ID,

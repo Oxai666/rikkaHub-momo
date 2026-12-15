@@ -25,7 +25,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.goal.Goal
 import me.rerere.rikkahub.data.goal.GoalStatus
 import me.rerere.rikkahub.data.goal.GoalStore
@@ -44,12 +46,18 @@ fun GoalSheet(
     goalKey: String,
     goal: Goal?,
     onDismiss: () -> Unit,
+    /** 恢复目标后立刻发一句「继续推进目标。」把这一轮顶起来 */
+    onResume: () -> Unit = {},
 ) {
     val sheetState = rememberBottomSheetState(
         initialValue = SheetValue.Hidden,
         enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
     )
     var draft by rememberSaveable { mutableStateOf("") }
+    var editing by remember { mutableStateOf(false) }
+    var editDraft by remember(goal?.objective) { mutableStateOf(goal?.objective.orEmpty()) }
+    // 续跑计数只在内存里（GoalStore），目标一变就重新读
+    val continuedRounds = remember(goalKey, goal) { GoalStore.continuationCountOf(goalKey) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -108,10 +116,54 @@ fun GoalSheet(
                     ) { Text("开始") }
                 }
             } else {
-                Text(
-                    text = goal.objective,
-                    style = MaterialTheme.typography.bodyLarge,
-                )
+                if (editing) {
+                    OutlinedTextField(
+                        value = editDraft,
+                        onValueChange = { editDraft = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text(stringResource(R.string.goal_edit_objective)) },
+                        minLines = 2,
+                    )
+                    Text(
+                        text = stringResource(R.string.goal_edit_summary),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                    ) {
+                        TextButton(onClick = { editing = false }) {
+                            Text(stringResource(R.string.common_cancel))
+                        }
+                        Button(
+                            onClick = {
+                                val next = editDraft.trim()
+                                if (next.isNotEmpty() && next != goal.objective) {
+                                    GoalStore.editObjective(goalKey, next)
+                                }
+                                editing = false
+                            },
+                            enabled = editDraft.isNotBlank(),
+                        ) { Text(stringResource(R.string.common_save)) }
+                    }
+                } else {
+                    Text(
+                        text = goal.objective,
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                }
+
+                if (goal.note.isNotBlank()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = stringResource(R.string.goal_note_label),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(text = goal.note, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -136,10 +188,25 @@ fun GoalSheet(
                     )
                 }
 
+                if (continuedRounds > 0) {
+                    Text(
+                        text = stringResource(R.string.goal_continuations, continuedRounds),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                 ) {
+                    // 只有还能推进的目标才给「编辑目标」；已完成 / 受阻的是收尾，不是改目标
+                    if (!editing && (goal.status.isLive || goal.status == GoalStatus.PAUSED)) {
+                        TextButton(onClick = {
+                            editDraft = goal.objective
+                            editing = true
+                        }) { Text(stringResource(R.string.goal_edit_objective)) }
+                    }
                     // 按状态给不同的操作。已完成/已受阻的还给「放弃」很奇怪——
                     // 它已经不是活的了，该给的是「结束」。
                     when (goal.status) {
@@ -164,7 +231,9 @@ fun GoalSheet(
                                         updatedAtMs = System.currentTimeMillis(),
                                     ),
                                 )
-                                GoalStore.clearBlocked(goalKey)
+                                // 恢复 = 从头数：受阻次数和已续轮数都清零，然后立刻发一句让模型接着推进
+                                GoalStore.resetCounters(goalKey)
+                                onResume()
                             }
                         ) { Text("继续") }
 
@@ -177,8 +246,8 @@ fun GoalSheet(
                                         updatedAtMs = System.currentTimeMillis(),
                                     ),
                                 )
-                                GoalStore.clearBlocked(goalKey)
-                                GoalStore.resetContinuation(goalKey)
+                                GoalStore.resetCounters(goalKey)
+                                onResume()
                             }
                         ) { Text("再试一次") }
 

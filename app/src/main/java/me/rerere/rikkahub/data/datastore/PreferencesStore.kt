@@ -141,6 +141,9 @@ class SettingsStore internal constructor(
         val ENABLE_AUTO_COMPRESS = booleanPreferencesKey("enable_auto_compress")
         val AUTO_COMPRESS_THRESHOLD = floatPreferencesKey("auto_compress_threshold")
 
+        // 目标模式
+        val GOAL_MAX_CONTINUATIONS = intPreferencesKey("goal_max_continuations")
+
         // 提供商
         val PROVIDERS = stringPreferencesKey("providers")
 

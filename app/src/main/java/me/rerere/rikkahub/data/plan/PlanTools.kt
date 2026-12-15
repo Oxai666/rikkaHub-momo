@@ -48,7 +48,8 @@ fun updatePlanTool(key: String): Tool = Tool(
                     put("type", "array")
                     put(
                         "description",
-                        "1..${PlanToolCatalog.MAX_STEPS} steps. At most one may be in_progress."
+                        "1..${PlanToolCatalog.MAX_STEPS} steps, at most one in_progress. " +
+                            "An empty array clears the list."
                     )
                     put("items", buildJsonObject {
                         put("type", "object")
@@ -93,6 +94,22 @@ fun updatePlanTool(key: String): Tool = Tool(
             )
 
             is PlanParseResult.Success -> {
+                if (parsed.steps.isEmpty()) {
+                    // 空数组 = 清空计划。UI 上那条进度条跟着消失
+                    PlanStore.clear(key)
+                    return@Tool listOf(
+                        UIMessagePart.Text(
+                            buildJsonObject {
+                                put("ok", true)
+                                put("total", 0)
+                                put("steps", 0)
+                                put("completed", 0)
+                                put("in_progress", "")
+                                put("message", "任务列表已清除")
+                            }.toString()
+                        )
+                    )
+                }
                 PlanStore.set(
                     key,
                     PlanSnapshot(
@@ -106,12 +123,15 @@ fun updatePlanTool(key: String): Tool = Tool(
                     UIMessagePart.Text(
                         buildJsonObject {
                             put("ok", true)
+                            // total 是给模型和 UI 看的规范字段；steps 留着兼容旧渲染
+                            put("total", parsed.steps.size)
                             put("steps", parsed.steps.size)
                             put("completed", parsed.steps.count { it.status == PlanStepStatus.COMPLETED })
                             put(
                                 "in_progress",
                                 parsed.steps.firstOrNull { it.status == PlanStepStatus.IN_PROGRESS }?.step ?: ""
                             )
+                            put("message", "任务列表已更新，用户可在输入栏上方看到")
                             // 还有没做完的步骤时明确提一句。
                             // 实测里模型经常做完活就停，计划停在 2/5 不动——
                             // 它不知道用户看到的是个卡住的进度条。
@@ -160,11 +180,9 @@ fun parseAndValidate(input: JsonObject): PlanParseResult {
             "`plan` is required and must be an array"
         )
 
-    if (arr.size < PlanToolCatalog.MIN_STEPS) {
-        return PlanParseResult.Failure(
-            PlanToolCatalog.ERR_TOO_FEW_STEPS,
-            "plan needs at least ${PlanToolCatalog.MIN_STEPS} step"
-        )
+    // 空数组是「清空计划」，不算错
+    if (arr.isEmpty()) {
+        return PlanParseResult.Success(steps = emptyList(), explanation = explanation?.trim()?.ifBlank { null })
     }
     if (arr.size > PlanToolCatalog.MAX_STEPS) {
         return PlanParseResult.Failure(

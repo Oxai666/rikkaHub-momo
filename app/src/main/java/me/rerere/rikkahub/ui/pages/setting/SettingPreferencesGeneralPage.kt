@@ -4,8 +4,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.LargeFlexibleTopAppBar
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
@@ -19,6 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlin.math.roundToInt
@@ -27,6 +30,7 @@ import me.rerere.rikkahub.data.datastore.AUTO_COMPRESS_THRESHOLD_RANGE
 import me.rerere.rikkahub.data.datastore.BackgroundEffectType
 import me.rerere.rikkahub.data.datastore.ChatScrollMode
 import me.rerere.rikkahub.data.datastore.DisplaySetting
+import me.rerere.rikkahub.data.datastore.GOAL_CONTINUATIONS_INPUT_RANGE
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.components.ui.CardGroupValue
@@ -125,6 +129,46 @@ fun SettingPreferencesGeneralPage(vm: SettingVM = koinViewModel()) {
                                 modifier = Modifier.fillMaxWidth(),
                             )
                         }
+                    }
+                    // 目标模式的自动续跑轮数：每次 run 最多自动续几轮，不含用户发消息的首轮
+                    formItem(
+                        headlineContent = { Text(stringResource(R.string.goal_rounds_title)) },
+                        supportingContent = {
+                            Text(stringResource(R.string.goal_rounds_summary, settings.goalMaxContinuations))
+                        },
+                    ) {
+                        var roundsText by remember(settings.goalMaxContinuations) {
+                            mutableStateOf(settings.goalMaxContinuations.toString())
+                        }
+                        val parsedRounds = roundsText.toIntOrNull()
+                        val validRounds = parsedRounds != null && parsedRounds in GOAL_CONTINUATIONS_INPUT_RANGE
+                        OutlinedTextField(
+                            value = roundsText,
+                            onValueChange = { value ->
+                                roundsText = value.filter { it.isDigit() }
+                                val rounds = roundsText.toIntOrNull()
+                                if (rounds != null && rounds in GOAL_CONTINUATIONS_INPUT_RANGE) {
+                                    vm.updateSettings { latest -> latest.copy(goalMaxContinuations = rounds) }
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text(stringResource(R.string.goal_rounds_label)) },
+                            placeholder = { Text(stringResource(R.string.goal_rounds_value, 40)) },
+                            isError = !validRounds,
+                            supportingText = {
+                                if (!validRounds) {
+                                    Text(
+                                        stringResource(
+                                            R.string.goal_rounds_range,
+                                            GOAL_CONTINUATIONS_INPUT_RANGE.first,
+                                            GOAL_CONTINUATIONS_INPUT_RANGE.last,
+                                        )
+                                    )
+                                }
+                            },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                        )
                     }
                 }
             }

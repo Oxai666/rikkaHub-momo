@@ -415,6 +415,25 @@ Termux 打包用于本地快速验证；正式发布仍走 GitHub Actions。
 
 ---
 
+## 十九、目标自动续跑与计划进度
+
+| 能力 | 说明 |
+|---|---|
+| 自动续跑 | 一轮正常收尾（模型给了最终回答）后，若目标 `active` 且本轮有进展、连续没进展不到 3 轮、没到轮数上限 → 往收件箱塞一条续跑消息，任务结束后的 `dispatchInbox` 接着开下一轮 |
+| 进展判定 | 本轮调过的工具里只要有 `update_plan` / `get_goal` 以外的工具就算有进展；一个没调或只调这两个算没进展，连续 3 轮就停 |
+| 轮数上限 | 设置 → 通用 → 「自动续跑轮数」，默认 40，可改 1..10000（不含用户发消息的首轮），落盘 `goal_max_continuations` |
+| 续跑消息 | 带 `<goal_objective>`（`& < >` 转义）、「这是自动续跑提醒，不是新的授权」前缀 + 4 条硬要求；用户改过目标时开头再声明新目标取代旧的 |
+| 界面显示 | 续跑消息存成 Notice，聊天里是一张「目标未完成 · 自动继续第 N 轮」的提示卡（点开能看到发给模型的原文），不是用户气泡；发给模型时由 `expandNotices` 拆成合成 user 消息 |
+| 计数 | `continuationCount` / `blockedStreak` 放内存（重启清零）；用户发消息、恢复目标、改目标、目标终结都清零 |
+| 不续的情况 | 这一轮被取消 / 报错 / 等审批 / 到步数上限 / 目标是暂停·受阻·完成 |
+| 目标字段 | 新增 `revision`（用户改目标时 +1，续跑靠它认出改过目标）与 `note`（complete 的核对依据 / blocked 的阻碍说明） |
+| 目标工具 | `update_goal` 的 `complete` / `blocked` 必须带 `summary`；新增错误码 `GOAL_ALREADY_COMPLETE` / `GOAL_NOT_ACTIVE` / `SUMMARY_REQUIRED`；`get_goal` 返回 `revision` / `summary` / `continuation_count` / `blocked_streak` |
+| 目标面板 | 显示「已自动继续 N 轮」和 `note`，可编辑目标正文（`revision` +1 并清零计数）；暂停/受阻点「继续 / 再试一次」会立刻发一句「继续推进目标。」 |
+| `update_plan` 返回值 | `ok` / `total` / `completed` / `in_progress` / `message`（另留 `steps` 兼容旧渲染）；空数组 = 清空计划（`total=0`，`任务列表已清除`） |
+| 计划进度条 | 显示「已完成 x/y」；全部完成显示「全部完成」并 3 秒后自动收起 |
+
+---
+
 ## 总结
 
 | 维度 | 数量 |

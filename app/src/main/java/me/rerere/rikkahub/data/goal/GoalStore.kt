@@ -102,6 +102,26 @@ object GoalStore {
         persist()
     }
 
+    /**
+     * 用户改目标正文。
+     *
+     * revision +1 是给自动续跑看的：下一轮续跑消息要声明「新目标取代旧的」。
+     * 同时把两个计数清零——换了目标，之前攒的受阻次数和续跑轮数都不算数了。
+     */
+    fun editObjective(key: String, objective: String): Goal? {
+        val current = goals[key] ?: return null
+        val updated = current.withObjective(objective.trim())
+        set(key, updated)
+        resetCounters(key)
+        return updated
+    }
+
+    /** 受阻计数和续跑计数一起清零。用户发消息 / 恢复 / 换目标 / 结束目标时都调它。 */
+    fun resetCounters(key: String) {
+        blockedStreak.remove(key)
+        continuationCount.remove(key)
+    }
+
     /** 累加消耗。每轮跑完调一次。 */
     fun accumulate(key: String, tokens: Long, seconds: Long) {
         val g = goals[key] ?: return

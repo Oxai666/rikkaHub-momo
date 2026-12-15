@@ -101,7 +101,12 @@ private fun Settings.withValuesInRange(): Settings = copy(
     searchServiceSelected = searchServiceSelected.coerceIn(0, (searchServices.size - 1).coerceAtLeast(0)),
     defaultTTSPlaybackSpeed = defaultTTSPlaybackSpeed.coerceIn(0.5f, 2.0f),
     autoCompressThreshold = autoCompressThreshold.coerceIn(AUTO_COMPRESS_THRESHOLD_RANGE),
+    // 0 轮等于关掉自动续跑，但设置页只收 1 以上；盘上被手改成 0 的按 1 算
+    goalMaxContinuations = goalMaxContinuations.coerceAtLeast(1),
 )
 
 /** 自动压缩触发比例的可选范围，设置页的滑块也用它 */
 val AUTO_COMPRESS_THRESHOLD_RANGE = 0.5f..0.95f
+
+/** 自动续跑轮数在设置页里的输入范围（读盘时只保证 >= 1，不设上限） */
+val GOAL_CONTINUATIONS_INPUT_RANGE = 1..10000

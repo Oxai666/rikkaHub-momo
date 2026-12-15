@@ -100,7 +100,15 @@ fun PlanStepsBar(
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                             Text(
-                                text = "${plan.completedCount()}/${plan.steps.size}",
+                                text = if (allDone) {
+                                    stringResource(R.string.plan_all_done)
+                                } else {
+                                    stringResource(
+                                        R.string.plan_progress,
+                                        plan.completedCount(),
+                                        plan.steps.size,
+                                    )
+                                },
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.primary,
                             )

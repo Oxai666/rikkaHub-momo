@@ -953,7 +953,8 @@ object PlanToolUI : ToolUIRenderer {
         val content = context.content ?: return Triple(null, null, null)
         return Triple(
             content.getStringContent("completed")?.toIntOrNull(),
-            content.getStringContent("steps")?.toIntOrNull(),
+            // total 是新字段，旧消息里只有 steps
+            (content.getStringContent("total") ?: content.getStringContent("steps"))?.toIntOrNull(),
             content.getStringContent("in_progress")?.takeIf { it.isNotBlank() },
         )
     }

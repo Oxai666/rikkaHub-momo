@@ -165,7 +165,10 @@ internal val SETTINGS_FIELDS: List<SettingsField<*, *>> = with(SettingsStore) {
 
         // 自动压缩
         plain(ENABLE_AUTO_COMPRESS, Settings::enableAutoCompress) { copy(enableAutoCompress = it) },
-        plain(AUTO_COMPRESS_THRESHOLD, Settings::autoCompressThreshold) { copy(autoCompressThreshold = it) },
+        plain(AUTO_COMPRESS_THRESHOLD, Settings::autoCompressThreshold) { copy(autoCompressThreshold = it) }
+
+        // 目标自动续跑
+        plain(GOAL_MAX_CONTINUATIONS, Settings::goalMaxContinuations) { copy(goalMaxContinuations = it) },
 
         // 提供商（apiKey / OAuth token 落盘加密）
         sealedJson(PROVIDERS, Settings::providers, { copy(providers = it) }, ::sealProviders, ::unsealProviders),

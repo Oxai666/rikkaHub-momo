@@ -62,6 +62,7 @@ import me.rerere.rikkahub.ui.components.ai.ContextMeterButton
 import me.rerere.rikkahub.ui.components.ai.ContextUsageOverlay
 import me.rerere.rikkahub.ui.components.ai.buildContextUsage
 import androidx.compose.ui.unit.dp
+import me.rerere.ai.ui.UIMessagePart
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import me.rerere.ui.components.RikkaConfirmDialog
@@ -303,10 +304,18 @@ private fun ChatPageContent(
     if (showGoalSheet) {
         val currentGoal by me.rerere.rikkahub.data.goal.GoalStore
             .observe(goalKey).collectAsStateWithLifecycle()
+        val context = LocalContext.current
         GoalSheet(
             goalKey = goalKey,
             goal = currentGoal,
             onDismiss = { showGoalSheet = false },
+            onResume = {
+                showGoalSheet = false
+                // 恢复目标后立刻发一句「继续推进目标。」，不然要等用户再打一条消息才动
+                vm.handleMessageSend(
+                    listOf(UIMessagePart.Text(context.getString(R.string.goal_resume_prompt)))
+                )
+            },
         )
     }
     // 自动批准开启前的确认：和设置页那个开关共用同一段文案

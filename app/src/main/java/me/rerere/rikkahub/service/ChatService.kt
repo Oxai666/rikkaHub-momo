@@ -27,6 +27,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import me.rerere.ai.agent.AgentEvent
 import me.rerere.ai.agent.AgentFinishReason
 import me.rerere.ai.agent.RetryAttempt
@@ -51,12 +53,16 @@ import me.rerere.rikkahub.data.ai.mcp.McpManager
 import me.rerere.rikkahub.data.ai.prompts.buildCompressPrompt
 import me.rerere.rikkahub.data.ai.tools.InvalidMcpServerNamesException
 import me.rerere.rikkahub.data.ai.tools.shouldUseExternalWebSearch
+import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.data.datastore.getCurrentAssistant
 import me.rerere.rikkahub.data.event.AppEvent
 import me.rerere.rikkahub.data.event.AppEventBus
 import me.rerere.rikkahub.data.files.ChatDraftStore
 import me.rerere.rikkahub.data.files.FilesManager
+import me.rerere.rikkahub.data.goal.GoalStore
+import me.rerere.rikkahub.data.goal.decideGoalContinuation
+import me.rerere.rikkahub.data.goal.hasGoalProgress
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.model.Conversation
 import me.rerere.rikkahub.data.model.bindConfig
@@ -460,6 +466,8 @@ class ChatService(
         synchronized(session) {
             // 用户主动发新消息了，「被打断」状态就该结束，续写按钮随之消失
             session.lastRunInterrupted = false
+            // 用户发消息 = 新的一轮，目标的两个计数（连续没进展 / 已续几轮）从头数
+            GoalStore.resetCounters(conversationId.toString())
             // 没有排队的用户输入时，新消息就是用户要继续的意思；等待中的通知跟着这一轮发出
             if (session.inbox.state.value.messages.isEmpty()) session.inbox.resume()
             session.inbox.enqueue(content, answer)
@@ -506,14 +514,14 @@ class ChatService(
      */
     private suspend fun accumulateGoalTokens(conversationId: Uuid) {
         val key = conversationId.toString()
-        if (me.rerere.rikkahub.data.goal.GoalStore.get(key) == null) return
+        if (GoalStore.get(key) == null) return
         val tokens = runCatching {
             getConversationFlow(conversationId).value.currentMessages
                 .lastOrNull { it.role == MessageRole.ASSISTANT }
                 ?.usage?.totalTokens?.toLong()
         }.getOrNull() ?: 0L
         if (tokens <= 0) return
-        me.rerere.rikkahub.data.goal.GoalStore.accumulate(key, tokens, 0L)
+        GoalStore.accumulate(key, tokens, 0L)
     }
 
     /** Enqueue immediately; the result belongs to this item even after edits or later turns. */
@@ -529,6 +537,7 @@ class ChatService(
                 context.getString(R.string.chat_page_voice_tools_before_resume)
             }
             if (session.inbox.state.value.messages.isEmpty()) session.inbox.resume()
+            GoalStore.resetCounters(conversationId.toString())
             session.inbox.enqueue(listOf(UIMessagePart.Text(text)), reply = reply)
             dispatchInbox(conversationId)
         }
@@ -895,6 +904,8 @@ class ChatService(
                 sessionManager.launchWithSession(conversationId) { generateSuggestion(conversationId) }
                 if (turn.assistant.enableMemory) memoryConsolidationScheduler.onTurnFinished(session.state.value)
             }
+            // 目标还在进行中且这一轮正常收尾 → 可能往收件箱塞一条续跑消息，任务结束后的 dispatchInbox 会接着开一轮
+            maybeContinueGoal(session, reason, settings)
             return TurnResult.Finished(reason)
         } catch (e: CancellationException) {
             appEventBus.tryEmit(AppEvent.ChatGenerationEnded(conversationId, senderName, null))
@@ -939,6 +950,61 @@ class ChatService(
             )
             return TurnResult.Failed
         }
+    }
+
+    /**
+     * 一轮正常跑完（模型给出最终回答）之后，看要不要自动续跑目标。
+     *
+     * 条件：目标还在进行中、这一轮有进展（只调 update_plan / get_goal 或没调工具不算）、
+     * 连续没进展不到三轮、还没到设置里的轮数上限。都满足就往收件箱塞一条续跑消息，
+     * 由任务结束后的 dispatchInbox 接着开下一轮——不在这里直接调 runTurn，
+     * 免得绕过任务槽、自动压缩和收件箱的排队规则。
+     *
+     * 这一轮被取消 / 报错时走不到这里（runTurn 走 catch），所以不会「断了还自动接着跑」。
+     */
+    private suspend fun maybeContinueGoal(
+        session: ConversationSession,
+        reason: AgentFinishReason,
+        settings: Settings,
+    ) {
+        if (reason != AgentFinishReason.Completed) return
+        val key = session.id.toString()
+        val goal = GoalStore.get(key) ?: return
+        if (!goal.status.isLive) return
+        // 这一轮调过哪些工具：看最后一条助手回复里的工具调用
+        val reply = session.state.value.currentMessages
+            .lastOrNull { it.id == session.replyMessageId.value }
+            ?: session.state.value.currentMessages.lastOrNull { it.role == MessageRole.ASSISTANT }
+        val toolNames = reply?.getTools()?.map { it.toolName }.orEmpty()
+        val streak = if (hasGoalProgress(toolNames)) {
+            GoalStore.clearBlocked(key)
+            0
+        } else {
+            GoalStore.recordBlocked(key)
+        }
+        val previousRevision = session.lastContinuationRevision
+        val continuation = decideGoalContinuation(
+            goal = goal,
+            turnCompleted = true,
+            blockedStreak = streak,
+            continuationCount = GoalStore.continuationCountOf(key),
+            maxContinuations = settings.goalMaxContinuations,
+            revisionChanged = previousRevision != null && previousRevision != goal.revision,
+        ) ?: return
+        session.lastContinuationRevision = goal.revision
+        GoalStore.bumpContinuation(key)
+        // 存成 Notice：界面上是一张「目标未完成 · 自动继续第 N 轮」的提示卡，不是用户气泡；
+        // 发给模型时 expandNotices 会把它拆成一条合成 user 消息，原文就是 continuation.prompt
+        session.inbox.enqueue(
+            parts = listOf(
+                UIMessagePart.Notice(
+                    title = context.getString(R.string.goal_notice_continued_turn, continuation.round),
+                    text = continuation.prompt,
+                    metadata = buildJsonObject { put("goal_continuation", true) },
+                )
+            ),
+            allowEmpty = true,
+        )
     }
 
     // 中途落库只是多一层保险，失败了不影响这一轮继续，结束时还会再存一次

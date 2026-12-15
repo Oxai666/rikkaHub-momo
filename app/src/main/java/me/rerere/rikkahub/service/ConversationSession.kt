@@ -82,6 +82,16 @@ class ConversationSession(
         internal set
 
     /**
+     * 上一次自动续跑时目标的 revision（见 [me.rerere.rikkahub.data.goal.Goal.revision]）。
+     *
+     * 用来认出「用户在两轮之间改过目标」：变了就在下一条续跑消息开头声明新目标取代旧的。
+     * 只活在内存里，重启后是 null，第一次续跑不报。
+     */
+    @Volatile
+    var lastContinuationRevision: Int? = null
+        internal set
+
+    /**
      * 页面切换和 SSE 重连只加载一次。[load] 返回 null 表示数据库里没有这个会话，改用 [create] 新建。
      * 加载完成前会话不接受修改，所以不会出现加载结果覆盖新内容的情况。
      */

@@ -36,6 +36,7 @@ object PlanToolCatalog {
             "status is one of pending / in_progress / completed, and at most one step may be " +
             "in_progress at any time. " +
             "Always resend the FULL list — this replaces the previous plan, it does not append. " +
+            "Pass an empty array to clear the list when the task is dropped. " +
             "In Plan mode, list the outline only and never mark a step in_progress."
 
     /** 拒绝原因码。 */
