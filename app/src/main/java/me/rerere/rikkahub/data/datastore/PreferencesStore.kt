@@ -124,6 +124,7 @@ class SettingsStore internal constructor(
         val SUB_AGENTS = stringPreferencesKey("sub_agents")
         val SUB_AGENT_DEFAULT_WORKSPACE = stringPreferencesKey("sub_agent_default_workspace")
         val SUB_AGENT_FOREGROUND_RECEIPT = booleanPreferencesKey("sub_agent_foreground_receipt")
+        val SUB_AGENT_PRESET_WORKSPACES = stringPreferencesKey("sub_agent_preset_workspaces")
 
         val KEY_POOLS = stringPreferencesKey("key_pools")
         val KEY_POOL_STRATEGIES = stringPreferencesKey("key_pool_strategies")

@@ -439,6 +439,7 @@ Termux 打包用于本地快速验证；正式发布仍走 GitHub Actions。
 | 能力 | 说明 |
 |---|---|
 | 内置预设 | `explore`（只读探索）/ `plan`（只读规划）/ `coder`（工程+终端）：写死在代码里（`SubAgentPresets`），不进 Settings，不可删改（`BUILTIN_SUBAGENT_IMMUTABLE`）；设置页只读展示 + 「内置」标签 |
+| 预设绑工作区 | 三个内置预设各自可绑一个工作区（设置页点卡片选），存 `sub_agent_preset_workspaces`；优先级：dispatch 的 `workspace` > profile 自己的 > 内置预设绑的 > 全局默认子代理工作区 > 父助手 |
 | 默认 agent | `subagent_dispatch` 不填 `agent` 时走 `explore`（原来是继承父助手的默认安全集） |
 | whenToUse | 每个 profile 带「何时用」，`subagent_dispatch` 的工具描述里列成 `- 名字: 描述（何时用：…）` |
 | 内置白名单 | 按本仓库真实注册名写（explore/plan = 22 个只读工具；coder 再加 workspace 写/编辑/命令、设备文件写、termux_run_command） |

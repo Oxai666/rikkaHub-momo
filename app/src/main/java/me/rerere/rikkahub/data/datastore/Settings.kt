@@ -102,6 +102,9 @@ data class Settings(
 
     /** 子代理结果要不要推一条前台回执 */
     val subAgentForegroundReceipt: Boolean = false,
+
+    /** 内置子代理预设（explore / plan / coder）绑定的工作区；键是预设名，没绑就不在表里 */
+    val subAgentPresetWorkspaces: Map<String, Uuid> = emptyMap(),
 ) {
     companion object {
         // 构造一个用于初始化的settings, 但它不能用于保存，防止使用初始值存储

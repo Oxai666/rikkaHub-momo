@@ -113,6 +113,7 @@ fun SettingSubAgentsPage(vm: SettingVM = koinViewModel()) {
     val navController = LocalNavController.current
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     var showDefaultWorkspaceSheet by remember { mutableStateOf(false) }
+    var presetWorkspaceTarget by remember { mutableStateOf<SubAgentProfile?>(null) }
 
     val editState = useEditState<SubAgentProfile> { edited ->
         vm.updateSettings { current ->
@@ -202,10 +203,14 @@ fun SettingSubAgentsPage(vm: SettingVM = koinViewModel()) {
                 }
             }
 
-            // 内置预设：永远可用、不可删改，不存 Settings
+            // 内置预设：永远可用、不可删改；只有「绑哪个工作区」可以点开选
             CardGroup {
                 SubAgentPresets.all().forEach { preset ->
+                    val boundWorkspace = workspaces
+                        .find { it.id == settings.subAgentPresetWorkspaces[preset.name]?.toString() }
+                        ?.name
                     item(
+                        onClick = { presetWorkspaceTarget = preset },
                         headlineContent = { Text(preset.name) },
                         supportingContent = {
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -217,6 +222,12 @@ fun SettingSubAgentsPage(vm: SettingVM = koinViewModel()) {
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
+                                Text(
+                                    text = stringResource(R.string.setting_sub_agents_page_workspace) + "：" +
+                                        (boundWorkspace ?: stringResource(R.string.workspace_no_binding)),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                             }
                         },
                         trailingContent = {
@@ -291,6 +302,27 @@ fun SettingSubAgentsPage(vm: SettingVM = koinViewModel()) {
                 navController.navigate(Screen.Workspaces)
             },
             onDismiss = { showDefaultWorkspaceSheet = false },
+        )
+    }
+
+    presetWorkspaceTarget?.let { preset ->
+        WorkspaceSelectSheet(
+            assistant = Assistant(workspaceId = settings.subAgentPresetWorkspaces[preset.name]),
+            workspaces = workspaces,
+            onSelect = { id ->
+                vm.updateSettings { current ->
+                    val map = current.subAgentPresetWorkspaces.toMutableMap()
+                    val ws = id?.let { runCatching { Uuid.parse(it) }.getOrNull() }
+                    if (ws == null) map.remove(preset.name) else map[preset.name] = ws
+                    current.copy(subAgentPresetWorkspaces = map)
+                }
+                presetWorkspaceTarget = null
+            },
+            onManage = {
+                presetWorkspaceTarget = null
+                navController.navigate(Screen.Workspaces)
+            },
+            onDismiss = { presetWorkspaceTarget = null },
         )
     }
 

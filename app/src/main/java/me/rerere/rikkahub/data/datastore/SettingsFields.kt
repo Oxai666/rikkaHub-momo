@@ -131,6 +131,10 @@ internal val SETTINGS_FIELDS: List<SettingsField<*, *>> = with(SettingsStore) {
         plain(SUB_AGENT_FOREGROUND_RECEIPT, Settings::subAgentForegroundReceipt) {
             copy(subAgentForegroundReceipt = it)
         },
+        // 内置预设 (explore / plan / coder) 绑定的工作区
+        json(SUB_AGENT_PRESET_WORKSPACES, Settings::subAgentPresetWorkspaces) {
+            copy(subAgentPresetWorkspaces = it)
+        },
         sealedJson(KEY_POOLS, Settings::keyPools, { copy(keyPools = it) }, ::sealKeyPools, ::unsealKeyPools),
         json(KEY_POOL_STRATEGIES, Settings::keyPoolStrategies) { copy(keyPoolStrategies = it) },
         json(FAVORITE_MODELS, Settings::favoriteModels) { copy(favoriteModels = it) },

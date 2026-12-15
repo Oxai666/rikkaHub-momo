@@ -180,6 +180,7 @@ private val SAMPLE = Settings(
     subAgents = listOf(SubAgentProfile(id = id(41), name = "sub")),
     subAgentDefaultWorkspaceId = id(42),
     subAgentForegroundReceipt = true,
+    subAgentPresetWorkspaces = mapOf("explore" to id(43)),
 )
 
 private val STORED_KEYS = setOf(
@@ -242,4 +243,5 @@ private val STORED_KEYS = setOf(
     "sub_agents",
     "sub_agent_default_workspace",
     "sub_agent_foreground_receipt",
+    "sub_agent_preset_workspaces",
 )
