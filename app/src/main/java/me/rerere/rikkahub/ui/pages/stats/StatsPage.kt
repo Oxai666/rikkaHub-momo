@@ -55,6 +55,7 @@ import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.ChartColumn
 import me.rerere.hugeicons.stroke.Download04
 import me.rerere.hugeicons.stroke.Message01
+import me.rerere.hugeicons.stroke.MoneyBag02
 import me.rerere.hugeicons.stroke.PercentCircle
 import me.rerere.hugeicons.stroke.Rocket01
 import me.rerere.hugeicons.stroke.Upload02
@@ -154,6 +155,9 @@ fun StatsPage(vm: StatsVM = koinViewModel()) {
                                     (model.name ?: stringResource(R.string.stats_page_unknown_model)) to model.totalTokens
                                 },
                                 modifier = Modifier.padding(horizontal = 8.dp),
+                                costs = usage.models.associate { model ->
+                                    (model.name ?: stringResource(R.string.stats_page_unknown_model)) to model.cost
+                                },
                             )
                         }
                         item {
@@ -461,6 +465,19 @@ private fun UsageTotalsGrid(usage: UsageStats, modifier: Modifier = Modifier) {
                 },
             )
         }
+        if (usage.totalCost > 0.0) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                StatCard(
+                    modifier = Modifier.weight(1f),
+                    icon = HugeIcons.MoneyBag02,
+                    label = stringResource(R.string.stats_page_total_cost),
+                    value = formatCost(usage.totalCost),
+                )
+            }
+        }
     }
 }
 
@@ -633,7 +650,12 @@ private fun UsageColumnChart(
 
 /** 单色横向条形排行，条长按第一名缩放，右侧标出用量和占比 */
 @Composable
-private fun RankingCard(title: String, items: List<Pair<String, Long>>, modifier: Modifier = Modifier) {
+private fun RankingCard(
+    title: String,
+    items: List<Pair<String, Long>>,
+    modifier: Modifier = Modifier,
+    costs: Map<String, Double> = emptyMap(),
+) {
     val otherLabel = stringResource(R.string.stats_page_other)
     val rows = remember(items, otherLabel) {
         val sorted = items.filter { it.second > 0 }.sortedByDescending { it.second }
@@ -659,6 +681,7 @@ private fun RankingCard(title: String, items: List<Pair<String, Long>>, modifier
                     tokens = tokens,
                     fraction = tokens.toFloat() / max,
                     share = tokens.toFloat() / total,
+                    cost = costs[label]?.takeIf { it > 0.0 },
                 )
             }
         }
@@ -666,7 +689,7 @@ private fun RankingCard(title: String, items: List<Pair<String, Long>>, modifier
 }
 
 @Composable
-private fun RankingRow(label: String, tokens: Long, fraction: Float, share: Float) {
+private fun RankingRow(label: String, tokens: Long, fraction: Float, share: Float, cost: Double? = null) {
     val barColor = MaterialTheme.colorScheme.primary
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(
@@ -681,7 +704,16 @@ private fun RankingRow(label: String, tokens: Long, fraction: Float, share: Floa
                 modifier = Modifier.weight(1f),
             )
             Text(
-                text = "${formatTokens(tokens)} · ${"%.0f".format(share * 100)}%",
+                text = buildString {
+                    append(formatTokens(tokens))
+                    append(" · ")
+                    append("%.0f".format(share * 100))
+                    append("%")
+                    if (cost != null) {
+                        append(" · ")
+                        append(formatCost(cost))
+                    }
+                },
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -795,3 +827,9 @@ private fun formatTokens(count: Long): String = when {
     count >= 1_000 -> "%.1fK".format(count / 1_000.0)
     else -> count.toString()
 }
+
+private fun formatCost(cost: Double): String =
+    when {
+        cost >= 1.0 -> "%.2f".format(cost)
+        else -> "%.4f".format(cost)
+    }

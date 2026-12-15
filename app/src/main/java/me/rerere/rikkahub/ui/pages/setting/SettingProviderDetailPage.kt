@@ -102,6 +102,7 @@ import kotlinx.coroutines.launch
 import me.rerere.ai.provider.BuiltInTools
 import me.rerere.ai.provider.Modality
 import me.rerere.ai.provider.Model
+import me.rerere.ai.provider.ModelPrice
 import me.rerere.ai.provider.ModelAbility
 import me.rerere.ai.provider.ModelType
 import me.rerere.ai.provider.ProviderManager
@@ -780,6 +781,11 @@ private fun ModelSettingsForm(
                                     onModelChange(model.copy(contextLength = it))
                                 }
                             )
+
+                            ModelPriceEditor(
+                                price = model.price,
+                                onUpdate = { onModelChange(model.copy(price = it)) }
+                            )
                         }
                     }
                 }
@@ -1353,6 +1359,74 @@ private fun ModelContextLengthSelector(
         )
     }
 }
+
+@Composable
+private fun ModelPriceEditor(
+    price: ModelPrice,
+    onUpdate: (ModelPrice) -> Unit
+) {
+    Text(
+        stringResource(R.string.setting_provider_page_model_price),
+        style = MaterialTheme.typography.titleSmall
+    )
+    Text(
+        stringResource(R.string.setting_provider_page_model_price_hint),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    PriceField(
+        label = stringResource(R.string.setting_provider_page_price_input),
+        value = price.input,
+        onChange = { onUpdate(price.copy(input = it)) }
+    )
+    PriceField(
+        label = stringResource(R.string.setting_provider_page_price_input_cache),
+        value = price.inputCache,
+        onChange = { onUpdate(price.copy(inputCache = it)) }
+    )
+    PriceField(
+        label = stringResource(R.string.setting_provider_page_price_output),
+        value = price.output,
+        onChange = { onUpdate(price.copy(output = it)) }
+    )
+    PriceField(
+        label = stringResource(R.string.setting_provider_page_price_cache_write),
+        value = price.cacheWrite,
+        onChange = { onUpdate(price.copy(cacheWrite = it)) }
+    )
+    PriceField(
+        label = stringResource(R.string.setting_provider_page_price_cache_read),
+        value = price.cacheRead,
+        onChange = { onUpdate(price.copy(cacheRead = it)) }
+    )
+}
+
+@Composable
+private fun PriceField(
+    label: String,
+    value: Double,
+    onChange: (Double) -> Unit
+) {
+    var text by remember(label) {
+        mutableStateOf(if (value == 0.0) "" else formatPriceInput(value))
+    }
+    OutlinedTextField(
+        value = text,
+        onValueChange = { raw ->
+            text = raw.filter { it.isDigit() || it == '.' }
+            val parsed = text.toDoubleOrNull()
+            if (parsed != null) onChange(parsed) else if (text.isBlank()) onChange(0.0)
+        },
+        modifier = Modifier.fillMaxWidth(),
+        label = { Text(label) },
+        suffix = { Text("/ 1M tokens") },
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+        singleLine = true
+    )
+}
+
+private fun formatPriceInput(value: Double): String =
+    if (value == value.toLong().toDouble()) value.toLong().toString() else value.toString()
 
 @Composable
 private fun ModelCard(

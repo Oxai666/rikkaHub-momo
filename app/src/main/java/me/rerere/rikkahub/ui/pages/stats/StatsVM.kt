@@ -55,6 +55,8 @@ data class ModelUsageItem(
     // 模型已被删除且没有名称快照时为空
     val name: String?,
     val totalTokens: Long,
+    // 按模型自定义价格算出来的钱（没设价格是 0）
+    val cost: Double = 0.0,
 )
 
 data class UsageStats(
@@ -64,6 +66,7 @@ data class UsageStats(
     val byMonth: Boolean,
     val models: List<ModelUsageItem>,
     val sources: List<SourceUsage>,
+    val totalCost: Double = 0.0,
 )
 
 class StatsVM(
@@ -148,6 +151,10 @@ class StatsVM(
                 ModelUsageItem(
                     name = model?.displayName?.ifBlank { null } ?: model?.modelId ?: usage.modelName,
                     totalTokens = usage.promptTokens + usage.completionTokens,
+                    cost = model?.price
+                        ?.takeIf { !it.isEmpty }
+                        ?.costOf(usage.promptTokens, usage.cachedTokens, usage.completionTokens)
+                        ?: 0.0,
                 )
             }
             _usage.value = UsageStats(
@@ -157,6 +164,7 @@ class StatsVM(
                 byMonth = byMonth,
                 models = models,
                 sources = usageRecordDAO.getTotalsBySource(since),
+                totalCost = models.sumOf { it.cost },
             )
         }
     }
