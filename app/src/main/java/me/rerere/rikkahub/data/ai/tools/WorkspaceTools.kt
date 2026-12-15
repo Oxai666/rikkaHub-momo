@@ -1,6 +1,7 @@
 package me.rerere.rikkahub.data.ai.tools
 
 import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
@@ -19,6 +20,7 @@ import me.rerere.rikkahub.utils.generateUnifiedDiff
 import me.rerere.workspace.WorkspaceCapabilities
 import me.rerere.workspace.WorkspaceFileEntry
 import me.rerere.workspace.WorkspaceLayout
+import me.rerere.workspace.WorkspaceStorageArea
 import me.rerere.workspace.WorkspaceManager
 import org.koin.java.KoinJavaComponent.getKoin
 import java.io.ByteArrayOutputStream
@@ -28,6 +30,7 @@ private const val SHELL_TIMEOUT_MAX_SECONDS = 600L
 private const val MAX_READ_FILE_BYTES = 8L * 1024 * 1024
 
 val WorkspaceToolDefaultApprovals: Map<String, Boolean> = mapOf(
+    "workspace_list_files" to false,
     "workspace_read_file" to false,
     "workspace_write_file" to false,
     "workspace_edit_file" to false,
@@ -64,6 +67,9 @@ suspend fun createWorkspaceTools(
         ?.let { manager -> conversationId?.let { BackgroundShell(manager, it) } }
 
     return buildList {
+        // 只读列目录：只读子代理（explore / plan）拿不到设备侧 list_files，
+        // 没这个工具它们连工作区里有几个文件都不知道，只能按猜的路径读
+        add(createListFilesTool(workspaceId, layout, ::needsApproval, workspaceRepository, skillAccessBlocked))
         add(createReadFileTool(workspaceId, layout, ::needsApproval, workspaceRepository, skillAccessBlocked))
         if (workspace.capabilities().fileWriteTools) {
             add(createWriteFileTool(workspaceId, layout, ::needsApproval, workspaceRepository, skillAccessBlocked))
@@ -122,6 +128,61 @@ private fun createReadFileTool(
                 )
             )
         }
+    },
+)
+
+private fun createListFilesTool(
+    workspaceId: String,
+    layout: WorkspaceLayout,
+    needsApproval: (String) -> Boolean,
+    workspaceRepository: WorkspaceRepository,
+    skillAccessBlocked: Boolean,
+) = Tool(
+    name = "workspace_list_files",
+    description = """
+        List a directory inside the assistant's bound workspace Rootfs. Read-only.
+        Paths must be absolute inside Rootfs; omit `path` to list ${layout.workspaceDir}.
+        Returns entries (path, name, isDirectory, sizeBytes, updatedAt), directories first.
+        Use this to find out what files exist before reading them with workspace_read_file.
+    """.trimIndent().replace("\n", " "),
+    parameters = {
+        InputSchema.Obj(
+            properties = buildJsonObject {
+                putPathProperty(layout, required = false)
+            },
+            required = emptyList(),
+        )
+    },
+    needsApproval = { needsApproval("workspace_list_files") },
+    execute = {
+        val obj = it.jsonObject
+        val rawPath = obj.string("path")?.replace('\\', '/')?.trim()?.takeIf { it.isNotEmpty() }
+            ?: layout.workspaceDir
+        if (!rawPath.startsWith("/")) {
+            return@Tool listOf(
+                UIMessagePart.Text(
+                    buildJsonObject {
+                        put("ok", false)
+                        put("error", "path must be an absolute path inside Rootfs")
+                        put("path", rawPath)
+                    }.toString()
+                )
+            )
+        }
+        if (skillAccessBlocked && rawPath.isSkillPath()) return@Tool skillAccessBlockedResult()
+        val entries = workspaceRepository.listFiles(
+            id = workspaceId,
+            area = WorkspaceStorageArea.LINUX,
+            path = rawPath,
+        )
+        listOf(
+            UIMessagePart.Text(
+                buildJsonObject {
+                    put("path", rawPath)
+                    put("entries", buildJsonArray { entries.forEach { add(it.toJson()) } })
+                }.toString()
+            )
+        )
     },
 )
 

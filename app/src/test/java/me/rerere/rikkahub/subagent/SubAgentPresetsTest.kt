@@ -40,6 +40,10 @@ class SubAgentPresetsTest {
     fun `explore 只读 coder 有工作区写入和命令`() {
         val exploreScope = SubAgentPresets.explore.toolScope.orEmpty()
         assertTrue("read_file" in exploreScope)
+        // 只读子代理也要能列工作区目录（设备侧 list_files 在父助手没开文件工具时不存在）
+        assertTrue("workspace_list_files" in exploreScope)
+        assertTrue("workspace_list_files" in SubAgentPresets.plan.toolScope.orEmpty())
+        assertTrue("workspace_list_files" in SubAgentPresets.coder.toolScope.orEmpty())
         assertFalse("workspace_write_file" in exploreScope)
         assertFalse("workspace_shell" in exploreScope)
 

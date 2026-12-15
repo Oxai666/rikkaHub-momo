@@ -29,6 +29,7 @@ object SubAgentPresets {
         "list_files",
         "find_files",
         "file_info",
+        "workspace_list_files",
         "workspace_read_file",
         "search_web",
         "scrape_web",
