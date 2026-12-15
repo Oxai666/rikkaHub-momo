@@ -2714,4 +2714,12 @@
   <string name="theme_store_adjust_blur">Wallpaper blur</string>
   <string name="theme_store_adjust_dim">Wallpaper dim</string>
   <string name="theme_store_adjust_opacity">Surface opacity</string>
+  <string name="setting_provider_page_model_price">Custom pricing (per million tokens)</string>
+  <string name="setting_provider_page_model_price_hint">Leave empty or 0 to disable. Cache read takes priority; falls back to input cache. Cache write has no token count yet.</string>
+  <string name="setting_provider_page_price_input">Input</string>
+  <string name="setting_provider_page_price_input_cache">Input (cached)</string>
+  <string name="setting_provider_page_price_output">Output</string>
+  <string name="setting_provider_page_price_cache_write">Cache write</string>
+  <string name="setting_provider_page_price_cache_read">Cache read</string>
+  <string name="stats_page_total_cost">Total cost</string>
 </resources>

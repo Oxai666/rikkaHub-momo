@@ -2716,4 +2716,12 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="theme_store_adjust_blur">壁纸模糊</string>
   <string name="theme_store_adjust_dim">壁纸遮罩</string>
   <string name="theme_store_adjust_opacity">界面不透明度</string>
+  <string name="setting_provider_page_model_price">自定义价格（每百万 token）</string>
+  <string name="setting_provider_page_model_price_hint">留空或 0 表示没设价格。缓存读取优先，没填就用「输入缓存」；缓存写入暂时没有单独的 token 计数。</string>
+  <string name="setting_provider_page_price_input">输入</string>
+  <string name="setting_provider_page_price_input_cache">输入缓存</string>
+  <string name="setting_provider_page_price_output">输出</string>
+  <string name="setting_provider_page_price_cache_write">缓存写入</string>
+  <string name="setting_provider_page_price_cache_read">缓存读取</string>
+  <string name="stats_page_total_cost">总花费</string>
 </resources>
