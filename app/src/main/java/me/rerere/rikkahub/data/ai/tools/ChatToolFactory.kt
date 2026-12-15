@@ -10,6 +10,7 @@ import me.rerere.ai.provider.Model
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.data.ai.mcp.McpManager
 import me.rerere.rikkahub.data.ai.tools.local.ASK_USER_TOOL_NAME
+import me.rerere.rikkahub.data.ai.tools.local.LocalToolOption
 import me.rerere.rikkahub.data.ai.tools.local.LocalTools
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.files.FileFolders
@@ -49,6 +50,12 @@ private val PURE_MODE_ALLOWED_TOOLS = buildSet {
 internal fun shouldUseExternalWebSearch(assistant: Assistant, model: Model): Boolean {
     return assistant.enableWebSearch && BuiltInTools.Search !in model.tools
 }
+
+/** 搜索类工具名：会话级白名单（子代理预设）点名要它们时也要能装出来 */
+private val WEB_SEARCH_TOOL_NAMES = setOf("search_web", "scrape_web")
+
+/** 网页抓取类工具名 */
+private val WEB_FETCH_TOOL_NAMES = setOf("web_fetch", "web_extract")
 
 class InvalidMcpServerNamesException(val names: List<String>) :
     IllegalStateException("Invalid MCP server names: ${names.joinToString(", ")}")
@@ -127,11 +134,18 @@ class ChatToolFactory(
         val effectiveWorkspaceId = workspaceIdOverride ?: assistant.workspaceId?.toString()
         val workspaceTools =
             createWorkspaceToolsIfReady(effectiveWorkspaceId, workspaceCwd, conversationId)
+        val scopeNames = toolScopeOverride?.toSet().orEmpty()
+        // 会话级白名单（子代理预设）点名要网络工具时不看父助手的开关：
+        // 只读探索子代理没有网络就只能瞎猜，抓不到页面。「网页抓取」的全局开关仍然尊重。
+        val includeSearchTools = shouldUseExternalWebSearch(assistant, model) ||
+            scopeNames.any { it in WEB_SEARCH_TOOL_NAMES }
+        val includeWebFetch = settings.enableWebFetchTools &&
+            (LocalToolOption.WebFetch in assistant.localTools || scopeNames.any { it in WEB_FETCH_TOOL_NAMES })
         val tools = buildList {
             if (assistant.enableMemory) {
                 addAll(buildMemoryTools(memoryRepository, assistant.memoryId))
             }
-            if (shouldUseExternalWebSearch(assistant, model)) {
+            if (includeSearchTools) {
                 addAll(createSearchTools(settings))
             }
             addAll(
@@ -146,6 +160,10 @@ class ChatToolFactory(
             )
             if (assistant.enableRecentChatsReference) {
                 addAll(createConversationTools(conversationRepository, assistant.id))
+            }
+            // 父助手没开 WebFetch、但白名单点名要 → 这里补上（已经装过就不重复）
+            if (includeWebFetch && none { it.name == "web_fetch" }) {
+                addAll(localTools.webFetchTools())
             }
             addAll(workspaceTools)
             if (assistant.enabledSkills.isNotEmpty()) {

@@ -44,6 +44,12 @@ class SubAgentPresetsTest {
         assertTrue("workspace_list_files" in exploreScope)
         assertTrue("workspace_list_files" in SubAgentPresets.plan.toolScope.orEmpty())
         assertTrue("workspace_list_files" in SubAgentPresets.coder.toolScope.orEmpty())
+        // 只读探索必须带网络：搜索 + 抓页面
+        listOf("search_web", "scrape_web", "web_fetch", "web_extract").forEach { web ->
+            assertTrue("explore 缺 $web", web in exploreScope)
+            assertTrue("plan 缺 $web", web in SubAgentPresets.plan.toolScope.orEmpty())
+            assertTrue("coder 缺 $web", web in SubAgentPresets.coder.toolScope.orEmpty())
+        }
         assertFalse("workspace_write_file" in exploreScope)
         assertFalse("workspace_shell" in exploreScope)
 

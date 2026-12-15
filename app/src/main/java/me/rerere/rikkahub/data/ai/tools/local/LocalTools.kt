@@ -40,6 +40,15 @@ class LocalTools(
      */
     private val workflowKnownNames = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
+    /**
+     * 网页抓取（web_fetch / web_extract）。
+     *
+     * [getTools] 已经按「全局开关 + 助手级开关」装过一遍；这里给调用方一个按需补装的入口：
+     * 会话级工具白名单（子代理预设）点名要这两个工具时，父助手没开 WebFetch 也能拿到。
+     * 全局开关仍由调用方判断。
+     */
+    fun webFetchTools(): List<Tool> = listOf(webFetchTool(okHttpClient), webExtractTool(okHttpClient))
+
     fun updateWorkflowKnownToolNames(names: Collection<String>) {
         workflowKnownNames.clear()
         workflowKnownNames.addAll(names)
