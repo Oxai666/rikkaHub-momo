@@ -357,7 +357,8 @@ fun ContextUsageOverlay(
                 .padding(top = 56.dp, start = 16.dp, end = 16.dp)
                 .fillMaxWidth(),
             shape = AppShapes.CardMedium,
-            color = MaterialTheme.colorScheme.surfaceContainer,
+            // 用量面板要能读：主题壁纸会把 surfaceContainer 调成半透明，这里强制不透
+            color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 1f),
             onClick = {},
         ) {
             Column(
