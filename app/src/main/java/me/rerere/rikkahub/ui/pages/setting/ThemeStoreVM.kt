@@ -213,7 +213,11 @@ class ThemeStoreVM(
 
     fun setWallpaperBlur(value: Float) {
         viewModelScope.launch {
-            settingsStore.update { it.copy(displaySetting = it.displaySetting.copy(themeWallpaperBlur = value.coerceIn(8f, 64f))) }
+            settingsStore.update {
+                it.copy(
+                    displaySetting = it.displaySetting.copy(themeWallpaperBlur = value.coerceIn(8f, 64f))
+                )
+            }
         }
     }
 
