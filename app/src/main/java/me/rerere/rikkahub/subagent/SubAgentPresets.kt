@@ -1,7 +1,7 @@
 package me.rerere.rikkahub.subagent
 
-import kotlin.uuid.Uuid
 import java.util.Locale
+import kotlin.uuid.Uuid
 
 /**
  * 三个内置子代理预设：explore / plan / coder。
