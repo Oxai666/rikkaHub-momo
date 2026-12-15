@@ -51,21 +51,25 @@ class ThemeApplier(
     suspend fun apply(theme: InstalledTheme, parts: Set<ThemePart>): ActiveThemeRecord {
         val settings = settingsStore.settingsFlow.value
         val display = settings.displaySetting
+        // 已经有一个主题在生效时，保留它记下的「原始快照」，不要拿上一个主题的状态当快照，
+        // 否则连续套两个主题再停用只会退到上一个主题。
+        val previous = service.activeTheme()
         val record = ActiveThemeRecord(
             key = theme.key,
             appliedAt = System.currentTimeMillis(),
-            parts = parts.map { it.id },
-            previousThemeId = settings.themeId,
-            previousDynamicColor = settings.dynamicColor,
-            previousColorMode = prefs.getString(COLOR_MODE_KEY, "SYSTEM") ?: "SYSTEM",
-            previousFontFamily = display.chatFontFamily.name,
-            previousFontPath = display.chatCustomFontPath,
-            previousFontName = display.chatCustomFontName,
-            previousThemeFontPath = display.themeFontPath,
-            previousWallpaper = display.themeWallpaper,
-            previousWallpaperOpacity = display.themeWallpaperSurfaceOpacity,
-            previousWallpaperDim = display.themeWallpaperDim,
-            previousWallpaperBlur = display.themeWallpaperBlur,
+            parts = ((previous?.parts ?: emptyList()) + parts.map { it.id }).distinct(),
+            previousThemeId = previous?.previousThemeId ?: settings.themeId,
+            previousDynamicColor = previous?.previousDynamicColor ?: settings.dynamicColor,
+            previousColorMode = previous?.previousColorMode
+                ?: (prefs.getString(COLOR_MODE_KEY, "SYSTEM") ?: "SYSTEM"),
+            previousFontFamily = previous?.previousFontFamily ?: display.chatFontFamily.name,
+            previousFontPath = previous?.previousFontPath ?: display.chatCustomFontPath,
+            previousFontName = previous?.previousFontName ?: display.chatCustomFontName,
+            previousThemeFontPath = previous?.previousThemeFontPath ?: display.themeFontPath,
+            previousWallpaper = previous?.previousWallpaper ?: display.themeWallpaper,
+            previousWallpaperOpacity = previous?.previousWallpaperOpacity ?: display.themeWallpaperSurfaceOpacity,
+            previousWallpaperDim = previous?.previousWallpaperDim ?: display.themeWallpaperDim,
+            previousWallpaperBlur = previous?.previousWallpaperBlur ?: display.themeWallpaperBlur,
         )
 
         if (ThemePart.COLORS in parts) {
