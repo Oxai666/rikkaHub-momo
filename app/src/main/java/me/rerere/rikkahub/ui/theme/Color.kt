@@ -176,9 +176,12 @@ object CustomColors {
 
     val topBarColors: TopAppBarColors
         @Composable get() {
+            // 主题壁纸在生效时：这一层的 containerColor 同时被 56 个 Scaffold 当页面底色用，
+            // 得是透明的，不然整页盖一层白膜；滚动后的顶栏用半透明容器色当磨砂底。
+            val wallpaper = LocalThemeWallpaperActive.current
             return if (!LocalDarkMode.current) {
                 TopAppBarDefaults.topAppBarColors(
-                    containerColor = colorScheme.surfaceContainer,
+                    containerColor = if (wallpaper) Color.Transparent else colorScheme.surfaceContainer,
                     scrolledContainerColor = colorScheme.surfaceContainer
                 )
             } else {

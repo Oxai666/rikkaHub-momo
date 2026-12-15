@@ -42,6 +42,9 @@ val LocalExtendColors = compositionLocalOf { ExtendLightColors }
 
 val LocalDarkMode = compositionLocalOf { false }
 
+/** 当前是否有主题壁纸在生效（页面底色透明、UI 容器半透明由它判断）。 */
+val LocalThemeWallpaperActive = compositionLocalOf { false }
+
 private val AMOLED_DARK_BACKGROUND = Color(0xFF000000)
 
 @Serializable
@@ -126,11 +129,11 @@ fun RikkahubTheme(
     val compositedScheme = if (!themeWallpaperActive) {
         colorSchemeConverted
     } else {
-        // 全局磨砂玻璃：壁纸整体先糊掉（见 ThemeWallpaperBackdrop 的 blur），
-        // 这一层的 surface 全部半透明，透出来的是模糊过的壁纸，字还是看得清。
+        // 壁纸要干净：页面底色（background / surface）全透明，不盖白膜；
+        // 半透明只给 UI 容器（卡片 / 顶栏 / 气泡 这些 surfaceContainer*）。
         colorSchemeConverted.copy(
-            background = colorSchemeConverted.background.copy(alpha = surfaceAlpha),
-            surface = colorSchemeConverted.surface.copy(alpha = surfaceAlpha),
+            background = colorSchemeConverted.background.copy(alpha = 0f),
+            surface = colorSchemeConverted.surface.copy(alpha = 0f),
             surfaceDim = colorSchemeConverted.surfaceDim.copy(alpha = surfaceAlpha),
             surfaceBright = colorSchemeConverted.surfaceBright.copy(alpha = surfaceAlpha),
             surfaceContainerLowest = colorSchemeConverted.surfaceContainerLowest.copy(alpha = surfaceAlpha),
@@ -171,6 +174,7 @@ fun RikkahubTheme(
         LocalDarkMode provides darkTheme,
         LocalExtendColors provides extendColors,
         LocalOverscrollFactory provides null,
+        LocalThemeWallpaperActive provides themeWallpaperActive,
     ) {
         MaterialExpressiveTheme(
             colorScheme = compositedScheme,
