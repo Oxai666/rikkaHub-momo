@@ -207,6 +207,14 @@ class ChatToolFactory(
             val allow = toolScopeOverride.toSet()
             projected.filter { it.name in allow }
         }
+        // 子代理的禁止名单（硬黑名单 + 本次派发的 disallowedTools）：
+        // 黑名单对 ["*"] 继承全量同样生效，所以不能只在白名单那一步过滤，这里再减一次。
+        val subAgentDenied = me.rerere.rikkahub.subagent.SubAgentToolDenies.deniedFor(conversationId)
+        val scopedAllowed = if (subAgentDenied.isEmpty()) {
+            scoped
+        } else {
+            scoped.filterNot { it.name in subAgentDenied }
+        }
         // 审批闸门：命中任一「已授权」来源就不再询问 ——
         //   1. 全局自动批准（YOLO）
         //   2. 永久允许名单（DataStore，设置页可撤销）
@@ -224,9 +232,9 @@ class ChatToolFactory(
         // ask_user 需要活人回答，不能被 YOLO、永久允许或 headless 自动审批绕过。
         // headless 没有 UI，直接不提供这个工具，避免它变成一条永远等不到回答的 Pending。
         val effectiveTools = if (headlessAutoApprove) {
-            scoped.filterNot { it.name == ASK_USER_TOOL_NAME }
+            scopedAllowed.filterNot { it.name == ASK_USER_TOOL_NAME }
         } else {
-            scoped
+            scopedAllowed
         }
         val gated = effectiveTools.map { tool ->
             val base = tool.needsApproval

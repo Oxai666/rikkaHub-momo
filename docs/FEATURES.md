@@ -434,6 +434,22 @@ Termux 打包用于本地快速验证；正式发布仍走 GitHub Actions。
 
 ---
 
+## 二十、子代理（内置预设 / 续接 / 转后台 / 硬黑名单）
+
+| 能力 | 说明 |
+|---|---|
+| 内置预设 | `explore`（只读探索）/ `plan`（只读规划）/ `coder`（工程+终端）：写死在代码里（`SubAgentPresets`），不进 Settings，不可删改（`BUILTIN_SUBAGENT_IMMUTABLE`）；设置页只读展示 + 「内置」标签 |
+| 默认 agent | `subagent_dispatch` 不填 `agent` 时走 `explore`（原来是继承父助手的默认安全集） |
+| whenToUse | 每个 profile 带「何时用」，`subagent_dispatch` 的工具描述里列成 `- 名字: 描述（何时用：…）` |
+| 内置白名单 | 按本仓库真实注册名写（explore/plan = 22 个只读工具；coder 再加 workspace 写/编辑/命令、设备文件写、termux_run_command） |
+| resume 续接 | `subagent_dispatch(resume=<run id>, task=…)`：沿用上一次的模型 / 工具范围 / 提示词 / 黑名单，在**同一个子代理会话**里追加消息接着聊；`resume` 与 `agent` / `tools` / `model_id` 互斥；不存在 → `subagent_not_found`，还在跑 → `subagent_already_running`，没有会话 → `subagent_not_resumable`；新 run 记 `resume_of` 与 `child_conversation_id` |
+| 转到后台 | 前台派发时 `subagent_dispatch` 工具卡上出现「转到后台」：打断等待（不是杀掉子代理）、run 标 `run_in_background`，主对话立即继续；子代理跑完由 `postRunResultToParent` 把结果送回父会话 |
+| 硬黑名单 | `subagent_dispatch`、`phone_use`、`virtual_screen`、`app_enable/disable/force_stop/uninstall`、`appops_set`、`settings_put`、`skill_create/update/delete` — 对 `["*"]` 继承全量同样生效（装配工具表时按会话 id 再减一次） |
+| disallowedTools | profile 字段 + `subagent_dispatch(disallowed_tools=[…])`：只做减法，跟硬黑名单一起减 |
+| 保持原样 | 超时 300–1800s、`max_trips` 12–30、每助手并发 1–8 + 全局 30、dispatch 审批、工作区隔离与互踩标记、elevated 标记、tokens 记账、registry LRU 50 |
+
+---
+
 ## 总结
 
 | 维度 | 数量 |

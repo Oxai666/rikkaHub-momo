@@ -55,6 +55,8 @@ internal fun encodeRun(run: SubAgentRun): kotlinx.serialization.json.JsonObject 
         )
     }
     put("elevated", run.elevated)
+    if (run.childConversationId != null) put("child_conversation_id", run.childConversationId)
+    if (run.resumeOf != null) put("resume_of", run.resumeOf)
     run.toolScope?.takeIf { it.isNotEmpty() }?.let { scope ->
         put("tool_scope", buildJsonArray { scope.forEach { add(it) } })
     }
@@ -101,9 +103,26 @@ fun subagentDispatchTool(
         if (enabledProfiles.isNotEmpty()) {
             appendLine()
             appendLine()
-            append("Named sub-agent profiles (pass the name as `agent`):\n")
-            append(enabledProfiles.joinToString("\n") { "- ${it.name}: ${it.description}" })
+            append("Named sub-agent profiles (pass the name as `agent`; omit `agent` to use explore):\n")
+            append(
+                enabledProfiles.joinToString("\n") { profile ->
+                    buildString {
+                        append("- ${profile.name}: ${profile.description}")
+                        if (!profile.whenToUse.isNullOrBlank()) {
+                            append("（何时用：${profile.whenToUse}）")
+                        }
+                        if (profile.builtin) append(" [builtin]")
+                    }
+                }
+            )
         }
+        appendLine()
+        appendLine()
+        append(
+            "To keep talking to a sub-agent you already dispatched, call " +
+                "subagent_dispatch(resume=<run id>, task=...) — it continues that sub-agent's own " +
+                "conversation instead of starting fresh. Do not pass agent / tools / model_id together with resume."
+        )
     }
     return Tool(
         name = "subagent_dispatch",
@@ -178,6 +197,25 @@ private fun dispatchParameters(enabledProfiles: List<SubAgentProfile>): InputSch
                             "or the parent assistant's workspace if neither is set.",
                     )
                 })
+                put("resume", buildJsonObject {
+                    put("type", "string")
+                    put(
+                        "description",
+                        "Run id of a finished sub-agent to continue in its existing context " +
+                            "(the `id` from a previous subagent_dispatch / subagent_get). " +
+                            "May not be combined with agent / tools / model_id.",
+                    )
+                })
+                put("disallowed_tools", buildJsonObject {
+                    put("type", "array")
+                    put("items", buildJsonObject { put("type", "string") })
+                    put(
+                        "description",
+                        "OPTIONAL deny-list subtracted from this run's tool set (subtraction only). " +
+                            "Some tools (subagent_dispatch, phone_use, virtual_screen, app_*, settings_put, " +
+                            "skill_create/update/delete) are always denied to sub-agents and cannot be re-enabled.",
+                    )
+                })
                 put("run_in_background", buildJsonObject { put("type", "boolean") })
                 put("no_result", buildJsonObject {
                     put("type", "boolean")
@@ -229,6 +267,9 @@ private suspend fun runSubAgentDispatch(
             ?: SubAgentDefaults.DEFAULT_MAX_TRIPS,
         label = params.optString("label"),
         workspaceId = params.optString("workspace"),
+        resumeRunId = params.optString("resume"),
+        disallowedTools = params["disallowed_tools"]?.let { runCatching { it.jsonArray }.getOrNull() }
+            ?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull },
     )
     // 调用上下文（callerAssistantId / callerConversationId）由工具构造时注入；
     // 空值是无上下文的哨兵，引擎按「不在 headless run 中」处理（旧注册路径无上下文）。

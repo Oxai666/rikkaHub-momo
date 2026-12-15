@@ -2,6 +2,7 @@ package me.rerere.rikkahub.subagent
 
 import me.rerere.rikkahub.data.log.AppLog
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -135,8 +136,13 @@ internal object SubAgentProfileResolver {
      * didn't exist. Shared by [resolve] and the tool description built in SubAgentTools.kt so
      * there's a single definition of "eligible" to test.
      */
-    fun enabledProfiles(profiles: List<SubAgentProfile>): List<SubAgentProfile> =
-        profiles.filter { it.enabled }
+    fun enabledProfiles(profiles: List<SubAgentProfile>): List<SubAgentProfile> {
+        // 内置三个永远可用，排在最前面；用户自定义里同名的丢掉（内置优先，避免重名歧义）
+        val builtinNames = SubAgentPresets.all().map { it.name.lowercase() }.toSet()
+        return SubAgentPresets.all() + profiles.filter {
+            it.enabled && it.name.lowercase() !in builtinNames
+        }
+    }
 
     /**
      * [agentName] null/blank -> [Result.NotRequested]. Otherwise matched case-insensitively by
@@ -148,7 +154,11 @@ internal object SubAgentProfileResolver {
     fun resolve(agentName: String?, profiles: List<SubAgentProfile>): Result {
         if (agentName.isNullOrBlank()) return Result.NotRequested
 
+        // 内置预设优先：用户建了个也叫 explore 的自定义 profile 也不能把它顶掉
+        SubAgentPresets.findByName(agentName)?.let { return Result.Resolved(it) }
+
         val enabled = enabledProfiles(profiles)
+            .filter { SubAgentPresets.findByName(it.name) == null }
         val matches = enabled.filter { it.name.equals(agentName, ignoreCase = true) }
         if (matches.size > 1) {
             return Result.Failed(
@@ -188,6 +198,25 @@ internal fun resolveSubAgentModel(
     is SubAgentModelResolver.Result.Inherit ->
         profile?.modelId?.let { SubAgentModelResolver.Result.Resolved(it) } ?: modelResolution
     else -> modelResolution
+}
+
+/**
+ * 子代理的生效允许集。
+ *
+ * 只在 [requestedScope] 上做减法：`["*"]` 表示继承父助手全量（返回 null，不裁剪），
+ * 其余情况先把 disallowedTools 与硬黑名单 [SubAgentDefaults.HARD_DENIED_TOOL_NAMES] 减掉。
+ * 继承全量那一路没法在这里表达「除了黑名单之外全部」，由
+ * [SubAgentToolDenies] 在装配工具表时按会话 id 再减一次——两处合起来黑名单不可突破。
+ */
+internal fun computeSubAgentToolScope(
+    requestedScope: List<String>?,
+    disallowedTools: Collection<String>? = null,
+): List<String>? {
+    if (requestedScope?.contains(SubAgentDefaults.TOOL_SCOPE_INHERIT_ALL) == true) return null
+    val blocked = SubAgentDefaults.HARD_DENIED_TOOL_NAMES +
+        disallowedTools.orEmpty().map { it.trim() }.filter { it.isNotEmpty() }
+    val base = requestedScope?.takeIf { it.isNotEmpty() } ?: SubAgentDefaults.DEFAULT_SAFE_TOOL_SCOPE
+    return base.filterNot { it in blocked }
 }
 
 /**
@@ -311,6 +340,40 @@ class SubAgentEngine(
             }
             ?: validated
 
+        // resume：续接上一次的子代理。先找 run，再决定能不能续
+        val resumeSource: SubAgentRun? = cleaned.resumeRunId?.let { rid ->
+            val prev = registry.get(rid)
+                ?: return@withContext DispatchResult.Reject(
+                    "subagent_not_found",
+                    "未找到可续接的子代理: $rid",
+                )
+            if (prev.status == SubAgentStatus.RUNNING || prev.status == SubAgentStatus.PENDING) {
+                return@withContext DispatchResult.Reject(
+                    "subagent_already_running",
+                    "当前正在运行中，无法并发续接: $rid",
+                )
+            }
+            if (prev.childConversationId == null) {
+                return@withContext DispatchResult.Reject(
+                    "subagent_not_resumable",
+                    "这个子代理没有留下可续接的会话: $rid",
+                )
+            }
+            prev
+        }
+        // 续接沿用上一次的模型 / 工具范围 / 超时 / 轮数 / 黑名单（参数校验里已经挡掉了同时给 agent/tools/model_id）
+        val effective = if (resumeSource != null) {
+            cleaned.copy(
+                modelId = resumeSource.modelId,
+                tools = resumeSource.tools,
+                timeoutSeconds = resumeSource.timeoutSeconds,
+                maxTrips = resumeSource.maxTrips,
+                disallowedTools = resumeSource.disallowedTools,
+            )
+        } else {
+            cleaned
+        }
+
         // Concurrency cap. Global first (cheaper), then per-assistant.
         if (registry.globalActiveCount() >= SubAgentDefaults.GLOBAL_CONCURRENCY_CAP) {
             return@withContext DispatchResult.Reject(
@@ -342,6 +405,14 @@ class SubAgentEngine(
             maxTrips = cleaned.maxTrips,
             status = SubAgentStatus.PENDING,
             startedAtMs = now,
+            childConversationId = resumeSource?.childConversationId,
+            resumeOf = cleaned.resumeRunId,
+            disallowedTools = effective.disallowedTools,
+            // 续接时这些回显字段照抄上一次的（会话上的配置没变）
+            workspaceId = resumeSource?.workspaceId,
+            toolScope = resumeSource?.toolScope,
+            elevated = resumeSource?.elevated ?: false,
+            sameWorkspaceAsParent = resumeSource?.sameWorkspaceAsParent ?: false,
         )
         registry.addPending(initialRun)
 
@@ -359,21 +430,40 @@ class SubAgentEngine(
         if (ledgerId != null) ledgerIds[runId] = ledgerId
 
         val executionJob = appScope.launch(Dispatchers.IO) {
-            executeRun(runId, parentAssistantId, parentChatId, cleaned)
+            executeRun(
+                runId = runId,
+                parentAssistantId = parentAssistantId,
+                parentChatId = parentChatId,
+                request = effective,
+                resumeConversationId = resumeSource?.childConversationId
+                    ?.let { runCatching { Uuid.parse(it) }.getOrNull() },
+            )
         }
         registry.setJob(runId, executionJob)
 
-        if (cleaned.runInBackground) {
+        if (effective.runInBackground) {
             // Return immediately; final status delivered via registry observation.
             DispatchResult.Ok(registry.get(runId) ?: initialRun)
         } else {
-            // Foreground — block until terminal.
+            // 前台等结果。但「转到后台」要能把这段等待打断而不杀掉子代理：
+            // detach 信号在 job 结束 或 registry.moveToBackground() 时完成，二者谁先到都行。
+            val detach = CompletableDeferred<Unit>()
+            registry.setDetachSignal(runId, detach)
+            val finishWatcher = appScope.launch {
+                try {
+                    executionJob.join()
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (t: Throwable) {
+                    AppLog.w(TAG, "foreground sub-agent join failed for $runId", t)
+                }
+                detach.complete(Unit)
+            }
             try {
-                executionJob.join()
-            } catch (ce: kotlinx.coroutines.CancellationException) {
-                throw ce
-            } catch (t: Throwable) {
-                AppLog.w(TAG, "foreground sub-agent join failed for $runId", t)
+                detach.await()
+            } finally {
+                registry.clearDetachSignal(runId)
+                finishWatcher.cancel()
             }
             DispatchResult.Ok(registry.get(runId) ?: initialRun)
         }
@@ -434,6 +524,8 @@ class SubAgentEngine(
             val effectiveTask: String,
             /** 子代理宪法/配置提示词——写入会话级 customSystemPrompt（真正的 system prompt）。 */
             val systemPrompt: String?,
+            /** 本次派发要减掉的工具名（硬黑名单 + disallowedTools），装配工具表时再减一次 */
+            val deniedTools: Set<String>,
         ) : RunTargets()
 
         data class Rejected(val message: String) : RunTargets()
@@ -486,7 +578,8 @@ class SubAgentEngine(
         val profile = when (
             val r = SubAgentProfileResolver.resolve(request.agentName, settings.subAgents)
         ) {
-            is SubAgentProfileResolver.Result.NotRequested -> null
+            // 不填 agent 走内置 explore（只读探索），不再落到「继承父助手」那条路
+            is SubAgentProfileResolver.Result.NotRequested -> SubAgentPresets.defaultProfile()
             is SubAgentProfileResolver.Result.Resolved -> r.profile
             is SubAgentProfileResolver.Result.Failed -> return RunTargets.Rejected(r.message)
         }
@@ -514,12 +607,10 @@ class SubAgentEngine(
         // B1 会话级作用域：默认**收敛为只读集**（headless 工具调用是自动批准的，不能默认给全量）。
         // 优先级：request.tools > profile.toolScope；显式声明 `*` 表示继承父助手全量（逃生口）。
         val requestedScope = request.tools?.takeIf { it.isNotEmpty() } ?: profile?.toolScope
-        val inheritAll = requestedScope?.contains(SubAgentDefaults.TOOL_SCOPE_INHERIT_ALL) == true
-        val toolScope = when {
-            inheritAll -> null
-            !requestedScope.isNullOrEmpty() -> requestedScope
-            else -> SubAgentDefaults.DEFAULT_SAFE_TOOL_SCOPE
-        }
+        // disallowedTools 只做减法；硬黑名单不可被 ["*"] 突破，所以两者并一起减
+        val disallowed = (request.disallowedTools ?: profile?.disallowedTools).orEmpty()
+        val deniedTools = SubAgentDefaults.HARD_DENIED_TOOL_NAMES + disallowed.toSet()
+        val toolScope = computeSubAgentToolScope(requestedScope, disallowed)
         // 提权判定：继承全量，或作用域内含任一写/执行类工具。
         val elevated = toolScope == null || toolScope.any { it in SubAgentDefaults.ELEVATED_TOOL_NAMES }
         // profile 的系统提示词优先；否则用内置默认。
@@ -573,6 +664,7 @@ class SubAgentEngine(
             sameWorkspaceAsParent = sameWorkspaceAsParent,
             effectiveTask = effectiveTask,
             systemPrompt = basePrompt,
+            deniedTools = deniedTools,
         )
     }
 
@@ -581,13 +673,15 @@ class SubAgentEngine(
         parentAssistantId: String,
         parentChatId: String?,
         request: SubAgentRequest,
+        /** resume：要接着跑的会话 id；null = 新建一个子代理会话 */
+        resumeConversationId: Uuid? = null,
     ) {
         registry.update(runId) { it.copy(status = SubAgentStatus.RUNNING) }
         ledgerIds[runId]?.let { agentRunRepo.setStatus(it, AgentRunStatus.running) }
         // 深挖-C4：前置段（目标解析/建会话/入库/初始化/headless 标记）原本在 try 之外，
         // 一旦抛错直接逃出 executeRun：run 永久卡在 RUNNING（ledger 行亦然），
         // 且 globalActiveCount 永久占位。把整段移入 try，兜底进 catch → markTerminal(FAILED)。
-        var createdConv: Conversation? = null
+        var headlessConvId: Uuid? = null
         try {
 
             val parentAsstUuid = runCatching { Uuid.parse(parentAssistantId) }.getOrNull()
@@ -595,54 +689,76 @@ class SubAgentEngine(
                     markTerminal(runId, SubAgentStatus.FAILED, "bad parent assistant id")
                     return
                 }
-            val targets = when (val resolution = resolveRunTargets(request, parentAsstUuid, parentChatId)) {
-                is RunTargets.Rejected -> {
-                    markTerminal(runId, SubAgentStatus.FAILED, resolution.message)
-                    return
+            val convId: Uuid
+            val effectiveTask: String
+            if (resumeConversationId != null) {
+                // 续接：模型 / 工具范围 / 系统提示 / 工作区都是上次配好在会话上的，只往里追加一条消息
+                val existing = conversationRepo.getConversationById(resumeConversationId)
+                    ?: run {
+                        markTerminal(runId, SubAgentStatus.FAILED, "resume: child conversation not found")
+                        postRunResultToParent(parentChatId, registry.get(runId))
+                        return
+                    }
+                convId = existing.id
+                effectiveTask = request.task
+                SubAgentToolDenies.register(convId, request.disallowedTools.orEmpty())
+            } else {
+                val targets = when (val resolution = resolveRunTargets(request, parentAsstUuid, parentChatId)) {
+                    is RunTargets.Rejected -> {
+                        markTerminal(runId, SubAgentStatus.FAILED, resolution.message)
+                        return
+                    }
+                    is RunTargets.Ready -> resolution
                 }
-                is RunTargets.Ready -> resolution
-            }
-            // 生效作用域/风险标记始终回写一次（toolScope 现在默认非空，无需再判空）
-            registry.update(runId) {
-                it.copy(
-                    workspaceId = targets.workspaceId,
-                    toolScope = targets.toolScope,
-                    elevated = targets.elevated,
-                    sameWorkspaceAsParent = targets.sameWorkspaceAsParent,
+                // 生效作用域/风险标记始终回写一次（toolScope 现在默认非空，无需再判空）
+                registry.update(runId) {
+                    it.copy(
+                        workspaceId = targets.workspaceId,
+                        toolScope = targets.toolScope,
+                        elevated = targets.elevated,
+                        sameWorkspaceAsParent = targets.sameWorkspaceAsParent,
+                        disallowedTools = targets.deniedTools.toList(),
+                    )
+                }
+                val conv = Conversation.ofId(
+                    id = Uuid.random(),
+                    assistantId = parentAsstUuid,
+                    newConversation = true,
+                ).copy(
+                    title = "[Sub-agent] ${request.label?.take(40) ?: request.task.take(40)}",
+                    chatModelId = targets.chatModelId,
+                    workspaceIdOverride = targets.workspaceId?.let { raw ->
+                        runCatching { Uuid.parse(raw) }.getOrNull()
+                    },
+                    toolScopeOverride = targets.toolScope,
+                    // B2：max_trips 真正生效——映射为本次子代理会话的生成步数上限。
+                    maxToolStepsOverride = request.maxTrips,
+                    // 子代理宪法/配置提示词：作为会话级 system prompt（覆盖父助手提示词）。
+                    customSystemPrompt = targets.systemPrompt,
+                    isSubAgentRun = true,
                 )
+                conversationRepo.insertConversation(conv)
+                convId = conv.id
+                effectiveTask = targets.effectiveTask
+                // 记下会话 id，resume 靠它找回上下文
+                registry.update(runId) { it.copy(childConversationId = convId.toString()) }
+                // 硬黑名单 + disallowedTools：装配工具表时按会话 id 再减一次（["*"] 也突破不了）
+                SubAgentToolDenies.register(convId, targets.deniedTools)
             }
-            val conv = Conversation.ofId(
-                id = Uuid.random(),
-                assistantId = parentAsstUuid,
-                newConversation = true,
-            ).copy(
-                title = "[Sub-agent] ${request.label?.take(40) ?: request.task.take(40)}",
-                chatModelId = targets.chatModelId,
-                workspaceIdOverride = targets.workspaceId?.let { raw ->
-                    runCatching { Uuid.parse(raw) }.getOrNull()
-                },
-                toolScopeOverride = targets.toolScope,
-                // B2：max_trips 真正生效——映射为本次子代理会话的生成步数上限。
-                maxToolStepsOverride = request.maxTrips,
-                // 子代理宪法/配置提示词：作为会话级 system prompt（覆盖父助手提示词）。
-                customSystemPrompt = targets.systemPrompt,
-                isSubAgentRun = true,
-            )
-            createdConv = conv
-            conversationRepo.insertConversation(conv)
-            chatService.initializeConversation(conv.id)
-            HeadlessConversations.mark(conv.id)
+            headlessConvId = convId
+            chatService.initializeConversation(convId)
+            HeadlessConversations.mark(convId)
             // Prepend a wrap-up instruction. Some models naturally write a summary paragraph
             // after their tool-call sequence; others stop after the last tool result and emit
             // no closing text. Without explicit text the parent has nothing to harvest and
             // the sub-agent's findings are lost.
             val taskWithWrapup = buildString {
-                append(targets.effectiveTask)
+                append(effectiveTask)
                 appendLine()
                 appendLine()
                 append("When you have finished, end with one short paragraph in plain text that summarises what you did and what you found. Do NOT stop on a tool call — finish with assistant text. The dispatcher harvests only your final text reply, so this paragraph is the entire response the parent sees.")
             }
-            chatService.sendMessage(conv.id, listOf(UIMessagePart.Text(taskWithWrapup)))
+            chatService.sendMessage(convId, listOf(UIMessagePart.Text(taskWithWrapup)))
             // The naive form `withTimeoutOrNull { …first { it == null } }` followed by a
             // `finished == null` check is BROKEN: `.first { it == null }` returns the matched
             // value — which IS null on successful completion (the Job? went to null when the
@@ -650,11 +766,11 @@ class SubAgentEngine(
             // every sub-agent looked TIMED_OUT despite actually finishing. Use a Unit sentinel
             // so the two outcomes are distinguishable.
             val completed: Unit? = withTimeoutOrNull(request.timeoutSeconds * 1000L) {
-                chatService.getGenerationJobStateFlow(conv.id).first { it == null }
+                chatService.getGenerationJobStateFlow(convId).first { it == null }
                 Unit
             }
             val timedOut = finishSubAgentWait(completed = completed != null) {
-                runCatching { chatService.stopGeneration(conv.id) }
+                runCatching { chatService.stopGeneration(convId) }
                     .onFailure {
                         if (it is CancellationException) throw it
                         AppLog.w(TAG, "sub-agent timeout: stopGeneration failed for $runId", it)
@@ -669,9 +785,9 @@ class SubAgentEngine(
             // we read the latest persisted state of the conversation and concatenate any
             // text parts from the last assistant message. This mirrors how the
             // CronJobWorker treats LLM-mode jobs.
-            val finalText = harvestFinalText(conv.id)
+            val finalText = harvestFinalText(convId)
             // B2 用量回传：子代理本身就是一次会话，直接聚合它自己的 usage（父会话不受影响）。
-            val usage = measureRunUsage(conv.id)
+            val usage = measureRunUsage(convId)
             // 修复：子代理 LLM 执行空转不得判 SUCCEEDED。
             // 失效链（发送异常被吞时协程正常结束）：ChatService.sendMessageNow 的 catch
             // 吞掉发送异常（只 addError 不 rethrow），协程「正常」结束 → 下方 withTimeoutOrNull
@@ -711,7 +827,10 @@ class SubAgentEngine(
             markTerminal(runId, terminal, "${t::class.simpleName}: ${t.message.orEmpty()}")
             postRunResultToParent(parentChatId, registry.get(runId))
         } finally {
-            createdConv?.id?.let { HeadlessConversations.unmark(it) }
+            headlessConvId?.let {
+                HeadlessConversations.unmark(it)
+                SubAgentToolDenies.clear(it)
+            }
             registry.clearJob(runId)
         }
     }

@@ -1217,6 +1217,9 @@
   <string name="plan_card_title">Plan</string>
   <string name="plan_mode_button">Plan mode</string>
   <string name="goal_button">Goal</string>
+  <string name="subagent_to_background">Move to background</string>
+  <string name="subagent_background_hint">The main chat continues immediately; the result is sent back when the sub-agent finishes.</string>
+  <string name="setting_sub_agents_page_builtin">Built-in</string>
   <string name="goal_notice_continued_turn">Goal unfinished · auto-continuing (round %1$d)</string>
   <string name="goal_continuations">Auto-continued %1$d rounds</string>
   <string name="goal_rounds_title">Auto-continuation rounds</string>

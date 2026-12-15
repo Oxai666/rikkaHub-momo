@@ -1,5 +1,6 @@
 package me.rerere.rikkahub.subagent
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -31,6 +32,45 @@ class SubAgentRegistry {
      * serialisable and we don't want UI consumers re-collecting on Job-pointer churn.
      */
     private val activeJobs: ConcurrentHashMap<String, Job> = ConcurrentHashMap()
+
+    /**
+     * 前台派发的「别再等了」信号：前台 dispatch 在 await 它，
+     * 子代理跑完（job 结束）或用户点「转到后台」都会让它完成。
+     */
+    private val detachSignals: ConcurrentHashMap<String, CompletableDeferred<Unit>> = ConcurrentHashMap()
+
+    fun setDetachSignal(id: String, signal: CompletableDeferred<Unit>) {
+        detachSignals[id] = signal
+    }
+
+    fun clearDetachSignal(id: String) {
+        detachSignals.remove(id)
+    }
+
+    /**
+     * 把还在前台等结果的 run 挪到后台：主对话立刻继续（dispatch 返回当前快照），
+     * 子代理照常跑，跑完由 postRunResultToParent 把结果送回父会话。
+     *
+     * 返回 false 表示它已经结束 / 本来就在后台 / 没这个 id —— 这时什么都不会改，
+     * 调用方据此提示「没有转到后台，子代理仍在前台运行」。
+     */
+    fun moveToBackground(id: String): Boolean {
+        val run = get(id) ?: return false
+        if (run.status != SubAgentStatus.RUNNING && run.status != SubAgentStatus.PENDING) return false
+        if (run.runInBackground) return false
+        update(id) { it.copy(runInBackground = true) }
+        detachSignals.remove(id)?.complete(Unit)
+        return true
+    }
+
+    /** 把所有还在前台跑的 run 都挪到后台（UI 上没有具体 id，只知道「现在在跑的这个」）。返回挪了几个。 */
+    fun moveAllForegroundToBackground(): Int =
+        _runs.value.values
+            .filter {
+                !it.runInBackground &&
+                    (it.status == SubAgentStatus.RUNNING || it.status == SubAgentStatus.PENDING)
+            }
+            .count { moveToBackground(it.id) }
 
     fun addPending(run: SubAgentRun, job: Job? = null) {
         var evictedActiveId: String? = null

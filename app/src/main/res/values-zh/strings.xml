@@ -1183,6 +1183,9 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="plan_card_title">方案</string>
   <string name="plan_mode_button">计划模式</string>
   <string name="goal_button">目标</string>
+  <string name="subagent_to_background">转到后台</string>
+  <string name="subagent_background_hint">转到后台后主对话立即继续，子代理结束时结果会自动送回模型。</string>
+  <string name="setting_sub_agents_page_builtin">内置</string>
   <string name="goal_notice_continued_turn">目标未完成 · 自动继续第 %1$d 轮</string>
   <string name="goal_continuations">已自动继续 %1$d 轮</string>
   <string name="goal_rounds_title">自动续跑轮数</string>

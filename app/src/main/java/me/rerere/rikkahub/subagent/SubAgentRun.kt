@@ -43,6 +43,12 @@ data class SubAgentRun(
     val elevated: Boolean = false,
     /** 生效工作区与父会话相同 → 写入可能互相覆盖（互踩风险可见化） */
     val sameWorkspaceAsParent: Boolean = false,
+    /** 这次运行跑的会话 id（子代理自己的会话）。resume 靠它找回上下文 */
+    val childConversationId: String? = null,
+    /** 这次是续接哪个 run 的（resume 时填，普通派发为空） */
+    val resumeOf: String? = null,
+    /** 这次派发带的 disallowedTools（续接时照抄上一次的） */
+    val disallowedTools: List<String>? = null,
 )
 
 @Serializable
@@ -65,6 +71,7 @@ object SubAgentDefaults {
     const val MIN_PER_ASSISTANT_CAP = 1
     const val MAX_PER_ASSISTANT_CAP = 8
     const val REGISTRY_LRU_CAP = 50
+    const val MAX_RESUME_ID_LENGTH = 64
 
     /**
      * 子代理**默认**工具集：未显式指定时的最小权限集——**只读/检索 + 在自己的工作区内读写**。
@@ -135,6 +142,32 @@ object SubAgentDefaults {
     /** 显式声明“继承父助手全量工具”的标记（逃生口）。 */
     const val TOOL_SCOPE_INHERIT_ALL = "*"
 
+    /**
+     * 子代理**永远拿不到**的工具（硬黑名单）。
+     *
+     * 不可被 `["*"]` 突破：允许集先算出来、再减 [disallowedTools]、最后跟这份名单取交集。
+     * 名字都是本仓库真实注册名（精确匹配）。对照 Maple 的名单按 momo 的工具名重映射：
+     *  - subagent_dispatch：子代理不能再派子代理（除了 headless 守卫，再上一层双保险）
+     *  - phone_use / virtual_screen：手机 GUI 与虚拟屏
+     *  - app_* / appops_set / settings_put：设备状态写入（开关应用、改系统设置）
+     *  - skill_create / skill_update / skill_delete：技能安装 / 改写
+     * 记忆工具没有硬禁：momo 的 memory_tool 读写合一，禁掉连只读记忆也没了（见 FEATURES 说明）。
+     */
+    val HARD_DENIED_TOOL_NAMES: Set<String> = setOf(
+        "subagent_dispatch",
+        "phone_use",
+        "virtual_screen",
+        "app_enable",
+        "app_disable",
+        "app_force_stop",
+        "app_uninstall",
+        "appops_set",
+        "settings_put",
+        "skill_create",
+        "skill_update",
+        "skill_delete",
+    )
+
     /** Default system prompt used when the assistant's per-sub-agent prompt is empty. */
     val DEFAULT_SYSTEM_PROMPT = """
         You are a focused sub-agent dispatched by a parent assistant to complete a single
@@ -175,6 +208,13 @@ data class SubAgentRequest(
      * 父助手的工作区。子代理因此可以跑在与父对话隔离的工作区里（P45/P46 的隔离从惯例变成配置项）。
      */
     val workspaceId: String? = null,
+    /**
+     * 续接已有子代理：上一次 subagent_dispatch 返回的 run id。
+     * 给了它就沿用它原来的会话上下文，不能再带 agent / tools / model_id。
+     */
+    val resumeRunId: String? = null,
+    /** 只做减法的黑名单（相对已经算出的允许集） */
+    val disallowedTools: List<String>? = null,
 )
 
 object SubAgentRequestValidator {
@@ -213,6 +253,25 @@ object SubAgentRequestValidator {
                 "max_trips exceeds max ${SubAgentDefaults.MAX_MAX_TRIPS}; got ${request.maxTrips}"
             )
         }
+        val resume = request.resumeRunId?.trim()?.takeIf { it.isNotEmpty() }
+        if (resume != null) {
+            if (resume.length > SubAgentDefaults.MAX_RESUME_ID_LENGTH) {
+                return Result.Reject(
+                    "invalid_resume",
+                    "resume id exceeds ${SubAgentDefaults.MAX_RESUME_ID_LENGTH} chars; got ${resume.length}"
+                )
+            }
+            // 续接沿用上一次的模型/工具/提示词，再传这些只会让人以为改了设定
+            if (!request.agentName.isNullOrBlank() ||
+                !request.modelId.isNullOrBlank() ||
+                !request.tools.isNullOrEmpty()
+            ) {
+                return Result.Reject(
+                    "invalid_resume",
+                    "resume 续接已有子代理时不得同时指定 agent / tools / model_id；请仅传递 resume 与 task。"
+                )
+            }
+        }
         request.label?.let {
             if (it.length > SubAgentDefaults.MAX_LABEL_LENGTH) {
                 return Result.Reject(
@@ -221,7 +280,7 @@ object SubAgentRequestValidator {
                 )
             }
         }
-        return Result.Ok(request.copy(task = task))
+        return Result.Ok(request.copy(task = task, resumeRunId = resume))
     }
 }
 
@@ -249,4 +308,10 @@ data class SubAgentProfile(
      * 继承父助手全量；要继承全量请显式写 `["*"]`。
      */
     val toolScope: List<String>? = null,
+    /** 内置预设（explore / plan / coder）：不可删改，不在 Settings 里落盘 */
+    val builtin: Boolean = false,
+    /** 何时该找它（写进 subagent_dispatch 的工具描述里，让主模型知道什么时候用） */
+    val whenToUse: String? = null,
+    /** 只做减法的黑名单：从允许集里再减掉这些名字 */
+    val disallowedTools: List<String>? = null,
 )

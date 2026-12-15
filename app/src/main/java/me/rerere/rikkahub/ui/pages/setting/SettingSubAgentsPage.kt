@@ -53,6 +53,7 @@ import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.data.db.entity.WorkspaceEntity
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.repository.WorkspaceRepository
+import me.rerere.rikkahub.subagent.SubAgentPresets
 import me.rerere.rikkahub.subagent.SubAgentProfile
 import me.rerere.rikkahub.ui.components.ai.ModelSelector
 import me.rerere.rikkahub.ui.components.ai.WorkspaceSelectSheet
@@ -115,6 +116,8 @@ fun SettingSubAgentsPage(vm: SettingVM = koinViewModel()) {
 
     val editState = useEditState<SubAgentProfile> { edited ->
         vm.updateSettings { current ->
+            // 内置预设不可改（explore / plan / coder）：UI 没给入口，这里再兜一道
+            if (SubAgentPresets.rejectIfBuiltin(edited) != null) return@updateSettings current
             val index = current.subAgents.indexOfFirst { it.id == edited.id }
             val updated = if (index >= 0) {
                 current.subAgents.toMutableList().apply { set(index, edited) }
@@ -199,6 +202,32 @@ fun SettingSubAgentsPage(vm: SettingVM = koinViewModel()) {
                 }
             }
 
+            // 内置预设：永远可用、不可删改，不存 Settings
+            CardGroup {
+                SubAgentPresets.all().forEach { preset ->
+                    item(
+                        headlineContent = { Text(preset.name) },
+                        supportingContent = {
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(preset.description)
+                                preset.whenToUse?.let { whenToUse ->
+                                    Text(
+                                        text = whenToUse,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        },
+                        trailingContent = {
+                            Tag(type = TagType.SUCCESS) {
+                                Text(stringResource(R.string.setting_sub_agents_page_builtin))
+                            }
+                        },
+                    )
+                }
+            }
+
             if (profiles.isEmpty()) {
                 Column(
                     modifier = Modifier
@@ -270,7 +299,7 @@ fun SettingSubAgentsPage(vm: SettingVM = koinViewModel()) {
             SubAgentProfileEditSheet(
                 profile = state,
                 providers = settings.providers,
-                existingProfiles = profiles,
+                existingProfiles = profiles + SubAgentPresets.all(),
                 workspaces = workspaces,
                 onManageWorkspaces = { navController.navigate(Screen.Workspaces) },
                 onDismiss = { editState.dismiss() },
