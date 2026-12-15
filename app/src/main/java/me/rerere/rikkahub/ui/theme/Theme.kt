@@ -121,7 +121,8 @@ fun RikkahubTheme(
     // 主题商店的壁纸与字体：壁纸铺在整个应用底下，前景 surface 按主题给的不透明度变半透明
     val themeDisplay = settings.displaySetting
     val themeWallpaperActive = showThemeWallpaper && themeDisplay.themeWallpaper.isNotEmpty()
-    val surfaceAlpha = themeDisplay.themeWallpaperSurfaceOpacity.coerceIn(0f, 1f)
+    // 磨砂玻璃的下限：太透会把字糊在一起（老版本存下的 0.036 也算进来）
+    val surfaceAlpha = themeDisplay.themeWallpaperSurfaceOpacity.coerceIn(MIN_THEME_SURFACE_ALPHA, 1f)
     val compositedScheme = if (!themeWallpaperActive) {
         colorSchemeConverted
     } else {
@@ -194,6 +195,9 @@ val MaterialTheme.extendColors
     @ReadOnlyComposable
     get() = LocalExtendColors.current
 
+private const val MIN_THEME_SURFACE_ALPHA = 0.5f
+private const val DEFAULT_THEME_BLUR_DP = 24f
+
 /** 主题壁纸的底层：底色 + 壁纸（模糊）+ 暗度遮罩。 */
 @Composable
 private fun ThemeWallpaperBackdrop(dark: Boolean, display: DisplaySetting) {
@@ -210,8 +214,9 @@ private fun ThemeWallpaperBackdrop(dark: Boolean, display: DisplaySetting) {
             modifier = Modifier
                 .fillMaxSize()
                 .then(
-                    if (display.themeWallpaperBlur > 0f && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                        Modifier.blur(display.themeWallpaperBlur.coerceIn(0f, 64f).dp)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        val blur = display.themeWallpaperBlur.takeIf { it > 0f } ?: DEFAULT_THEME_BLUR_DP
+                        Modifier.blur(blur.coerceIn(0f, 64f).dp)
                     } else {
                         Modifier
                     }

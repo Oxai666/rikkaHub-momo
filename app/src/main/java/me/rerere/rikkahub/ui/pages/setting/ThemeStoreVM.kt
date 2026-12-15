@@ -213,7 +213,7 @@ class ThemeStoreVM(
 
     fun setWallpaperBlur(value: Float) {
         viewModelScope.launch {
-            settingsStore.update { it.copy(displaySetting = it.displaySetting.copy(themeWallpaperBlur = value)) }
+            settingsStore.update { it.copy(displaySetting = it.displaySetting.copy(themeWallpaperBlur = value.coerceIn(8f, 64f))) }
         }
     }
 
@@ -226,7 +226,11 @@ class ThemeStoreVM(
     fun setWallpaperSurfaceOpacity(value: Float) {
         viewModelScope.launch {
             settingsStore.update {
-                it.copy(displaySetting = it.displaySetting.copy(themeWallpaperSurfaceOpacity = value))
+                it.copy(
+                    displaySetting = it.displaySetting.copy(
+                        themeWallpaperSurfaceOpacity = value.coerceIn(0.5f, 1f)
+                    )
+                )
             }
         }
     }

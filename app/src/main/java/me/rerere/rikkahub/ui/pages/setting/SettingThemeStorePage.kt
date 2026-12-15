@@ -301,9 +301,9 @@ fun SettingThemeStorePage(vm: ThemeStoreVM = koinViewModel()) {
                             )
                             AdjustSlider(
                                 label = stringResource(R.string.theme_store_adjust_blur) +
-                                    "  ${display.themeWallpaperBlur.roundToInt()} dp",
-                                value = display.themeWallpaperBlur,
-                                range = 0f..64f,
+                                    "  ${display.themeWallpaperBlur.coerceIn(8f, 64f).roundToInt()} dp",
+                                value = display.themeWallpaperBlur.coerceIn(8f, 64f),
+                                range = 8f..64f,
                                 onChange = vm::setWallpaperBlur,
                             )
                             AdjustSlider(
@@ -315,9 +315,9 @@ fun SettingThemeStorePage(vm: ThemeStoreVM = koinViewModel()) {
                             )
                             AdjustSlider(
                                 label = stringResource(R.string.theme_store_adjust_opacity) +
-                                    "  ${(display.themeWallpaperSurfaceOpacity * 100).roundToInt()}%",
-                                value = display.themeWallpaperSurfaceOpacity,
-                                range = 0f..1f,
+                                    "  ${(display.themeWallpaperSurfaceOpacity.coerceIn(0.5f, 1f) * 100).roundToInt()}%",
+                                value = display.themeWallpaperSurfaceOpacity.coerceIn(0.5f, 1f),
+                                range = 0.5f..1f,
                                 onChange = vm::setWallpaperSurfaceOpacity,
                             )
                         }
