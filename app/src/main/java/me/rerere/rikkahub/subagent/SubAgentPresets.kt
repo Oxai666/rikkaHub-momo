@@ -23,16 +23,33 @@ object SubAgentPresets {
 
     const val ERROR_IMMUTABLE = "BUILTIN_SUBAGENT_IMMUTABLE"
 
-    /** 只读工具：检索 / 读文件 / 检索历史 / 只读查询 */
-    private val READ_ONLY_TOOLS: List<String> = listOf(
+    /** 沙箱（工作区）内的只读工具：列目录 + 读文件 */
+    private val SANDBOX_READ_TOOLS: List<String> = listOf(
+        "workspace_list_files",
+        "workspace_read_file",
+    )
+
+    /** 沙箱（工作区）内的写与执行：改文件 + 跑命令 */
+    private val SANDBOX_WRITE_TOOLS: List<String> = listOf(
+        "workspace_write_file",
+        "workspace_edit_file",
+        "workspace_shell",
+        "workspace_shell_output",
+        "workspace_shell_kill",
+    )
+
+    /**
+     * 只读探索：沙箱只读 + 设备侧只读 + 网页抓取 + 其它只读查询。
+     *
+     * 不放网络搜索（search_web / scrape_web）：那要用户配搜索服务商，而且已进硬黑名单。
+     */
+    private val READ_ONLY_TOOLS: List<String> = SANDBOX_READ_TOOLS + listOf(
+        // 设备侧只读（父助手开了「文件」工具才有；没开还有上面两个 workspace_*）
         "read_file",
         "list_files",
         "find_files",
         "file_info",
-        "workspace_list_files",
-        "workspace_read_file",
-        "search_web",
-        "scrape_web",
+        // 网页抓取：只要全局 enableWebFetchTools 开着就能拿到（不看父助手的开关）
         "web_fetch",
         "web_extract",
         "use_skill",
@@ -50,20 +67,13 @@ object SubAgentPresets {
         "subagent_get",
     )
 
-    /** 工程执行：只读集 + 工作区读写 / 命令 + 设备侧文件写入 */
-    private val CODER_TOOLS: List<String> = READ_ONLY_TOOLS + listOf(
-        "workspace_write_file",
-        "workspace_edit_file",
-        "workspace_shell",
-        "workspace_shell_output",
-        "workspace_shell_kill",
-        "write_binary_file",
-        "create_directory",
-        "move_file",
-        "copy_file",
-        "delete_file",
-        "termux_run_command",
-    )
+    /**
+     * 工程执行：只给**沙箱内**的权限（工作区读写 + 工作区命令）。
+     *
+     * 宿主的东西一律不给：没有 termux / root_shell / shizuku_exec，也没有设备文件写入工具。
+     * 要跨出沙箱就找父助手派别的活，子代理这条线不开口子。
+     */
+    private val CODER_TOOLS: List<String> = SANDBOX_READ_TOOLS + SANDBOX_WRITE_TOOLS
 
     private val exploreId = Uuid.parse("00000000-0000-0000-0000-0000000000e1")
     private val planId = Uuid.parse("00000000-0000-0000-0000-0000000000e2")
@@ -104,7 +114,7 @@ object SubAgentPresets {
         get() = SubAgentProfile(
             id = exploreId,
             name = EXPLORE,
-            description = "只读探索：查资料、读代码、找证据",
+            description = "只读探索：查资料、读代码、找证据（可抓网页）",
             whenToUse = "需要只读检索、定位证据或多源核对时",
             systemPrompt = explorePrompt(),
             toolScope = READ_ONLY_TOOLS,

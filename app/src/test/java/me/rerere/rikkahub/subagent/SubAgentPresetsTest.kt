@@ -44,20 +44,39 @@ class SubAgentPresetsTest {
         assertTrue("workspace_list_files" in exploreScope)
         assertTrue("workspace_list_files" in SubAgentPresets.plan.toolScope.orEmpty())
         assertTrue("workspace_list_files" in SubAgentPresets.coder.toolScope.orEmpty())
-        // 只读探索必须带网络：搜索 + 抓页面
-        listOf("search_web", "scrape_web", "web_fetch", "web_extract").forEach { web ->
+        // 只读探索必须带网页抓取；网络搜索不给（要配服务商，且进硬黑名单）
+        listOf("web_fetch", "web_extract").forEach { web ->
             assertTrue("explore 缺 $web", web in exploreScope)
             assertTrue("plan 缺 $web", web in SubAgentPresets.plan.toolScope.orEmpty())
-            assertTrue("coder 缺 $web", web in SubAgentPresets.coder.toolScope.orEmpty())
+        }
+        listOf("search_web", "scrape_web").forEach { search ->
+            assertFalse("explore 不该有 $search", search in exploreScope)
+            assertFalse("plan 不该有 $search", search in SubAgentPresets.plan.toolScope.orEmpty())
+            assertFalse("coder 不该有 $search", search in SubAgentPresets.coder.toolScope.orEmpty())
         }
         assertFalse("workspace_write_file" in exploreScope)
         assertFalse("workspace_shell" in exploreScope)
 
+        // coder 只给沙箱内的权限：工作区读写 + 工作区命令，宿主的一律不给
         val coderScope = SubAgentPresets.coder.toolScope.orEmpty()
         assertTrue("workspace_write_file" in coderScope)
         assertTrue("workspace_edit_file" in coderScope)
         assertTrue("workspace_shell" in coderScope)
-        assertTrue("termux_run_command" in coderScope)
+        assertTrue("workspace_shell_output" in coderScope)
+        assertTrue("workspace_list_files" in coderScope)
+        listOf(
+            "termux_run_command",
+            "write_binary_file",
+            "create_directory",
+            "move_file",
+            "copy_file",
+            "delete_file",
+            "read_file",
+            "root_shell",
+            "shizuku_exec",
+        ).forEach { host ->
+            assertFalse("coder 不该有 $host", host in coderScope)
+        }
     }
 
     @Test
@@ -94,7 +113,14 @@ class SubAgentPresetsTest {
 
     @Test
     fun `硬黑名单含不能嵌套和手机GUI`() {
-        listOf("subagent_dispatch", "phone_use", "virtual_screen", "settings_put").forEach {
+        listOf(
+            "subagent_dispatch",
+            "phone_use",
+            "virtual_screen",
+            "settings_put",
+            "search_web",
+            "scrape_web",
+        ).forEach {
             assertTrue("$it 应该在硬黑名单里", it in SubAgentDefaults.HARD_DENIED_TOOL_NAMES)
         }
     }

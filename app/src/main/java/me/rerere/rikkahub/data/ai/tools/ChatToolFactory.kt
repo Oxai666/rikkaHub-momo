@@ -51,9 +51,6 @@ internal fun shouldUseExternalWebSearch(assistant: Assistant, model: Model): Boo
     return assistant.enableWebSearch && BuiltInTools.Search !in model.tools
 }
 
-/** 搜索类工具名：会话级白名单（子代理预设）点名要它们时也要能装出来 */
-private val WEB_SEARCH_TOOL_NAMES = setOf("search_web", "scrape_web")
-
 /** 网页抓取类工具名 */
 private val WEB_FETCH_TOOL_NAMES = setOf("web_fetch", "web_extract")
 
@@ -135,17 +132,15 @@ class ChatToolFactory(
         val workspaceTools =
             createWorkspaceToolsIfReady(effectiveWorkspaceId, workspaceCwd, conversationId)
         val scopeNames = toolScopeOverride?.toSet().orEmpty()
-        // 会话级白名单（子代理预设）点名要网络工具时不看父助手的开关：
-        // 只读探索子代理没有网络就只能瞎猜，抓不到页面。「网页抓取」的全局开关仍然尊重。
-        val includeSearchTools = shouldUseExternalWebSearch(assistant, model) ||
-            scopeNames.any { it in WEB_SEARCH_TOOL_NAMES }
+        // 会话级白名单（子代理预设）点名要网页抓取时不看父助手的开关：
+        // 只读探索子代理抓不到页面就只能瞎猜。全局 enableWebFetchTools 仍然尊重。
         val includeWebFetch = settings.enableWebFetchTools &&
             (LocalToolOption.WebFetch in assistant.localTools || scopeNames.any { it in WEB_FETCH_TOOL_NAMES })
         val tools = buildList {
             if (assistant.enableMemory) {
                 addAll(buildMemoryTools(memoryRepository, assistant.memoryId))
             }
-            if (includeSearchTools) {
+            if (shouldUseExternalWebSearch(assistant, model)) {
                 addAll(createSearchTools(settings))
             }
             addAll(

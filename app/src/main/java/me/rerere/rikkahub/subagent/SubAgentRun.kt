@@ -166,6 +166,9 @@ object SubAgentDefaults {
         "skill_create",
         "skill_update",
         "skill_delete",
+        // 网络搜索要用户配搜索服务商；子代理不碰（网页抓取 web_fetch / web_extract 走另一条）
+        "search_web",
+        "scrape_web",
     )
 
     /** Default system prompt used when the assistant's per-sub-agent prompt is empty. */
