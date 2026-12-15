@@ -158,7 +158,6 @@ internal object SubAgentProfileResolver {
         SubAgentPresets.findByName(agentName)?.let { return Result.Resolved(it) }
 
         val enabled = enabledProfiles(profiles)
-            .filter { SubAgentPresets.findByName(it.name) == null }
         val matches = enabled.filter { it.name.equals(agentName, ignoreCase = true) }
         if (matches.size > 1) {
             return Result.Failed(
