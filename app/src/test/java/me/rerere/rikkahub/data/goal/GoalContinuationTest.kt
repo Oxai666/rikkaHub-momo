@@ -63,13 +63,21 @@ class GoalContinuationTest {
         assertNull(
             decideGoalContinuation(
                 activeGoal().copy(status = GoalStatus.PAUSED),
-                true, 0, 0, 40, false,
+                true,
+                0,
+                0,
+                40,
+                false,
             )
         )
         assertNull(
             decideGoalContinuation(
                 activeGoal().copy(status = GoalStatus.COMPLETE),
-                true, 0, 0, 40, false,
+                true,
+                0,
+                0,
+                40,
+                false,
             )
         )
     }
