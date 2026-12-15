@@ -141,10 +141,15 @@ class ThemeApplier(
                 current.copy(
                     displaySetting = current.displaySetting.copy(
                         themeWallpaper = target.absolutePath,
-                        // FinaSU 的 backgroundOpacity 是前景 surface 的不透明度：越小壁纸越明显
-                        themeWallpaperSurfaceOpacity = manifest.backgroundOpacity.coerceIn(0f, 1f),
+                        // FinaSU 的 backgroundOpacity 是前景 surface 的不透明度：越小壁纸越明显。
+                        // 磨砂玻璃给个下限，太透会看不清字（用户还能在滑条里再调）
+                        themeWallpaperSurfaceOpacity = maxOf(
+                            manifest.backgroundOpacity.coerceIn(0f, 1f),
+                            FROSTED_MIN_SURFACE_ALPHA,
+                        ),
                         themeWallpaperDim = dim.coerceIn(0f, 1f),
-                        themeWallpaperBlur = manifest.backgroundBlur.coerceIn(0f, 64f),
+                        // 主题没给模糊就给它一个磨砂底（24dp），不然半透明表面下面是一张锐利图，像液态玻璃
+                        themeWallpaperBlur = maxOf(manifest.backgroundBlur.coerceIn(0f, 64f), FROSTED_BLUR_DP),
                     )
                 )
             }
@@ -239,5 +244,7 @@ class ThemeApplier(
 
     companion object {
         private const val COLOR_MODE_KEY = "colorMode"
+        private const val FROSTED_BLUR_DP = 24f
+        private const val FROSTED_MIN_SURFACE_ALPHA = 0.35f
     }
 }

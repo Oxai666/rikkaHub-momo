@@ -123,12 +123,18 @@ fun RikkahubTheme(
     val compositedScheme = if (!themeWallpaperActive) {
         colorSchemeConverted
     } else {
-        // 只让「页面底色」透出壁纸（background / surface / surfaceContainer），
-        // 卡片、对话框这些容器（surfaceContainerLow/High/Highest…）保持不透明，避免整屏液态玻璃。
+        // 全局磨砂玻璃：壁纸整体先糊掉（见 ThemeWallpaperBackdrop 的 blur），
+        // 这一层的 surface 全部半透明，透出来的是模糊过的壁纸，字还是看得清。
         colorSchemeConverted.copy(
             background = colorSchemeConverted.background.copy(alpha = surfaceAlpha),
             surface = colorSchemeConverted.surface.copy(alpha = surfaceAlpha),
+            surfaceDim = colorSchemeConverted.surfaceDim.copy(alpha = surfaceAlpha),
+            surfaceBright = colorSchemeConverted.surfaceBright.copy(alpha = surfaceAlpha),
+            surfaceContainerLowest = colorSchemeConverted.surfaceContainerLowest.copy(alpha = surfaceAlpha),
+            surfaceContainerLow = colorSchemeConverted.surfaceContainerLow.copy(alpha = surfaceAlpha),
             surfaceContainer = colorSchemeConverted.surfaceContainer.copy(alpha = surfaceAlpha),
+            surfaceContainerHigh = colorSchemeConverted.surfaceContainerHigh.copy(alpha = surfaceAlpha),
+            surfaceContainerHighest = colorSchemeConverted.surfaceContainerHighest.copy(alpha = surfaceAlpha),
         )
     }
     val themeFontFamily = rememberThemeFontFamily(themeDisplay.themeFontPath)
