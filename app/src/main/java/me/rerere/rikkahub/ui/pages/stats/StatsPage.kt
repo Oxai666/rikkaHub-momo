@@ -55,7 +55,6 @@ import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.ChartColumn
 import me.rerere.hugeicons.stroke.Download04
 import me.rerere.hugeicons.stroke.Message01
-import me.rerere.hugeicons.stroke.MoneyBag02
 import me.rerere.hugeicons.stroke.PercentCircle
 import me.rerere.hugeicons.stroke.Rocket01
 import me.rerere.hugeicons.stroke.Upload02
@@ -465,19 +464,6 @@ private fun UsageTotalsGrid(usage: UsageStats, modifier: Modifier = Modifier) {
                 },
             )
         }
-        if (usage.totalCost > 0.0) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                StatCard(
-                    modifier = Modifier.weight(1f),
-                    icon = HugeIcons.MoneyBag02,
-                    label = stringResource(R.string.stats_page_total_cost),
-                    value = formatCost(usage.totalCost),
-                )
-            }
-        }
     }
 }
 
@@ -829,7 +815,4 @@ private fun formatTokens(count: Long): String = when {
 }
 
 private fun formatCost(cost: Double): String =
-    when {
-        cost >= 1.0 -> "%.2f".format(cost)
-        else -> "%.4f".format(cost)
-    }
+    "¥" + if (cost >= 1.0) "%.2f".format(cost) else "%.4f".format(cost)

@@ -24,28 +24,35 @@ data class Model(
 )
 
 /**
- * 模型的自定义价格，单位是「每百万 token」，货币由用户自己统一。
+ * 模型的自定义价格，单位是「每百万 token」，货币可选人民币 / 美元（美元按 1:7.3 折成人民币）。
  *
- * 五项全 0 表示没设价格，统计页不显示这个模型的金额。
- * 缓存写入目前没有单独记 token（只有 cachedTokens = 缓存读取），所以 [cacheWrite] 先存着不用。
+ * 三项全 0 表示没设价格，统计页不显示这个模型的金额。
  */
 @Serializable
 data class ModelPrice(
     val input: Double = 0.0,
-    val inputCache: Double = 0.0,
     val output: Double = 0.0,
-    val cacheWrite: Double = 0.0,
     val cacheRead: Double = 0.0,
+    /** CNY / USD */
+    val currency: String = "CNY",
 ) {
     val isEmpty: Boolean
-        get() = input == 0.0 && inputCache == 0.0 && output == 0.0 && cacheWrite == 0.0 && cacheRead == 0.0
+        get() = input == 0.0 && output == 0.0 && cacheRead == 0.0
 
-    /** promptTokens 含 cachedTokens；缓存读取优先用 [cacheRead]，没填就用 [inputCache]。 */
+    /**
+     * promptTokens 含 cachedTokens：未命中部分按 [input]，缓存命中部分按 [cacheRead]，输出按 [output]。
+     * 返回人民币金额。
+     */
     fun costOf(promptTokens: Long, cachedTokens: Long, completionTokens: Long): Double {
+        val rate = if (currency.equals("USD", ignoreCase = true)) USD_TO_CNY else 1.0
         val cacheReadTokens = cachedTokens.coerceIn(0L, promptTokens.coerceAtLeast(0L))
         val missTokens = (promptTokens - cacheReadTokens).coerceAtLeast(0L)
-        val readPrice = if (cacheRead > 0.0) cacheRead else inputCache
-        return (missTokens * input + cacheReadTokens * readPrice + completionTokens * output) / 1_000_000.0
+        return (missTokens * input + cacheReadTokens * cacheRead + completionTokens * output) *
+            rate / 1_000_000.0
+    }
+
+    companion object {
+        const val USD_TO_CNY = 7.3
     }
 }
 

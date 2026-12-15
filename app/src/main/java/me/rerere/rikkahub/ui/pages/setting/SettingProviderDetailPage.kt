@@ -1380,25 +1380,33 @@ private fun ModelPriceEditor(
         onChange = { onUpdate(price.copy(input = it)) }
     )
     PriceField(
-        label = stringResource(R.string.setting_provider_page_price_input_cache),
-        value = price.inputCache,
-        onChange = { onUpdate(price.copy(inputCache = it)) }
-    )
-    PriceField(
         label = stringResource(R.string.setting_provider_page_price_output),
         value = price.output,
         onChange = { onUpdate(price.copy(output = it)) }
-    )
-    PriceField(
-        label = stringResource(R.string.setting_provider_page_price_cache_write),
-        value = price.cacheWrite,
-        onChange = { onUpdate(price.copy(cacheWrite = it)) }
     )
     PriceField(
         label = stringResource(R.string.setting_provider_page_price_cache_read),
         value = price.cacheRead,
         onChange = { onUpdate(price.copy(cacheRead = it)) }
     )
+    Text(
+        stringResource(R.string.setting_provider_page_price_currency),
+        style = MaterialTheme.typography.labelMedium
+    )
+    ConnectedChoiceButtons(
+        options = listOf("CNY", "USD"),
+        selected = price.currency.uppercase(),
+        onSelect = { onUpdate(price.copy(currency = it)) },
+    ) { option, selected ->
+        ConnectedChoiceLabel(
+            text = if (option == "USD") {
+                stringResource(R.string.setting_provider_page_price_usd)
+            } else {
+                stringResource(R.string.setting_provider_page_price_cny)
+            },
+            selected = selected,
+        )
+    }
 }
 
 @Composable
