@@ -55,24 +55,29 @@ import kotlin.math.roundToInt
 
 /** Token categories used by the Taixu-style context card. */
 data class ContextBreakdown(
+    /** 用户设的系统提示词（助手级 / 会话级覆盖）；没设就是 0 */
     val systemPrompt: Int = 0,
     val toolDefinitions: Int = 0,
     /** 估算的工具数量，只用于 UI 说明，不参与 token 求和。 */
     val toolCount: Int = 0,
+    /** 工具自带的 systemPrompt（root_shell / update_plan / goal / subagent…） */
+    val toolPrompts: Int = 0,
     val rules: Int = 0,
     val skills: Int = 0,
     val mcp: Int = 0,
     /** 估算的 MCP 工具个数，只用于 UI 说明 */
     val mcpCount: Int = 0,
+    /** 记忆提示（buildMemoryPrompt） */
+    val memory: Int = 0,
     val subAgents: Int = 0,
     val summary: Int = 0,
     val conversation: Int = 0,
-    /** 实际 usage 与字符估算之间的差额：工作区工具、tokenizer 差异等未单项归因的部分。 */
+    /** 实际 usage 与估算之间的差额：消息格式开销、tokenizer 差异等未单项归因的部分。 */
     val other: Int = 0,
 ) {
     val total: Int
-        get() = systemPrompt + toolDefinitions + rules + skills + mcp +
-            subAgents + summary + conversation + other
+        get() = systemPrompt + toolDefinitions + toolPrompts + rules + skills + mcp +
+            memory + subAgents + summary + conversation + other
 }
 
 data class ContextUsage(
@@ -123,9 +128,10 @@ fun buildContextUsage(
         append(assistant?.systemPrompt.orEmpty())
         append(conversation.customSystemPrompt.orEmpty())
     }
-    // 工具自带的 systemPrompt（root_shell 那些「什么时候别用」）也算系统提示词；
-    // 技能列表（use_skill 的 <available_skills>）单独算技能，不重复进系统提示词
-    var systemTokens = estimateTokens(systemText) + (toolEstimate?.promptTokens ?: 0)
+    // 系统提示词只算用户设的那段（助手级 / 会话级覆盖）；工具提示词、记忆、规则各自单列
+    var systemTokens = estimateTokens(systemText)
+    var toolPromptTokens = 0
+    var memoryTokens = 0
 
     // 世界书 + 模式注入的粗估（只在拿不到真实估算时用；真实值见 toolEstimate.rulesTokens）
     var rulesTokens = estimateTokens(buildString {
@@ -153,8 +159,11 @@ fun buildContextUsage(
         toolDefinitionTokens += count * tokensEach
     }
     if (toolEstimate != null) {
-        // 有真实估算就用真实的：工具定义、工具提示词、技能、MCP、系统提示词、世界书/模式注入
-        systemTokens = toolEstimate.baseSystemPromptTokens + toolEstimate.promptTokens
+        // 有真实估算就用真实的：系统提示词（用户设的）、工具定义、工具提示词、技能、
+        // MCP、记忆、世界书/模式注入
+        systemTokens = toolEstimate.systemPromptTokens
+        toolPromptTokens = toolEstimate.toolPromptTokens
+        memoryTokens = toolEstimate.memoryTokens
         toolCount = toolEstimate.count
         toolDefinitionTokens = toolEstimate.definitionTokens
         rulesTokens = toolEstimate.rulesTokens
@@ -248,10 +257,12 @@ fun buildContextUsage(
         systemPrompt = systemTokens,
         toolDefinitions = toolDefinitionTokens,
         toolCount = toolCount,
+        toolPrompts = toolPromptTokens,
         rules = rulesTokens,
         skills = skillTokens,
         mcp = mcpTokens,
         mcpCount = toolEstimate?.mcpCount ?: 0,
+        memory = memoryTokens,
         subAgents = subAgentTokens,
         summary = summaryTokens,
         conversation = conversationTokens,
@@ -346,6 +357,9 @@ fun ContextUsageOverlay(
         Color(0xFFFF8A80),
         Color(0xFF90A4AE),
         Color(0xFFFFAB91),
+        Color(0xFFA5D6A7),
+        Color(0xFFF48FB1),
+        Color(0xFF80CBC4),
     )
     val categories = listOf(
         Category(stringResource(R.string.context_meter_system_prompt), usage.breakdown.systemPrompt, palette[0]),
@@ -358,6 +372,11 @@ fun ContextUsageOverlay(
             usage.breakdown.toolDefinitions,
             palette[1],
         ),
+        Category(
+            stringResource(R.string.context_meter_tool_prompts),
+            usage.breakdown.toolPrompts,
+            palette[10],
+        ),
         Category(stringResource(R.string.context_meter_rules), usage.breakdown.rules, palette[2]),
         Category(stringResource(R.string.context_meter_skills), usage.breakdown.skills, palette[3]),
         Category(
@@ -369,6 +388,7 @@ fun ContextUsageOverlay(
             usage.breakdown.mcp,
             palette[4],
         ),
+        Category(stringResource(R.string.context_meter_memory), usage.breakdown.memory, palette[11]),
         Category(stringResource(R.string.context_meter_subagents), usage.breakdown.subAgents, palette[5]),
         Category(stringResource(R.string.context_meter_summary), usage.breakdown.summary, palette[6]),
         Category(stringResource(R.string.context_meter_conversation), usage.breakdown.conversation, palette[7]),

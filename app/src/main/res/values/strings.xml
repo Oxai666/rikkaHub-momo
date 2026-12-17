@@ -2679,6 +2679,8 @@
   <string name="setting_virtual_screen_quality_hint">10–100; higher is clearer and larger</string>
   <string name="context_meter_other">Other tools / unclassified</string>
   <string name="context_meter_mcp_count">MCP tools (%1$d)</string>
+  <string name="context_meter_tool_prompts">Tool prompts</string>
+  <string name="context_meter_memory">Memory</string>
   <string name="context_meter_tool_definitions_count">Tool definitions (%1$d)</string>
   <string name="setting_provider_page_model_price">Custom pricing (per million tokens)</string>
   <string name="setting_provider_page_model_price_hint">Leave empty or 0 to disable. USD is converted at 1 USD = 7.3 CNY.</string>

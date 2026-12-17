@@ -206,7 +206,7 @@ mcp__<server>__<tool>
 | **思考档位显示原始 effort 值** | `[新增]` |
 | **RP 优化**（Markdown 标题 / 内联代码 / 引用的自定义颜色） | `[新增]` |
 | **Material 3 Expressive + FLIT 风格 UI** | `[新增]` |
-| **上下文占用卡片**（顶栏圆环 + 卡片：顶栏优先使用最近请求真实 usage，压缩检查点之后还没发新请求时按估算、不显示压缩前的旧 usage；各分类由 `ChatService.estimateContextTools` 走真实装配算：工具定义=逐工具 name+描述+schema（MCP 的 mcp__* 单列并显示个数）、技能=`use_skill` 的 `<available_skills>`、系统提示词=助手/会话级+记忆提示+Plan 规程+非技能工具 systemPrompt、规则=模式注入+世界书直接用 `collectInjections` 按实际启用/触发算；「对话」只算最后一个压缩检查点之后的消息；18dp 多色占比条按已用值缩放；显示缓存、最近请求、当前提供商与余额） | `[新增]` |
+| **上下文占用卡片**（顶栏圆环 + 卡片：顶栏优先使用最近请求真实 usage，压缩检查点之后还没发新请求时按估算、不显示压缩前的旧 usage；各分类由 `ChatService.estimateContextTools` 走真实装配算：**系统提示词**=用户设的那段（助手/会话级，没设就是 0）、**工具定义（N 个）**=逐工具 name+描述+schema（不含 MCP）、**工具提示词**=非技能工具 `systemPrompt` + 工作区提示词（`WorkspaceReminderTransformer` 实跑算，含 AGENTS.md）、**技能**=`use_skill` 的 `<available_skills>`、**MCP 工具（N 个）**=`mcp__*` 工具定义、**记忆**=`buildMemoryPrompt`、**规则规范**=模式注入+世界书（`collectInjections` 按实际启用/触发）+Plan 规程；「对话」只算最后一个压缩检查点之后的消息；token 估算中文按 0.75/字、英文 0.25/字（不再是统一 /4，中文不再被低估导致一大块「其他」）；18dp 多色占比条按已用值缩放；显示缓存、最近请求、当前提供商与余额） | `[新增]` |
 
 ### 工具提示词（`Tool.systemPrompt`，拼进系统提示词）
 

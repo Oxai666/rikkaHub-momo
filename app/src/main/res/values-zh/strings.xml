@@ -2681,6 +2681,8 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="setting_virtual_screen_quality_hint">10–100，越高越清晰、数据量越大</string>
   <string name="context_meter_other">其他工具 / 未归类</string>
   <string name="context_meter_mcp_count">MCP 工具（%1$d 个）</string>
+  <string name="context_meter_tool_prompts">工具提示词</string>
+  <string name="context_meter_memory">记忆</string>
   <string name="context_meter_tool_definitions_count">工具定义（%1$d 个）</string>
   <string name="setting_provider_page_model_price">自定义价格（每百万 token）</string>
   <string name="setting_provider_page_model_price_hint">留空或 0 表示没设价格。美元按 1 USD = 7.3 CNY 折算。</string>

@@ -535,25 +535,24 @@ class ChatService(
         val assistant = turn.assistant
         val messages = conversation.currentMessages
 
-        // 系统提示词：助手 / 会话级 + 记忆 + Plan 模式规程
+        // 系统提示词：只算用户设的（助手级 / 会话级覆盖），没设就是 0
         val effectiveSystemPrompt =
             if (assistant.allowConversationSystemPrompt && !turn.conversationSystemPrompt.isNullOrBlank()) {
                 turn.conversationSystemPrompt
             } else {
                 assistant.systemPrompt
             }
-        var baseSystemPromptTokens = estimateTokens(effectiveSystemPrompt)
-        if (assistant.enableMemory) {
-            baseSystemPromptTokens += estimateTokens(buildMemoryPrompt(turn.memories))
-        }
-        val planMode = CollaborationMode.fromSerialName(assistant.collaborationMode)
-        if (planMode.isPlan && !assistant.pureMode) {
-            baseSystemPromptTokens += estimateTokens(loadPlanModePrompt(context))
+        val systemPromptTokens = estimateTokens(effectiveSystemPrompt)
+        // 记忆：开了记忆就会把 buildMemoryPrompt 整段拼进 system prompt（没记忆也有骨架规则）
+        val memoryTokens = if (assistant.enableMemory) {
+            estimateTokens(buildMemoryPrompt(turn.memories))
+        } else {
+            0
         }
 
         var toolCount = 0
         var toolDefinitionTokens = 0
-        var promptTokens = 0
+        var toolPromptTokens = 0
         var skillsTokens = 0
         var mcpCount = 0
         var mcpTokens = 0
@@ -577,9 +576,12 @@ class ChatService(
             if (tool.name == "use_skill" || tool.name.startsWith("skill_")) {
                 skillsTokens += prompt
             } else {
-                promptTokens += prompt
+                toolPromptTokens += prompt
             }
         }
+
+        // 工作区提示词（workspace_* 工具说明 + AGENTS.md）：和发请求用同一个 transformer
+        toolPromptTokens += requestFactory.estimateWorkspacePromptTokens(turn, conversation)
 
         // 世界书 + 模式注入：和 PromptInjectionTransformer 同一套启用 / 触发判断
         val injections = collectInjections(
@@ -588,16 +590,22 @@ class ChatService(
             modeInjections = settings.modeInjections,
             lorebooks = settings.lorebooks,
         )
-        val rulesTokens = injections.sumOf { estimateTokens(it.content) }
+        var rulesTokens = injections.sumOf { estimateTokens(it.content) }
+        // Plan 模式规程（PLAN_MODE.md）也是按模式塞进 system prompt 的规则
+        val planMode = CollaborationMode.fromSerialName(assistant.collaborationMode)
+        if (planMode.isPlan && !assistant.pureMode) {
+            rulesTokens += estimateTokens(loadPlanModePrompt(context))
+        }
 
         ToolDefinitionEstimate(
             count = toolCount,
             definitionTokens = toolDefinitionTokens,
-            promptTokens = promptTokens,
-            baseSystemPromptTokens = baseSystemPromptTokens,
+            systemPromptTokens = systemPromptTokens,
+            toolPromptTokens = toolPromptTokens,
             skillsTokens = skillsTokens,
             mcpCount = mcpCount,
             mcpTokens = mcpTokens,
+            memoryTokens = memoryTokens,
             rulesTokens = rulesTokens,
         )
     }.getOrNull()

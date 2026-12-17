@@ -36,6 +36,7 @@ import me.rerere.rikkahub.data.ai.transformers.RegexOutputTransformer
 import me.rerere.rikkahub.data.ai.transformers.TemplateTransformer
 import me.rerere.rikkahub.data.ai.transformers.ThinkTagTransformer
 import me.rerere.rikkahub.data.ai.transformers.TimeReminderTransformer
+import me.rerere.rikkahub.data.ai.transformers.TransformerContext
 import me.rerere.rikkahub.data.ai.transformers.WorkspaceReminderTransformer
 import me.rerere.rikkahub.data.ai.transformers.onGenerationFinish
 import me.rerere.rikkahub.data.ai.transformers.transformThinkTags
@@ -50,6 +51,7 @@ import me.rerere.rikkahub.data.model.getAssistantOf
 import me.rerere.rikkahub.data.model.getChatModelOf
 import me.rerere.rikkahub.data.repository.MemoryRepository
 import me.rerere.rikkahub.data.repository.WorkspaceRepository
+import me.rerere.rikkahub.utils.estimateTokens
 import me.rerere.rikkahub.data.repository.memoryId
 import kotlin.time.Clock
 import kotlin.uuid.Uuid
@@ -91,6 +93,9 @@ class ChatRequestFactory(
     templateTransformer: TemplateTransformer,
     workspaceRepository: WorkspaceRepository,
 ) {
+    /** 和发请求共用同一个实例：远程环境那点缓存也能共享 */
+    private val workspaceReminder = WorkspaceReminderTransformer(workspaceRepository)
+
     private val inputTransformers: List<InputMessageTransformer> = listOf(
         TimeReminderTransformer,
         PromptInjectionTransformer,
@@ -98,7 +103,7 @@ class ChatRequestFactory(
         DocumentAsPromptTransformer,
         OcrTransformer,
         templateTransformer,
-        WorkspaceReminderTransformer(workspaceRepository),
+        workspaceReminder,
     )
 
     private val outputTransformers: List<OutputMessageTransformer> = listOf(
@@ -133,6 +138,29 @@ class ChatRequestFactory(
                 workspaceIdOverride = conversation.workspaceIdOverride?.toString(),
             ),
         )
+    }
+
+    /**
+     * 工作区提示词（workspace_* 工具说明 + AGENTS.md）的估算 token（上下文卡片用）。
+     *
+     * 用的是和发请求同一个 [workspaceReminder] transformer：没绑工作区 / 工作区没就绪 /
+     * 纯净模式都返回 0。
+     */
+    suspend fun estimateWorkspacePromptTokens(turn: ChatTurnContext, conversation: Conversation): Int {
+        val ctx = TransformerContext(
+            context = context,
+            model = turn.model,
+            assistant = turn.assistant,
+            settings = turn.settings,
+            workspaceCwd = conversation.workspaceCwd,
+        )
+        val transformed = runCatching {
+            workspaceReminder.transform(ctx, listOf(UIMessage.system("")))
+        }.getOrNull() ?: return 0
+        val text = transformed.joinToString("") { message ->
+            message.parts.filterIsInstance<UIMessagePart.Text>().joinToString("") { it.text }
+        }
+        return estimateTokens(text)
     }
 
     /**
