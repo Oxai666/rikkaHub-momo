@@ -1189,6 +1189,7 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="upload_file">上传文件</string>
   <string name="chat_input_placeholder_plan">描述你的任务，我会先给出计划</string>
   <string name="plan_steps_title">计划</string>
+  <string name="plan_card_streaming">生成中</string>
   <string name="plan_card_pending">待确认</string>
   <string name="plan_card_executed">已执行</string>
   <string name="plan_card_steps">%1$d 步</string>

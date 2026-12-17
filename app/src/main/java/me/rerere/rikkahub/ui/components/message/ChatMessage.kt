@@ -100,7 +100,6 @@ import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.context.LocalWorkspaceId
 import me.rerere.rikkahub.ui.theme.LocalChatFontFamily
 import me.rerere.rikkahub.ui.theme.rememberChatFontFamily
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ContentCopy
@@ -108,17 +107,17 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Outline
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.LayoutDirection
 import kotlinx.coroutines.delay
 import me.rerere.rikkahub.utils.writeClipboardText
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Brush
 import me.rerere.rikkahub.utils.JsonInstant
 import me.rerere.rikkahub.utils.openUrl
 import me.rerere.rikkahub.utils.urlDecode
@@ -466,9 +465,10 @@ private fun MessagePartsBlock(
                         } else {
                             null
                         }
-                        if (planText != null && planText.contains(ProposedPlanParser.OPEN_TAG)) {
+                        if (planText != null && ProposedPlanParser.hasPlanBlock(planText)) {
                             AssistantTextBlock(
                                 text = planText,
+                                streaming = streamingText,
                                 onClickCitation = handleClickCitation,
                                 onFillInput = onFillInput,
                                 modifier = Modifier.animateContentSize(),
@@ -747,67 +747,44 @@ private fun ChatMessageCitations(annotations: List<UIMessageAnnotation>) {
 /**
  * 助手正文：普通文本交给 MarkdownBlock；里面有 `<proposed_plan>` 块时，
  * 标签前面的话照常渲染，块本身渲染成一张方案卡。
+ *
+ * 流式生成中就把卡片渲染出来（`streaming = true`）：小节和步骤边生成边长，
+ * 不等闭标签到了才从一段文字突然变成卡片。
  */
 @Composable
 private fun AssistantTextBlock(
     text: String,
+    streaming: Boolean,
     onClickCitation: (String) -> Unit,
     onFillInput: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val parsed = remember(text) { ProposedPlanParser.parse(text) }
+    val parsed = remember(text, streaming) { ProposedPlanParser.parse(text, streaming = streaming) }
     if (parsed == null) {
         MarkdownBlock(content = text, onClickCitation = onClickCitation, modifier = modifier)
         return
     }
-    val before = remember(text) {
-        val idx = text.indexOf(ProposedPlanParser.OPEN_TAG)
-        if (idx < 0) "" else text.take(idx).trim()
-    }
+    val spans = remember(text) { ProposedPlanParser.splitText(text) }
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (before.isNotBlank()) {
-            MarkdownBlock(content = before, onClickCitation = onClickCitation)
+        if (spans.before.isNotBlank()) {
+            MarkdownBlock(content = spans.before, onClickCitation = onClickCitation)
         }
         ProposedPlanCard(plan = parsed, onClickCitation = onClickCitation, onFillInput = onFillInput)
-    }
-}
-
-/** 方案卡的折角大小 */
-private val PLAN_CARD_FOLD = 16.dp
-
-/** 右上角切掉一块的折角便签形状（其余三个角正常圆角） */
-private class FoldedCornerShape(
-    private val corner: Dp,
-    private val fold: Dp,
-) : Shape {
-    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
-        val c = with(density) { corner.toPx() }
-        val f = with(density) { fold.toPx() }
-        val w = size.width
-        val h = size.height
-        val path = Path().apply {
-            moveTo(0f, c)
-            quadraticTo(0f, 0f, c, 0f)
-            lineTo(w - f, 0f)
-            lineTo(w, f)
-            lineTo(w, h - c)
-            quadraticTo(w, h, w - c, h)
-            lineTo(c, h)
-            quadraticTo(0f, h, 0f, h - c)
-            close()
+        if (spans.after.isNotBlank()) {
+            MarkdownBlock(content = spans.after, onClickCitation = onClickCitation)
         }
-        return Outline.Generic(path)
     }
 }
 
 /**
- * `<proposed_plan>` 渲染成的方案卡：折角便签 + 编号步骤 + 待确认/已执行 + 执行/改一下/复制。
+ * `<proposed_plan>` 渲染成的方案卡：淡主色底 + 右上一点主色光晕（别让整块底色太平）。
  *
- * 「执行方案」「改一下」只把一句话填进输入框（不自动发送，免得误触直接发一轮请求）。
- * 状态是本地 rememberSaveable，刷新会话会回到「待确认」。
+ * 正文按块排：小节标题、编号步骤（大号等宽序号）、其它 Markdown 段落。
+ * 流式生成时先出卡片、内容边生成边长，状态写「生成中」、底部按钮先不出现；
+ * 闭标签到了才变成「待确认」并给出执行 / 改一下 / 复制。
  */
 @Composable
 private fun ProposedPlanCard(
@@ -817,9 +794,8 @@ private fun ProposedPlanCard(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val outline = MaterialTheme.colorScheme.outlineVariant
-    val foldColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
-    val shape = remember { FoldedCornerShape(corner = 16.dp, fold = PLAN_CARD_FOLD) }
+    val accent = MaterialTheme.colorScheme.primary
+    val shape = me.rerere.rikkahub.ui.theme.AppShapes.CardLarge
     val stepCount = remember(plan) {
         plan.blocks.sumOf { block -> if (block is ProposedPlanParser.Block.Steps) block.items.size else 0 }
     }
@@ -835,51 +811,56 @@ private fun ProposedPlanCard(
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = shape,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, outline),
+        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.30f),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .drawWithContent {
-                    drawContent()
-                    // 右上折角的小三角 + 折线
-                    val fold = PLAN_CARD_FOLD.toPx()
-                    drawPath(
-                        path = Path().apply {
-                            moveTo(size.width - fold, 0f)
-                            lineTo(size.width, fold)
-                            lineTo(size.width - fold, fold)
-                            close()
-                        },
-                        color = foldColor,
-                    )
-                    drawLine(
-                        color = outline,
-                        start = Offset(size.width - fold, 0f),
-                        end = Offset(size.width, fold),
-                        strokeWidth = 1.dp.toPx(),
+                .drawBehind {
+                    // 右上角一团主色光晕
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(accent.copy(alpha = 0.16f), Color.Transparent),
+                            center = Offset(size.width, 0f),
+                            radius = 220.dp.toPx(),
+                        ),
+                        radius = 220.dp.toPx(),
+                        center = Offset(size.width, 0f),
                     )
                 },
         ) {
-            // 头部：右边多留出折角宽度，状态 pill 别压到折角上
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 14.dp, top = 12.dp, end = 26.dp, bottom = 10.dp),
+                    .padding(start = 14.dp, top = 12.dp, end = 14.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                PlanBadge()
+                Icon(
+                    imageVector = me.rerere.rikkahub.ui.components.ui.icons.IconMap,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                    tint = accent,
+                )
                 Column(modifier = Modifier.weight(1f)) {
-                    if (!plan.title.isNullOrBlank()) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
                         Text(
-                            text = plan.title,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
+                            text = stringResource(R.string.plan_card_title),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = accent,
                         )
+                        if (!plan.title.isNullOrBlank()) {
+                            Text(
+                                text = plan.title,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                     if (stepCount > 0) {
                         Text(
@@ -889,138 +870,160 @@ private fun ProposedPlanCard(
                         )
                     }
                 }
-                PlanStatusPill(executed = executed)
+                PlanStatus(streaming = plan.streaming, executed = executed)
             }
-            HorizontalDivider(color = outline)
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                plan.blocks.forEach { block ->
-                    when (block) {
-                        is ProposedPlanParser.Block.Heading -> PlanSectionHeading(block.text)
-                        is ProposedPlanParser.Block.Steps -> PlanStepList(block.items, onClickCitation)
-                        is ProposedPlanParser.Block.Markdown -> MarkdownBlock(
-                            content = block.text,
-                            style = MaterialTheme.typography.bodyMedium,
-                            onClickCitation = onClickCitation,
+            if (plan.blocks.isNotEmpty()) {
+                HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = 14.dp),
+                    color = accent.copy(alpha = 0.15f),
+                )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    plan.blocks.forEach { block ->
+                        when (block) {
+                            is ProposedPlanParser.Block.Heading -> PlanSectionHeading(block.text)
+                            is ProposedPlanParser.Block.Steps -> PlanStepList(block.items, onClickCitation)
+                            is ProposedPlanParser.Block.Markdown -> MarkdownBlock(
+                                content = block.text,
+                                style = MaterialTheme.typography.bodyMedium,
+                                onClickCitation = onClickCitation,
+                            )
+                        }
+                    }
+                }
+            } else if (plan.streaming) {
+                // 还没吐字：先放两条骨架占位，别让卡片空着
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    PlanSkeletonLine(0.7f)
+                    PlanSkeletonLine(0.45f)
+                }
+            }
+            if (!plan.streaming) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 14.dp, end = 8.dp, top = 4.dp, bottom = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    PlanActionButton(
+                        text = stringResource(R.string.plan_card_execute),
+                        filled = true,
+                        enabled = !executed,
+                        onClick = {
+                            executed = true
+                            onFillInput(context.getString(R.string.plan_card_execute_prompt))
+                        },
+                    )
+                    PlanActionButton(
+                        text = stringResource(R.string.plan_card_adjust),
+                        filled = false,
+                        onClick = { onFillInput(context.getString(R.string.plan_card_adjust_prompt)) },
+                    )
+                    Spacer(Modifier.weight(1f))
+                    IconButton(
+                        onClick = {
+                            context.writeClipboardText(plan.markdown)
+                            copied = true
+                        },
+                        modifier = Modifier.size(32.dp),
+                    ) {
+                        Icon(
+                            imageVector = if (copied) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
+                            contentDescription = stringResource(R.string.plan_card_copy),
+                            modifier = Modifier.size(16.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
             }
-            HorizontalDivider(color = outline)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 14.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                PlanActionPill(
-                    text = stringResource(R.string.plan_card_execute),
-                    filled = true,
-                    enabled = !executed,
-                    onClick = {
-                        executed = true
-                        onFillInput(context.getString(R.string.plan_card_execute_prompt))
-                    },
-                )
-                PlanActionPill(
-                    text = stringResource(R.string.plan_card_adjust),
-                    filled = false,
-                    onClick = { onFillInput(context.getString(R.string.plan_card_adjust_prompt)) },
-                )
-                Spacer(Modifier.weight(1f))
-                IconButton(
-                    onClick = {
-                        context.writeClipboardText(plan.markdown)
-                        copied = true
-                    },
-                    modifier = Modifier.size(32.dp),
-                ) {
-                    Icon(
-                        imageVector = if (copied) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
-                        contentDescription = stringResource(R.string.plan_card_copy),
-                        modifier = Modifier.size(16.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
         }
     }
 }
 
 @Composable
-private fun PlanBadge() {
-    Surface(
-        shape = RoundedCornerShape(6.dp),
-        color = MaterialTheme.colorScheme.secondaryContainer,
-    ) {
+private fun PlanSkeletonLine(fraction: Float) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth(fraction)
+            .height(12.dp)
+            .clip(RoundedCornerShape(6.dp))
+            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+    )
+}
+
+@Composable
+private fun PlanStatus(streaming: Boolean, executed: Boolean) {
+    if (streaming) {
+        val transition = rememberInfiniteTransition(label = "plan_streaming")
+        val alpha by transition.animateFloat(
+            initialValue = 0.35f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(700),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "plan_streaming_alpha",
+        )
+        val color = MaterialTheme.colorScheme.tertiary
         Row(
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
-            Icon(
-                imageVector = me.rerere.rikkahub.ui.components.ui.icons.IconMap,
-                contentDescription = null,
-                modifier = Modifier.size(12.dp),
-                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+            Box(
+                modifier = Modifier
+                    .size(6.dp)
+                    .clip(CircleShape)
+                    .background(color.copy(alpha = alpha))
             )
             Text(
-                text = stringResource(R.string.plan_card_title),
+                text = stringResource(R.string.plan_card_streaming),
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                color = color.copy(alpha = alpha),
             )
         }
-    }
-}
-
-@Composable
-private fun PlanStatusPill(executed: Boolean) {
-    val container = if (executed) {
-        MaterialTheme.colorScheme.primaryContainer
     } else {
-        MaterialTheme.colorScheme.tertiaryContainer
-    }
-    val content = if (executed) {
-        MaterialTheme.colorScheme.onPrimaryContainer
-    } else {
-        MaterialTheme.colorScheme.onTertiaryContainer
-    }
-    Surface(
-        shape = RoundedCornerShape(50),
-        color = container,
-        contentColor = content,
-    ) {
-        Text(
-            text = stringResource(if (executed) R.string.plan_card_executed else R.string.plan_card_pending),
-            style = MaterialTheme.typography.labelSmall,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-        )
+        val color = if (executed) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(6.dp)
+                    .clip(CircleShape)
+                    .background(color)
+            )
+            Text(
+                text = stringResource(if (executed) R.string.plan_card_executed else R.string.plan_card_pending),
+                style = MaterialTheme.typography.labelSmall,
+                color = color,
+            )
+        }
     }
 }
 
 @Composable
 private fun PlanSectionHeading(text: String) {
-    Row(
-        modifier = Modifier.padding(top = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Box(
-            modifier = Modifier
-                .size(width = 3.dp, height = 12.dp)
-                .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(2.dp))
-        )
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(top = 4.dp),
+    )
 }
 
 @Composable
@@ -1028,44 +1031,22 @@ private fun PlanStepList(
     items: List<ProposedPlanParser.StepItem>,
     onClickCitation: (String) -> Unit,
 ) {
-    val outline = MaterialTheme.colorScheme.outlineVariant
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .drawBehind {
-                // 编号牌之间的虚线，把步骤串成一张清单
-                if (items.size > 1) {
-                    val x = 11.dp.toPx()
-                    drawLine(
-                        color = outline,
-                        start = Offset(x, 12.dp.toPx()),
-                        end = Offset(x, size.height - 12.dp.toPx()),
-                        strokeWidth = 1.dp.toPx(),
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 4.dp.toPx())),
-                    )
-                }
-            },
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         items.forEach { item ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(22.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(MaterialTheme.colorScheme.primaryContainer),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = item.number.toString().padStart(2, '0'),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        fontFamily = FontFamily.Monospace,
-                    )
-                }
+                Text(
+                    text = item.number.toString().padStart(2, '0'),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontFamily = FontFamily.Monospace,
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
+                    modifier = Modifier.width(22.dp),
+                )
                 MarkdownBlock(
                     content = item.text,
                     style = MaterialTheme.typography.bodyMedium,
@@ -1078,21 +1059,21 @@ private fun PlanStepList(
 }
 
 @Composable
-private fun PlanActionPill(
+private fun PlanActionButton(
     text: String,
     filled: Boolean,
     onClick: () -> Unit,
     enabled: Boolean = true,
 ) {
     val container = when {
-        !enabled -> MaterialTheme.colorScheme.surfaceContainerHigh
-        filled -> MaterialTheme.colorScheme.primary
-        else -> MaterialTheme.colorScheme.surfaceContainerHigh
+        filled && enabled -> MaterialTheme.colorScheme.primary
+        filled -> MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
+        else -> Color.Transparent
     }
     val content = when {
-        !enabled -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-        filled -> MaterialTheme.colorScheme.onPrimary
-        else -> MaterialTheme.colorScheme.onSurface
+        filled && enabled -> MaterialTheme.colorScheme.onPrimary
+        filled -> MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f)
+        else -> MaterialTheme.colorScheme.primary
     }
     Surface(
         onClick = onClick,

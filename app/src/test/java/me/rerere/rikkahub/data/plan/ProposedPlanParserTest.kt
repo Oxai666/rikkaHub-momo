@@ -1,6 +1,7 @@
 package me.rerere.rikkahub.data.plan
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -83,6 +84,49 @@ class ProposedPlanParserTest {
         assertNull(parsed.title)
         assertEquals("小节", (parsed.blocks[0] as ProposedPlanParser.Block.Heading).text)
         assertEquals(1, (parsed.blocks[1] as ProposedPlanParser.Block.Steps).items.size)
+    }
+
+    @Test
+    fun `流式生成中半截方案也能解析并标记 streaming`() {
+        val partial = listOf(
+            "前言\n",
+            ProposedPlanParser.OPEN_TAG,
+            "\n# 标题\n## 目标\n1. 改解析器\n2. 改卡",
+        ).joinToString("")
+        val parsed = ProposedPlanParser.parse(partial, streaming = true)!!
+        assertEquals("标题", parsed.title)
+        assertTrue(parsed.streaming)
+        assertEquals("目标", (parsed.blocks[0] as ProposedPlanParser.Block.Heading).text)
+        val steps = parsed.blocks[1] as ProposedPlanParser.Block.Steps
+        assertEquals(2, steps.items.size)
+        assertEquals("改卡", steps.items[1].text)
+    }
+
+    @Test
+    fun `开标签写了一半也有方案块`() {
+        assertTrue(ProposedPlanParser.hasPlanBlock("前面\n<proposed_pl"))
+        assertTrue(ProposedPlanParser.hasPlanBlock("前言\n<proposed_plan>"))
+        assertFalse(ProposedPlanParser.hasPlanBlock("普通回复里提到 proposed_plan 这个词"))
+        val spans = ProposedPlanParser.splitText("前面的话\n<proposed_pl")
+        assertEquals("前面的话", spans.before)
+        // 半截标签给空壳卡片
+        val shell = ProposedPlanParser.parse("前面的话\n<proposed_pl", streaming = true)!!
+        assertTrue(shell.streaming)
+        assertTrue(shell.blocks.isEmpty())
+    }
+
+    @Test
+    fun `流式时结尾半截闭标签不进正文`() {
+        val partial = "前言\n${ProposedPlanParser.OPEN_TAG}\n## 小节\n1. 一步\n</proposed"
+        val parsed = ProposedPlanParser.parse(partial, streaming = true)!!
+        assertTrue(parsed.streaming)
+        assertEquals(1, (parsed.blocks[1] as ProposedPlanParser.Block.Steps).items.size)
+        val complete = "${partial}_plan>"
+        val done = ProposedPlanParser.parse(complete, streaming = true)!!
+        assertFalse(done.streaming)
+        // 闭标签之后的正文要能拆出来
+        val spans = ProposedPlanParser.splitText("${complete}\n后面的话")
+        assertEquals("后面的话", spans.after)
     }
 
     @Test

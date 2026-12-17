@@ -21,6 +21,8 @@ object ProposedPlanParser {
         val markdown: String,
         /** 交给卡片排版用的块：小节标题 / 编号步骤 / 其余 Markdown 段落 */
         val blocks: List<Block> = emptyList(),
+        /** 闭标签还没到：流式生成中的半截方案 */
+        val streaming: Boolean = false,
     )
 
     /** 编号步骤里的一步 */
@@ -44,10 +46,72 @@ object ProposedPlanParser {
         data class Markdown(val text: String) : Block
     }
 
+    /** 方案块在正文里的前后位置（流式生成中时闭标签还没有 → [after] 为空） */
+    data class Spans(
+        val before: String,
+        val after: String,
+    )
+
+    /**
+     * 正文里是不是已经出现方案块（完整开标签，或者结尾正写到一半的 "<prop…"）。
+     * 流式生成时必须靠它提前把卡片渲染出来，不能等闭标签。
+     */
+    fun hasPlanBlock(text: String): Boolean =
+        text.contains(OPEN_TAG) || trailingPartialStart(text, OPEN_TAG) >= 0
+
+    /** 拆出方案块前面和后面的正文，两段都交给普通 Markdown 渲染 */
+    fun splitText(text: String): Spans {
+        val openIdx = text.indexOf(OPEN_TAG)
+        if (openIdx >= 0) {
+            val closeIdx = text.indexOf(CLOSE_TAG, openIdx + OPEN_TAG.length)
+            val before = text.take(openIdx).trim()
+            val after = if (closeIdx >= 0) {
+                text.substring(closeIdx + CLOSE_TAG.length).trim()
+            } else {
+                ""
+            }
+            return Spans(before, after)
+        }
+        val partial = trailingPartialStart(text, OPEN_TAG)
+        return if (partial >= 0) Spans(text.take(partial).trim(), "") else Spans(text.trim(), "")
+    }
+
     /**
      * 返回 null 表示这轮没有、或者有但格式不完整。
+     *
+     * [streaming] = true：流式生成中，闭标签还没到也先把已吐出来的部分解析出来，
+     * 卡片边生成边长；只有开标签写了一半（"<prop" 之类）时给一张空壳卡片。
      */
-    fun parse(text: String): Parsed? {
+    fun parse(text: String, streaming: Boolean = false): Parsed? =
+        if (streaming) parseStreaming(text) else parseComplete(text)
+
+    private fun parseStreaming(text: String): Parsed? {
+        val fullOpen = text.indexOf(OPEN_TAG)
+        if (fullOpen < 0) {
+            // 开标签还没写完，先出个空壳卡片，别让半截标签在正文里闪
+            return if (trailingPartialStart(text, OPEN_TAG) >= 0) {
+                Parsed(title = null, markdown = "", blocks = emptyList(), streaming = true)
+            } else {
+                null
+            }
+        }
+        if (!isOwnLine(text, fullOpen, OPEN_TAG.length)) return null
+        val bodyStart = fullOpen + OPEN_TAG.length
+        val closeIdx = text.indexOf(CLOSE_TAG, bodyStart)
+        val closed = closeIdx >= 0 && isOwnLine(text, closeIdx, CLOSE_TAG.length)
+        var body = if (closed) text.substring(bodyStart, closeIdx) else text.substring(bodyStart)
+        if (!closed) {
+            // 结尾正在输入的闭标签前缀也不该进正文
+            val partial = trailingPartialStart(body, CLOSE_TAG)
+            if (partial >= 0) body = body.substring(0, partial)
+        }
+        body = body.trim('\n', '\r', ' ')
+        if (body.isEmpty() && closed) return null
+        val title = extractTitle(body)
+        return Parsed(title = title, markdown = body, blocks = parseBlocks(body, title), streaming = !closed)
+    }
+
+    private fun parseComplete(text: String): Parsed? {
         val openCount = text.winCount(OPEN_TAG)
         val closeCount = text.winCount(CLOSE_TAG)
         // 每轮最多一个：出现两对就判废
@@ -64,14 +128,28 @@ object ProposedPlanParser {
         val body = text.substring(openIdx + OPEN_TAG.length, closeIdx).trim('\n', '\r', ' ')
         if (body.isBlank()) return null
 
-        val title = body.lineSequence()
-            .map { it.trim() }
-            .firstOrNull { it.startsWith("# ") }
-            ?.removePrefix("# ")
-            ?.trim()
-            ?.ifBlank { null }
-
+        val title = extractTitle(body)
         return Parsed(title = title, markdown = body, blocks = parseBlocks(body, title))
+    }
+
+    private fun extractTitle(body: String): String? = body.lineSequence()
+        .map { it.trim() }
+        .firstOrNull { it.startsWith("# ") }
+        ?.removePrefix("# ")
+        ?.trim()
+        ?.ifBlank { null }
+
+    /** 结尾正在输入的标签前缀（"<prop" 之类）的起始下标；前面必须是行首，没有就 -1 */
+    private fun trailingPartialStart(text: String, tag: String): Int {
+        for (len in minOf(tag.length - 1, text.length) downTo 1) {
+            if (text.endsWith(tag.substring(0, len))) {
+                val start = text.length - len
+                var i = start - 1
+                while (i >= 0 && (text[i] == ' ' || text[i] == '\t' || text[i] == '\r')) i--
+                if (i < 0 || text[i] == '\n') return start
+            }
+        }
+        return -1
     }
 
     /** 把方案正文切成排版块。代码块里面原样保留，不把 `1. xxx` 当成步骤。 */
