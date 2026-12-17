@@ -465,3 +465,4 @@ Termux 打包用于本地快速验证；正式发布仍走 GitHub Actions。
 | CI 单测 | 563 条（`ci.yml`，spotless 拦门） |
 | 官方 3.4.0 同步状态 | P0/P1 已同步；P2（IM 模式、用量 Sheet、无障碍等）未合 |
 | Kotlin 代码行 | 232,660 |
+| applicationId | `me.rikkahub.momo`（debug 为 `.debug`；源码包名 namespace 仍 `me.rerere.rikkahub`） |

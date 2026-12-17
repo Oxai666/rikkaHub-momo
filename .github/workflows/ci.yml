@@ -68,7 +68,7 @@ jobs:
       - name: Provide placeholder google-services.json
         run: |
           mkdir -p app
-          printf '%s' '{"project_info":{"project_number":"0","project_id":"bdcc-debug","storage_bucket":"bdcc-debug.appspot.com"},"client":[{"client_info":{"mobilesdk_app_id":"1:0:android:0000000000000000","android_client_info":{"package_name":"me.rerere.rikkahub"}},"oauth_client":[],"api_key":[{"current_key":"AIzaSyAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"}],"services":{"appinvite_service":{"other_platform_oauth_client":[]}}},{"client_info":{"mobilesdk_app_id":"1:0:android:1111111111111111","android_client_info":{"package_name":"me.rerere.rikkahub.debug"}},"oauth_client":[],"api_key":[{"current_key":"AIzaSyBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"}],"services":{"appinvite_service":{"other_platform_oauth_client":[]}}}]}' > app/google-services.json
+          printf '%s' '{"project_info":{"project_number":"0","project_id":"bdcc-debug","storage_bucket":"bdcc-debug.appspot.com"},"client":[{"client_info":{"mobilesdk_app_id":"1:0:android:0000000000000000","android_client_info":{"package_name":"me.rikkahub.momo"}},"oauth_client":[],"api_key":[{"current_key":"AIzaSyAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"}],"services":{"appinvite_service":{"other_platform_oauth_client":[]}}},{"client_info":{"mobilesdk_app_id":"1:0:android:1111111111111111","android_client_info":{"package_name":"me.rikkahub.momo.debug"}},"oauth_client":[],"api_key":[{"current_key":"AIzaSyBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"}],"services":{"appinvite_service":{"other_platform_oauth_client":[]}}}]}' > app/google-services.json
           python3 -c "import json;json.load(open('app/google-services.json'));print('google-services.json ok')"
 
       - name: Unit tests

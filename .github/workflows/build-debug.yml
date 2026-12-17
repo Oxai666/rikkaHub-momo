@@ -70,7 +70,7 @@ jobs:
       # Firebase 插件要求 app/google-services.json 存在，否则
       # :app:processGithubDebugGoogleServices 直接失败。
       # debug 包用不到真实配置（推送/统计都不跑），给个结构合法的占位就行。
-      # 两个 package_name 都写：base 的 me.rerere.rikkahub，以及
+      # 两个 package_name 都写：base 的 me.rikkahub.momo，以及
       # debug buildType 加了 .debug 后缀的那个。
       #
       # 用单行 printf 而不是 heredoc：YAML 的 run: | 块会把内容整体缩进，
@@ -78,7 +78,7 @@ jobs:
       - name: Provide placeholder google-services.json
         run: |
           mkdir -p app
-          printf '%s' '{"project_info":{"project_number":"0","project_id":"bdcc-debug","storage_bucket":"bdcc-debug.appspot.com"},"client":[{"client_info":{"mobilesdk_app_id":"1:0:android:0000000000000000","android_client_info":{"package_name":"me.rerere.rikkahub"}},"oauth_client":[],"api_key":[{"current_key":"AIzaSyAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"}],"services":{"appinvite_service":{"other_platform_oauth_client":[]}}},{"client_info":{"mobilesdk_app_id":"1:0:android:1111111111111111","android_client_info":{"package_name":"me.rerere.rikkahub.debug"}},"oauth_client":[],"api_key":[{"current_key":"AIzaSyBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"}],"services":{"appinvite_service":{"other_platform_oauth_client":[]}}}]}' > app/google-services.json
+          printf '%s' '{"project_info":{"project_number":"0","project_id":"bdcc-debug","storage_bucket":"bdcc-debug.appspot.com"},"client":[{"client_info":{"mobilesdk_app_id":"1:0:android:0000000000000000","android_client_info":{"package_name":"me.rikkahub.momo"}},"oauth_client":[],"api_key":[{"current_key":"AIzaSyAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"}],"services":{"appinvite_service":{"other_platform_oauth_client":[]}}},{"client_info":{"mobilesdk_app_id":"1:0:android:1111111111111111","android_client_info":{"package_name":"me.rikkahub.momo.debug"}},"oauth_client":[],"api_key":[{"current_key":"AIzaSyBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"}],"services":{"appinvite_service":{"other_platform_oauth_client":[]}}}]}' > app/google-services.json
           python3 -c "import json;json.load(open('app/google-services.json'));print('google-services.json ok')"
 
       - name: Build release APK
