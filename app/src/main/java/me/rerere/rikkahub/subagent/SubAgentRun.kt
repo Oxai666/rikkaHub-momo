@@ -49,6 +49,12 @@ data class SubAgentRun(
     val resumeOf: String? = null,
     /** 这次派发带的 disallowedTools（续接时照抄上一次的） */
     val disallowedTools: List<String>? = null,
+    /**
+     * 前台跑着时被用户点了「转到后台」：结束时**不再**往父会话投结果回执
+     * （回执会多出一条 [Sub-agent …] 消息，还要再叫醒模型回一遍，用户嫌烦）。
+     * 结果仍然留在 registry 里，要看就用 subagent_list / subagent_get。
+     */
+    val suppressReceipt: Boolean = false,
 )
 
 @Serializable

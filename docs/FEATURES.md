@@ -453,6 +453,7 @@ Termux 打包用于本地快速验证；正式发布仍走 GitHub Actions。
 | 能力 | 说明 |
 |---|---|
 | 内置预设 | `explore`（只读探索）/ `plan`（只读规划）/ `coder`（工程+终端）：写死在代码里（`SubAgentPresets`），不进 Settings，不可删改（`BUILTIN_SUBAGENT_IMMUTABLE`）；设置页只读展示 + 「内置」标签 |
+| 预设提示词真正生效 | 之前子代理的 system prompt 存在 `conversation.customSystemPrompt`，但 `buildStep` 只在 `allowConversationSystemPrompt` 开启时才用会话级提示词 —— 父助手默认没开 → 预设提示词全被忽略，子代理只剩派发的那条消息。现在 `shouldUseConversationSystemPrompt()` 对 headless（子代理运行期）会话特判放行；同时子代理会话跳过 `WorkspaceReminderTransformer`（它按父助手工作区注入，会和子代理自己的工作区说明重复/冲突） |
 | 预设绑工作区 | 三个内置预设各自可绑一个工作区（设置页点卡片选），存 `sub_agent_preset_workspaces`；优先级：dispatch 的 `workspace` > profile 自己的 > 内置预设绑的 > 全局默认子代理工作区 > 父助手 |
 | 默认 agent | `subagent_dispatch` 不填 `agent` 时走 `explore`（原来是继承父助手的默认安全集） |
 | whenToUse | 每个 profile 带「何时用」，`subagent_dispatch` 的工具描述里列成 `- 名字: 描述（何时用：…）` |
@@ -460,7 +461,7 @@ Termux 打包用于本地快速验证；正式发布仍走 GitHub Actions。
 | 子代理网络 | 白名单点名 `web_fetch`/`web_extract` 时，不再因为父助手没开「网页抓取」就装不出工具（`ChatToolFactory` 按会话白名单补装；`enableWebFetchTools` 全局总开关仍然尊重）；`search_web`/`scrape_web` 属于硬黑名单，子代理拿不到 |
 | `workspace_list_files` | 新增的只读列目录工具（rootfs 内绝对路径，省略 `path` 列工作区目录）：只读子代理没有设备侧 `list_files`（要父助手开「文件」工具才有），以前只能猜路径读 `workspace_read_file`；`explore/plan/coder` 都带它 |
 | resume 续接 | `subagent_dispatch(resume=<run id>, task=…)`：沿用上一次的模型 / 工具范围 / 提示词 / 黑名单，在**同一个子代理会话**里追加消息接着聊；`resume` 与 `agent` / `tools` / `model_id` 互斥；不存在 → `subagent_not_found`，还在跑 → `subagent_already_running`，没有会话 → `subagent_not_resumable`；新 run 记 `resume_of` 与 `child_conversation_id` |
-| 转到后台 | 前台派发时 `subagent_dispatch` 工具卡上出现「转到后台」：打断等待（不是杀掉子代理）、run 标 `run_in_background`，主对话立即继续；子代理跑完由 `postRunResultToParent` 把结果送回父会话 |
+| 转到后台 | 前台派发时 `subagent_dispatch` 工具卡上出现「转到后台」：打断等待（不是杀掉子代理）、run 标 `run_in_background`，主对话立即继续；**转过去的 run 结束时不发回执**（`suppressReceipt`，免得会话里多一条 `[Sub-agent …]` 消息还要再叫醒模型回一遍），结果留在 registry 里用 `subagent_list/get` 查 |
 | 硬黑名单 | `subagent_dispatch`、`phone_use`、`virtual_screen`、`app_enable/disable/force_stop/uninstall`、`appops_set`、`settings_put`、`skill_create/update/delete` — 对 `["*"]` 继承全量同样生效（装配工具表时按会话 id 再减一次） |
 | disallowedTools | profile 字段 + `subagent_dispatch(disallowed_tools=[…])`：只做减法，跟硬黑名单一起减 |
 | 保持原样 | 超时 300–1800s、`max_trips` 12–30、每助手并发 1–8 + 全局 30、dispatch 审批、工作区隔离与互踩标记、elevated 标记、tokens 记账、registry LRU 50 |

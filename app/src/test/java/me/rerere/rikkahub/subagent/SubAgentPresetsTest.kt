@@ -211,6 +211,8 @@ class SubAgentPresetsTest {
 
         assertTrue(registry.moveToBackground("r1"))
         assertEquals(true, registry.get("r1")?.runInBackground)
+        // 转后台的 run 不再往父会话投回执
+        assertEquals(true, registry.get("r1")?.suppressReceipt)
         // 已经在后台了，再点一次不该算成功
         assertFalse(registry.moveToBackground("r1"))
         // 不存在的 id

@@ -893,6 +893,8 @@ class SubAgentEngine(
      */
     private suspend fun postRunResultToParent(parentChatId: String?, run: SubAgentRun?) {
         if (parentChatId == null || run == null) return
+        // 用户手动从「转到后台」挪过去的 run：不要回执（多一条消息还要再叫醒模型，纯噪音）
+        if (run.suppressReceipt) return
         // 设置在本函数内自行读取：`settings` 是 executeRun/其它私有函数的局部变量，不在此作用域；
         // 而 settingsStore 是类属性，取一次即可（也省掉给私有函数穿参数）。
         val settings = settingsStore.settingsFlow.first()

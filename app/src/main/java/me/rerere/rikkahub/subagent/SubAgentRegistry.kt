@@ -58,7 +58,8 @@ class SubAgentRegistry {
         val run = get(id) ?: return false
         if (run.status != SubAgentStatus.RUNNING && run.status != SubAgentStatus.PENDING) return false
         if (run.runInBackground) return false
-        update(id) { it.copy(runInBackground = true) }
+        // 转后台的 run 结束时不发回执（见 SubAgentRun.suppressReceipt）
+        update(id) { it.copy(runInBackground = true, suppressReceipt = true) }
         detachSignals.remove(id)?.complete(Unit)
         return true
     }

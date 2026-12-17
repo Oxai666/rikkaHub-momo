@@ -537,8 +537,13 @@ class ChatService(
 
         // 系统提示词：只算用户设的（助手级 / 会话级覆盖），没设就是 0
         val effectiveSystemPrompt =
-            if (assistant.allowConversationSystemPrompt && !turn.conversationSystemPrompt.isNullOrBlank()) {
-                turn.conversationSystemPrompt
+            if (me.rerere.rikkahub.data.ai.shouldUseConversationSystemPrompt(
+                    conversationId,
+                    assistant,
+                    turn.conversationSystemPrompt,
+                )
+            ) {
+                turn.conversationSystemPrompt!!
             } else {
                 assistant.systemPrompt
             }

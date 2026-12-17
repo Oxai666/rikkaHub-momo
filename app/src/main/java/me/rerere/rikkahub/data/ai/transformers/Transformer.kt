@@ -14,6 +14,12 @@ class TransformerContext(
     val settings: Settings,
     val processingStatus: MutableStateFlow<String?> = MutableStateFlow(null),
     val workspaceCwd: String? = null,
+    /**
+     * 这条会话是子代理在跑的（headless）：子代理自己的 system prompt 里已经带了
+     * 它那个工作区的说明，不要再让 [WorkspaceReminderTransformer] 按父助手的工作区
+     * 再插一段（会重复，还可能是错的工作区）。
+     */
+    val subAgentRun: Boolean = false,
 )
 
 interface MessageTransformer {
@@ -66,6 +72,7 @@ suspend fun List<UIMessage>.transforms(
     settings: Settings,
     processingStatus: MutableStateFlow<String?> = MutableStateFlow(null),
     workspaceCwd: String? = null,
+    subAgentRun: Boolean = false,
 ): List<UIMessage> {
     val ctx = TransformerContext(
         context = context,
@@ -74,6 +81,7 @@ suspend fun List<UIMessage>.transforms(
         settings = settings,
         processingStatus = processingStatus,
         workspaceCwd = workspaceCwd,
+        subAgentRun = subAgentRun,
     )
     return transformers.fold(this) { acc, transformer ->
         transformer.transform(ctx, acc)

@@ -59,6 +59,24 @@ import kotlin.uuid.Uuid
 private const val TAG = "ChatRequestFactory"
 
 /** Plan 模式的规划规程，随 APK 打包在 assets/prompts/PLAN_MODE.md。 */
+/**
+ * 会话级 system prompt 是否生效。
+ *
+ * 平时只有助手开了「独立对话系统提示」才允许覆盖；子代理会话是例外——
+ * `explore / plan / coder` 预设的 system prompt 就存在 `conversation.customSystemPrompt` 里，
+ * 而父助手一般没开那个开关。不特判的话子代理根本拿不到自己的提示词，只剩派发时那条用户消息。
+ * 运行期间子代理会话被标成 headless（[HeadlessConversations]），靠它识别。
+ */
+internal fun shouldUseConversationSystemPrompt(
+    conversationId: Uuid,
+    assistant: Assistant,
+    conversationSystemPrompt: String?,
+): Boolean {
+    if (conversationSystemPrompt.isNullOrBlank()) return false
+    if (assistant.allowConversationSystemPrompt) return true
+    return me.rerere.rikkahub.data.ai.tools.HeadlessConversations.shouldAutoApprove(conversationId)
+}
+
 internal fun loadPlanModePrompt(context: android.content.Context): String = runCatching {
     context.assets.open("prompts/PLAN_MODE.md")
         .bufferedReader(Charsets.UTF_8)
@@ -270,8 +288,8 @@ class ChatRequestFactory(
         val requestMessages = buildList {
             val system = buildString {
                 val effectiveSystemPrompt =
-                    if (assistant.allowConversationSystemPrompt && !turn.conversationSystemPrompt.isNullOrBlank()) {
-                        turn.conversationSystemPrompt
+                    if (shouldUseConversationSystemPrompt(turn.conversationId, assistant, turn.conversationSystemPrompt)) {
+                        turn.conversationSystemPrompt!!
                     } else {
                         assistant.systemPrompt
                     }
@@ -314,6 +332,7 @@ class ChatRequestFactory(
             settings = turn.settings,
             processingStatus = processingStatus,
             workspaceCwd = turn.workspaceCwd,
+            subAgentRun = me.rerere.rikkahub.data.ai.tools.HeadlessConversations.shouldAutoApprove(turn.conversationId),
         ).expandNotices()
         val params = TextGenerationParams(
             model = turn.model,
