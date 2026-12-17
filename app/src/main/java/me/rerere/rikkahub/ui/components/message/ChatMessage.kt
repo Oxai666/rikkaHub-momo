@@ -105,18 +105,11 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.text.font.FontFamily
 import kotlinx.coroutines.delay
 import me.rerere.rikkahub.utils.writeClipboardText
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.Brush
 import me.rerere.rikkahub.utils.JsonInstant
 import me.rerere.rikkahub.utils.openUrl
@@ -799,7 +792,6 @@ private fun ProposedPlanCard(
     val stepCount = remember(plan) {
         plan.blocks.sumOf { block -> if (block is ProposedPlanParser.Block.Steps) block.items.size else 0 }
     }
-    var executed by rememberSaveable(plan.markdown.hashCode()) { mutableStateOf(false) }
     var copied by remember { mutableStateOf(false) }
     LaunchedEffect(copied) {
         if (copied) {
@@ -870,7 +862,6 @@ private fun ProposedPlanCard(
                         )
                     }
                 }
-                PlanStatus(streaming = plan.streaming, executed = executed)
             }
             if (plan.blocks.isNotEmpty()) {
                 HorizontalDivider(
@@ -918,11 +909,7 @@ private fun ProposedPlanCard(
                     PlanActionButton(
                         text = stringResource(R.string.plan_card_execute),
                         filled = true,
-                        enabled = !executed,
-                        onClick = {
-                            executed = true
-                            onFillInput(context.getString(R.string.plan_card_execute_prompt))
-                        },
+                        onClick = { onFillInput(context.getString(R.string.plan_card_execute_prompt)) },
                     )
                     PlanActionButton(
                         text = stringResource(R.string.plan_card_adjust),
@@ -959,61 +946,6 @@ private fun PlanSkeletonLine(fraction: Float) {
             .clip(RoundedCornerShape(6.dp))
             .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
     )
-}
-
-@Composable
-private fun PlanStatus(streaming: Boolean, executed: Boolean) {
-    if (streaming) {
-        val transition = rememberInfiniteTransition(label = "plan_streaming")
-        val alpha by transition.animateFloat(
-            initialValue = 0.35f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(700),
-                repeatMode = RepeatMode.Reverse,
-            ),
-            label = "plan_streaming_alpha",
-        )
-        val color = MaterialTheme.colorScheme.tertiary
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(6.dp)
-                    .clip(CircleShape)
-                    .background(color.copy(alpha = alpha))
-            )
-            Text(
-                text = stringResource(R.string.plan_card_streaming),
-                style = MaterialTheme.typography.labelSmall,
-                color = color.copy(alpha = alpha),
-            )
-        }
-    } else {
-        val color = if (executed) {
-            MaterialTheme.colorScheme.primary
-        } else {
-            MaterialTheme.colorScheme.onSurfaceVariant
-        }
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(6.dp)
-                    .clip(CircleShape)
-                    .background(color)
-            )
-            Text(
-                text = stringResource(if (executed) R.string.plan_card_executed else R.string.plan_card_pending),
-                style = MaterialTheme.typography.labelSmall,
-                color = color,
-            )
-        }
-    }
 }
 
 @Composable
@@ -1063,21 +995,11 @@ private fun PlanActionButton(
     text: String,
     filled: Boolean,
     onClick: () -> Unit,
-    enabled: Boolean = true,
 ) {
-    val container = when {
-        filled && enabled -> MaterialTheme.colorScheme.primary
-        filled -> MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
-        else -> Color.Transparent
-    }
-    val content = when {
-        filled && enabled -> MaterialTheme.colorScheme.onPrimary
-        filled -> MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f)
-        else -> MaterialTheme.colorScheme.primary
-    }
+    val container = if (filled) MaterialTheme.colorScheme.primary else Color.Transparent
+    val content = if (filled) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary
     Surface(
         onClick = onClick,
-        enabled = enabled,
         shape = RoundedCornerShape(50),
         color = container,
         contentColor = content,
