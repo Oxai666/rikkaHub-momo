@@ -18,9 +18,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowDownward
-import androidx.compose.material.icons.rounded.ArrowUpward
-import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.RichTooltip
@@ -100,76 +97,69 @@ fun ChatMessageNerdLine(
     ) {
         ProvideTextStyle(MaterialTheme.typography.labelSmall.copy(color = color)) {
             CompositionLocalProvider(LocalContentColor provides color) {
+                // 紧凑一行（跟 Maple 一样）：步数 · 速度 · 上下文（含缓存命中），
+                // 输入/输出/总输入之类的大数字全部收进点开的详情里
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
                         .clickable { scope.launch { tooltipState.show() } }
                         .padding(horizontal = 4.dp, vertical = 2.dp),
                 ) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                    if (stats.steps > 1) {
+                        StatsItem(
+                            icon = {
+                                Icon(
+                                    imageVector = HugeIcons.Repeat,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(12.dp),
+                                )
+                            },
+                        ) {
+                            Text(stringResource(R.string.chat_message_usage_steps, stats.steps))
+                        }
+                    }
+                    stats.tps?.let { tps ->
+                        StatsItem(
+                            icon = {
+                                Icon(
+                                    imageVector = HugeIcons.Zap,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(12.dp),
+                                )
+                            },
+                        ) {
+                            Text(String.format("%.1f tok/s", tps))
+                        }
+                    }
+                    StatsItem(
+                        icon = {
+                            Icon(
+                                imageVector = HugeIcons.Layers01,
+                                contentDescription = null,
+                                modifier = Modifier.size(12.dp),
+                            )
+                        },
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.ArrowUpward,
-                            contentDescription = null,
-                            modifier = Modifier.size(14.dp),
-                        )
                         Text(
-                            text = buildString {
+                            buildString {
                                 append(
                                     stringResource(
-                                        R.string.tokens_format,
-                                        (lastUsage.promptTokens + lastUsage.completionTokens).formatNumber(),
+                                        R.string.chat_message_usage_context_short,
+                                        stats.contextTokens.formatNumber(),
                                     )
                                 )
                                 if (lastUsage.cachedTokens > 0) {
                                     append(
                                         stringResource(
-                                            R.string.tokens_cached_suffix,
+                                            R.string.chat_message_usage_cached_short,
                                             lastUsage.cachedTokens.formatNumber(),
                                         )
                                     )
                                 }
                             }
                         )
-                    }
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.ArrowDownward,
-                            contentDescription = null,
-                            modifier = Modifier.size(14.dp),
-                        )
-                        Text(
-                            text = stringResource(
-                                R.string.tokens_format,
-                                lastUsage.completionTokens.formatNumber(),
-                            )
-                        )
-                    }
-                    stats.tps?.let { tps ->
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(2.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Bolt,
-                                contentDescription = null,
-                                modifier = Modifier.size(14.dp),
-                            )
-                            Text(
-                                text = if (tps < 1000) {
-                                    String.format("%.0f tok/s", tps)
-                                } else {
-                                    String.format("%.1f tok/s", tps)
-                                }
-                            )
-                        }
                     }
                 }
             }
