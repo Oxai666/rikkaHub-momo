@@ -77,6 +77,9 @@ object SubAgentDefaults {
     const val MIN_PER_ASSISTANT_CAP = 1
     const val MAX_PER_ASSISTANT_CAP = 8
     const val REGISTRY_LRU_CAP = 50
+
+    /** 子代理会话自动归到这个文件夹（每个助手一份，没有就自动建），主聊天的「聊天」列表就不会被塞满 */
+    const val CONVERSATION_FOLDER_NAME = "子代理"
     const val MAX_RESUME_ID_LENGTH = 64
 
     /**

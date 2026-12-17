@@ -1746,7 +1746,7 @@
   <string name="setting_page_browser_desc">AI-driven web browser: per-tool switches, SEARCH engines and entry.</string>
 <string name="browser_entry_desc">In-app browser the AI can drive</string>
   <string name="assistant_page_local_tools_browser_title">Browser</string>
-  <string name="assistant_page_local_tools_browser_desc">AI-driven web browser. 17 individually-togglable tools.</string>
+  <string name="assistant_page_local_tools_browser_desc">AI-driven web browser. %1$d individually-togglable tools.</string>
     <string name="tool_name_files">File manager</string>
   <string name="assistant_page_local_tools_files_title">File manager</string>
   <string name="assistant_page_local_tools_files_desc">List, read, write, copy, move, delete and search device files (including SAF content:// paths)</string>
@@ -1757,7 +1757,7 @@
   <string name="assistant_page_local_tools_web_fetch_title">Web fetch</string>
 <string name="assistant_page_local_tools_web_fetch_desc">Let the model fetch pages directly with web_fetch / web_extract. Also needs the global switch under Settings - Search - Web fetch. Turn this off for a pure chat assistant with zero tools.</string>
 <string name="assistant_page_local_tools_history_search_desc">Look back into pre-compaction transcripts by keyword. The model asks which archive to search (archive 1 / 2 / ...) before reading.</string>
-<string name="assistant_page_local_tools_sub_agents_desc">Let the assistant dispatch focused sub-tasks (research, multi-step work) as independent LLM runs in the background. Each run is approval-gated, capped (default 3 concurrent per assistant, 16 global), and HARDLINE still applies inside.</string>
+<string name="assistant_page_local_tools_sub_agents_desc">Let the assistant dispatch focused sub-tasks (research, multi-step work) as independent LLM runs (foreground by default; pass run_in_background to detach). Each run is approval-gated, capped (default 3 concurrent per assistant, configurable 1-8; 30 global), and HARDLINE still applies inside.</string>
 <string name="setting_page_sub_agents">Sub-agent profiles</string>
 <string name="setting_page_sub_agents_desc">Named model + system prompt presets subagent_dispatch can dispatch to by name.</string>
 <string name="setting_sub_agents_page_title">Sub-agent profiles</string>

@@ -277,6 +277,11 @@ class SubAgentEngine(
         org.koin.java.KoinJavaComponent.getKoin().get<WorkspaceRepository>()
     }
 
+    /** 子代理会话要归到「子代理」文件夹，取/建文件夹用；同样惰性取，不动构造函数 */
+    private val folderRepository: me.rerere.rikkahub.data.repository.FolderRepository by lazy {
+        org.koin.java.KoinJavaComponent.getKoin().get<me.rerere.rikkahub.data.repository.FolderRepository>()
+    }
+
     /**
      * Phase 24 — maps a sub-agent run id to its `agent_runs` ledger row id. Populated when
      * the run is dispatched, consulted by [executeRun] / [markTerminal] when transitioning
@@ -724,12 +729,22 @@ class SubAgentEngine(
                         disallowedTools = targets.deniedTools.toList(),
                     )
                 }
+                // 子代理会话自动放进「子代理」文件夹（没有就建一个），
+                // 不然每次派发都在主聊天的「聊天」列表里多一条子代理对话，把主聊天挤没了
+                val subAgentFolderId = runCatching {
+                    folderRepository.findOrCreateByName(
+                        parentAsstUuid,
+                        SubAgentDefaults.CONVERSATION_FOLDER_NAME,
+                    ).id
+                }.onFailure { AppLog.w(TAG, "子代理文件夹创建失败，会话不进文件夹", it) }
+                    .getOrNull()
                 val conv = Conversation.ofId(
                     id = Uuid.random(),
                     assistantId = parentAsstUuid,
                     newConversation = true,
                 ).copy(
                     title = "[Sub-agent] ${request.label?.take(40) ?: request.task.take(40)}",
+                    folderId = subAgentFolderId,
                     chatModelId = targets.chatModelId,
                     workspaceIdOverride = targets.workspaceId?.let { raw ->
                         runCatching { Uuid.parse(raw) }.getOrNull()

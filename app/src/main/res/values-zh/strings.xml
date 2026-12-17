@@ -1774,7 +1774,7 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="setting_page_browser_desc">AI 驱动的网页浏览器：子工具开关、搜索引擎和入口。</string>
 <string name="browser_entry_desc">AI 可以驱动的内嵌浏览器</string>
   <string name="assistant_page_local_tools_browser_title">浏览器</string>
-  <string name="assistant_page_local_tools_browser_desc">AI 驱动的网页浏览器。17 个可单独开关的工具。</string>
+  <string name="assistant_page_local_tools_browser_desc">AI 驱动的网页浏览器。%1$d 个可单独开关的工具。</string>
     <string name="tool_name_files">文件管理器</string>
   <string name="assistant_page_local_tools_files_title">文件管理器</string>
   <string name="assistant_page_local_tools_files_desc">列出、读取、写入、复制、移动、删除、检索设备文件（支持 SAF 的 content:// 路径）</string>
@@ -1785,7 +1785,7 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="assistant_page_local_tools_web_fetch_title">网页抓取</string>
 <string name="assistant_page_local_tools_web_fetch_desc">允许模型用 web_fetch / web_extract 直接抓网页。还需要在「设置 → 搜索 → 网页抓取」里打开全局开关。想要一个零工具的纯聊天助手，就把这里关掉。</string>
 <string name="assistant_page_local_tools_history_search_desc">压缩对话之后，按关键词回查压缩前的完整记录。模型会先问你检索哪一份（压缩会话1 / 2 / …）。</string>
-<string name="assistant_page_local_tools_sub_agents_desc">让助手将专注的子任务（研究、多步骤工作）作为独立的大模型运行派发到后台。每次运行都需授权、有上限（每个助手默认并发 3 个，全局 16 个），且内部仍然适用 HARDLINE。</string>
+<string name="assistant_page_local_tools_sub_agents_desc">让助手将专注的子任务（研究、多步骤工作）作为独立的大模型运行派发出去（默认前台等结果，可用 run_in_background 放后台）。每次运行都需授权、有上限（每个助手默认并发 3 个，可配 1–8；全局 30 个），且内部仍然适用 HARDLINE。</string>
 <string name="assistant_page_local_tools_sub_agents_title">子智能体</string>
 <string name="setting_page_sub_agents">子代理配置</string>
 <string name="setting_page_sub_agents_desc">命名模型 + 系统提示词预设，subagent_dispatch 可按名称派发。</string>

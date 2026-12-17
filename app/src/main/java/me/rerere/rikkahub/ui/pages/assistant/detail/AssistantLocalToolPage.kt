@@ -380,8 +380,16 @@ private fun AssistantLocalToolContent(
             toolItem(
                 option = LocalToolOption.Browser,
                 icon = HugeIcons.Internet,
-                title = R.string.assistant_page_local_tools_browser_title,
-                description = R.string.assistant_page_local_tools_browser_desc,
+                title = { Text(stringResource(R.string.assistant_page_local_tools_browser_title)) },
+                description = {
+                    // 个数跟 BrowserToolDefaults.ALL_TOOLS 走，别再手写 17 那种过期数字
+                    Text(
+                        stringResource(
+                            R.string.assistant_page_local_tools_browser_desc,
+                            me.rerere.rikkahub.browser.BrowserToolDefaults.ALL_TOOLS.size,
+                        )
+                    )
+                },
             )
             toolItem(
                 option = LocalToolOption.Files,

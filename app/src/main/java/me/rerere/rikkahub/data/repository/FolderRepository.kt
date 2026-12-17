@@ -1,6 +1,7 @@
 package me.rerere.rikkahub.data.repository
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import me.rerere.rikkahub.data.db.dao.ConversationDAO
 import me.rerere.rikkahub.data.db.dao.FolderDAO
@@ -20,6 +21,15 @@ class FolderRepository(
 
     suspend fun getFolderById(id: Uuid): Folder? {
         return folderDAO.getFolderById(id.toString())?.toFolder()
+    }
+
+    /** 按名字找这个助手的文件夹，没有就建一个（子代理会话自动归到「子代理」文件夹用） */
+    suspend fun findOrCreateByName(assistantId: Uuid, name: String): Folder {
+        val existing = folderDAO.getFoldersOfAssistant(assistantId.toString())
+            .first()
+            .map { it.toFolder() }
+            .firstOrNull { it.name == name }
+        return existing ?: createFolder(assistantId, name)
     }
 
     suspend fun createFolder(assistantId: Uuid, name: String): Folder {

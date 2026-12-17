@@ -53,7 +53,7 @@ import org.koin.androidx.compose.koinViewModel
  *     manual use like signing into a site before the AI takes over) + "Clear browsing
  *     data" (wipes WebView profile dir + cookies; does NOT clear per-tool toggles —
  *     those are user config, not browsing data).
- *  2. Tools enabled — 17 individually-togglable browser tools. Read tools default ON,
+ *  2. Tools enabled — individually-togglable browser tools (count = BrowserToolDefaults.ALL_TOOLS). Read tools default ON,
  *     write tools default OFF, loop-control ON. Per the spec, the per-tool granularity
  *     is intentional — the AI controlling a real browser is the highest-trust surface
  *     in the app, so the user must be able to grant only what they trust.
