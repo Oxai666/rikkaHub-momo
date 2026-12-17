@@ -206,7 +206,7 @@ mcp__<server>__<tool>
 | **思考档位显示原始 effort 值** | `[新增]` |
 | **RP 优化**（Markdown 标题 / 内联代码 / 引用的自定义颜色） | `[新增]` |
 | **Material 3 Expressive + FLIT 风格 UI** | `[新增]` |
-| **上下文占用卡片**（顶栏圆环 + 卡片：顶栏优先使用最近请求真实 usage，压缩检查点之后还没发新请求时按估算、不显示压缩前的旧 usage；工具定义 / 工具提示词改用 `ChatService.estimateContextTools` 走真实工具表逐条估算（名字+描述+参数 schema、`tool.systemPrompt` 字数），其它分类按每 4 字符 1 token 粗估；「对话」只算最后一个压缩检查点之后的消息，压缩前的旧消息不再计入；18dp 多色占比条按已用值缩放；显示缓存、最近请求、当前提供商与余额） | `[新增]` |
+| **上下文占用卡片**（顶栏圆环 + 卡片：顶栏优先使用最近请求真实 usage，压缩检查点之后还没发新请求时按估算、不显示压缩前的旧 usage；各分类由 `ChatService.estimateContextTools` 走真实装配算：工具定义=逐工具 name+描述+schema（MCP 的 mcp__* 单列并显示个数）、技能=`use_skill` 的 `<available_skills>`、系统提示词=助手/会话级+记忆提示+Plan 规程+非技能工具 systemPrompt、规则=模式注入+世界书直接用 `collectInjections` 按实际启用/触发算；「对话」只算最后一个压缩检查点之后的消息；18dp 多色占比条按已用值缩放；显示缓存、最近请求、当前提供商与余额） | `[新增]` |
 
 ### 工具提示词（`Tool.systemPrompt`，拼进系统提示词）
 

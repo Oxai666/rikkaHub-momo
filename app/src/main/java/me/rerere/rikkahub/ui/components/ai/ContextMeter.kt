@@ -62,6 +62,8 @@ data class ContextBreakdown(
     val rules: Int = 0,
     val skills: Int = 0,
     val mcp: Int = 0,
+    /** 估算的 MCP 工具个数，只用于 UI 说明 */
+    val mcpCount: Int = 0,
     val subAgents: Int = 0,
     val summary: Int = 0,
     val conversation: Int = 0,
@@ -121,10 +123,12 @@ fun buildContextUsage(
         append(assistant?.systemPrompt.orEmpty())
         append(conversation.customSystemPrompt.orEmpty())
     }
-    // 工具自带的 systemPrompt（技能列表、root_shell 那些「什么时候别用」）也算系统提示词
-    val systemTokens = estimateTokens(systemText) + (toolEstimate?.promptTokens ?: 0)
+    // 工具自带的 systemPrompt（root_shell 那些「什么时候别用」）也算系统提示词；
+    // 技能列表（use_skill 的 <available_skills>）单独算技能，不重复进系统提示词
+    var systemTokens = estimateTokens(systemText) + (toolEstimate?.promptTokens ?: 0)
 
-    val rulesText = buildString {
+    // 世界书 + 模式注入的粗估（只在拿不到真实估算时用；真实值见 toolEstimate.rulesTokens）
+    var rulesTokens = estimateTokens(buildString {
         assistant?.presetMessages?.forEach { message ->
             message.parts.filterIsInstance<UIMessagePart.Text>().forEach { append(it.text) }
         }
@@ -136,8 +140,7 @@ fun buildContextUsage(
             .flatMap { it.entries }
             .filter { it.enabled }
             .forEach { append(it.content) }
-    }
-    val rulesTokens = estimateTokens(rulesText)
+    })
 
     // 工具定义不能只按“4 个内置 + 本地开关数量 × 120”估算：
     // plan/goal、记忆、搜索、工作区、技能和 MCP 都是实际会进入请求的工具。
@@ -150,9 +153,11 @@ fun buildContextUsage(
         toolDefinitionTokens += count * tokensEach
     }
     if (toolEstimate != null) {
-        // 有真实工具表就用真实的：名字 + 描述 + 参数 schema 逐条估算，所有工具都算上
+        // 有真实估算就用真实的：工具定义、工具提示词、技能、MCP、系统提示词、世界书/模式注入
+        systemTokens = toolEstimate.baseSystemPromptTokens + toolEstimate.promptTokens
         toolCount = toolEstimate.count
         toolDefinitionTokens = toolEstimate.definitionTokens
+        rulesTokens = toolEstimate.rulesTokens
     } else if (!pureMode) {
         // update_plan + get_goal / create_goal / update_goal 常驻
         addToolDefinitions(4, 180)
@@ -177,10 +182,19 @@ fun buildContextUsage(
         addToolDefinitions(assistant?.mcpServers?.size ?: 0, 120)
         if (assistant?.enabledSkills?.isNotEmpty() == true) addToolDefinitions(1, 180)
     }
-    val mcpTokens = if (pureMode) 0 else (assistant?.mcpServers?.size ?: 0) * 80
-    val skillTokens = if (pureMode) 0 else
-        assistant?.enabledSkills.orEmpty().sumOf { it.length + 160 }
-    val subAgentTokens = if (!pureMode &&
+    val mcpTokens = when {
+        toolEstimate != null -> toolEstimate.mcpTokens
+        pureMode -> 0
+        else -> (assistant?.mcpServers?.size ?: 0) * 80
+    }
+    val skillTokens = when {
+        toolEstimate != null -> toolEstimate.skillsTokens
+        pureMode -> 0
+        else -> assistant?.enabledSkills.orEmpty().sumOf { it.length + 160 }
+    }
+    // 子智能体没有单独的那段系统提示词：子代理的预设/工具范围都在 subagent_dispatch 的
+    // 描述里，已经算进工具定义了；这里只在粗估模式保留旧算法
+    val subAgentTokens = if (toolEstimate == null && !pureMode &&
         assistant?.localTools?.contains(LocalToolOption.SubAgents) == true
     ) {
         estimateTokens(
@@ -237,6 +251,7 @@ fun buildContextUsage(
         rules = rulesTokens,
         skills = skillTokens,
         mcp = mcpTokens,
+        mcpCount = toolEstimate?.mcpCount ?: 0,
         subAgents = subAgentTokens,
         summary = summaryTokens,
         conversation = conversationTokens,
@@ -345,7 +360,15 @@ fun ContextUsageOverlay(
         ),
         Category(stringResource(R.string.context_meter_rules), usage.breakdown.rules, palette[2]),
         Category(stringResource(R.string.context_meter_skills), usage.breakdown.skills, palette[3]),
-        Category(stringResource(R.string.context_meter_mcp), usage.breakdown.mcp, palette[4]),
+        Category(
+            stringResource(
+                if (usage.breakdown.mcpCount > 0) R.string.context_meter_mcp_count
+                else R.string.context_meter_mcp,
+                usage.breakdown.mcpCount,
+            ),
+            usage.breakdown.mcp,
+            palette[4],
+        ),
         Category(stringResource(R.string.context_meter_subagents), usage.breakdown.subAgents, palette[5]),
         Category(stringResource(R.string.context_meter_summary), usage.breakdown.summary, palette[6]),
         Category(stringResource(R.string.context_meter_conversation), usage.breakdown.conversation, palette[7]),

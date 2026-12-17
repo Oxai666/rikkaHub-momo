@@ -42,6 +42,7 @@ import me.rerere.ai.ui.ToolApprovalState
 import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.ai.ui.isEmptyInputMessage
+import me.rerere.ai.ui.limitContext
 import me.rerere.common.android.Logging
 import me.rerere.rikkahub.AppScope
 import me.rerere.rikkahub.R
@@ -51,10 +52,13 @@ import me.rerere.rikkahub.data.ai.ConversationMetaGenerator
 import me.rerere.rikkahub.data.ai.MemoryConsolidationScheduler
 import me.rerere.rikkahub.data.ai.ToolDefinitionEstimate
 import me.rerere.rikkahub.data.ai.TranslationHandler
+import me.rerere.rikkahub.data.ai.loadPlanModePrompt
 import me.rerere.rikkahub.data.ai.mcp.McpManager
 import me.rerere.rikkahub.data.ai.prompts.buildCompressPrompt
+import me.rerere.rikkahub.data.ai.prompts.buildMemoryPrompt
 import me.rerere.rikkahub.data.ai.tools.InvalidMcpServerNamesException
 import me.rerere.rikkahub.data.ai.tools.shouldUseExternalWebSearch
+import me.rerere.rikkahub.data.ai.transformers.collectInjections
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.data.datastore.getCurrentAssistant
@@ -89,6 +93,7 @@ import me.rerere.rikkahub.data.model.withToolApproval
 import me.rerere.rikkahub.data.model.withTranslation
 import me.rerere.rikkahub.data.model.withoutConversationFields
 import me.rerere.rikkahub.data.model.withoutUnresumableToolCalls
+import me.rerere.rikkahub.data.plan.CollaborationMode
 import me.rerere.rikkahub.data.repository.ConversationRepository
 import me.rerere.rikkahub.data.repository.FolderRepository
 import me.rerere.rikkahub.utils.JsonInstant
@@ -513,35 +518,87 @@ class ChatService(
     }
 
     /**
-     * 估算这次请求实际会带上的工具定义 / 工具提示词占用（上下文卡片用）。
+     * 估算这次请求实际会占用的各块内容（上下文卡片用）。
      *
-     * 走和真发请求同一个装配入口 [ChatRequestFactory.createContext]，所以工具白名单、
-     * Plan 模式裁剪、子代理黑名单、MCP 工具都算在内，以后新增工具也不用再改估算表；
+     * 和真发请求走同一个装配入口（[ChatRequestFactory.createContext]）与同一套注入规则：
+     *  - 工具：name + description + 参数 schema，逐个工具算；MCP 工具（mcp__*）单列
+     *  - 工具 systemPrompt：`use_skill` 的 `<available_skills>` 算技能，其余算系统提示词
+     *  - 系统提示词：助手 / 会话级系统提示词 + 记忆提示 + Plan 模式规程
+     *  - 规则：模式注入 + 世界书，直接用 [collectInjections]（和 PromptInjectionTransformer 同一份
+     *    启用 / 触发判断，世界书按关键词触发结果算，没触发的不算）
      * 没模型 / 没有会话时返回 null，卡片退回原来的粗估。
      */
     suspend fun estimateContextTools(conversationId: Uuid): ToolDefinitionEstimate? = runCatching {
         val settings = settingsStore.awaitLoaded()
         val conversation = getConversation(conversationId) ?: return@runCatching null
         val turn = requestFactory.createContext(settings, conversation)
+        val assistant = turn.assistant
         val messages = conversation.currentMessages
-        var definitionTokens = 0
+
+        // 系统提示词：助手 / 会话级 + 记忆 + Plan 模式规程
+        val effectiveSystemPrompt =
+            if (assistant.allowConversationSystemPrompt && !turn.conversationSystemPrompt.isNullOrBlank()) {
+                turn.conversationSystemPrompt
+            } else {
+                assistant.systemPrompt
+            }
+        var baseSystemPromptTokens = estimateTokens(effectiveSystemPrompt)
+        if (assistant.enableMemory) {
+            baseSystemPromptTokens += estimateTokens(buildMemoryPrompt(turn.memories))
+        }
+        val planMode = CollaborationMode.fromSerialName(assistant.collaborationMode)
+        if (planMode.isPlan && !assistant.pureMode) {
+            baseSystemPromptTokens += estimateTokens(loadPlanModePrompt(context))
+        }
+
+        var toolCount = 0
+        var toolDefinitionTokens = 0
         var promptTokens = 0
+        var skillsTokens = 0
+        var mcpCount = 0
+        var mcpTokens = 0
         turn.tools.forEach { tool ->
-            definitionTokens += estimateTokens(tool.name)
-            definitionTokens += estimateTokens(tool.description)
+            var definition = estimateTokens(tool.name) + estimateTokens(tool.description)
             tool.parameters()?.let { schema ->
-                definitionTokens += estimateTokens(
+                definition += estimateTokens(
                     runCatching {
                         JsonInstant.encodeToString(InputSchema.serializer(), schema)
                     }.getOrDefault("")
                 )
             }
-            promptTokens += estimateTokens(tool.systemPrompt(turn.model, messages))
+            if (tool.name.startsWith("mcp__")) {
+                mcpCount++
+                mcpTokens += definition
+            } else {
+                toolCount++
+                toolDefinitionTokens += definition
+            }
+            val prompt = estimateTokens(tool.systemPrompt(turn.model, messages))
+            if (tool.name == "use_skill" || tool.name.startsWith("skill_")) {
+                skillsTokens += prompt
+            } else {
+                promptTokens += prompt
+            }
         }
+
+        // 世界书 + 模式注入：和 PromptInjectionTransformer 同一套启用 / 触发判断
+        val injections = collectInjections(
+            messages = messages.limitContext(assistant.contextMessageLimit),
+            assistant = assistant,
+            modeInjections = settings.modeInjections,
+            lorebooks = settings.lorebooks,
+        )
+        val rulesTokens = injections.sumOf { estimateTokens(it.content) }
+
         ToolDefinitionEstimate(
-            count = turn.tools.size,
-            definitionTokens = definitionTokens,
+            count = toolCount,
+            definitionTokens = toolDefinitionTokens,
             promptTokens = promptTokens,
+            baseSystemPromptTokens = baseSystemPromptTokens,
+            skillsTokens = skillsTokens,
+            mcpCount = mcpCount,
+            mcpTokens = mcpTokens,
+            rulesTokens = rulesTokens,
         )
     }.getOrNull()
 
