@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
@@ -868,21 +869,24 @@ private fun ProposedPlanCard(
                     modifier = Modifier.padding(horizontal = 14.dp),
                     color = accent.copy(alpha = 0.15f),
                 )
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    plan.blocks.forEach { block ->
-                        when (block) {
-                            is ProposedPlanParser.Block.Heading -> PlanSectionHeading(block.text)
-                            is ProposedPlanParser.Block.Steps -> PlanStepList(block.items, onClickCitation)
-                            is ProposedPlanParser.Block.Markdown -> MarkdownBlock(
-                                content = block.text,
-                                style = MaterialTheme.typography.bodyMedium,
-                                onClickCitation = onClickCitation,
-                            )
+                // 方案正文可以长按选中 / 复制
+                SelectionContainer {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        plan.blocks.forEach { block ->
+                            when (block) {
+                                is ProposedPlanParser.Block.Heading -> PlanSectionHeading(block.text)
+                                is ProposedPlanParser.Block.Steps -> PlanStepList(block.items, onClickCitation)
+                                is ProposedPlanParser.Block.Markdown -> MarkdownBlock(
+                                    content = block.text,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    onClickCitation = onClickCitation,
+                                )
+                            }
                         }
                     }
                 }

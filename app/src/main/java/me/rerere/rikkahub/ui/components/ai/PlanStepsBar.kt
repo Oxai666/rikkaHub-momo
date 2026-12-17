@@ -1,5 +1,6 @@
 package me.rerere.rikkahub.ui.components.ai
 
+import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -7,7 +8,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -39,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -47,6 +49,7 @@ import me.rerere.rikkahub.data.plan.PlanSnapshot
 import me.rerere.rikkahub.data.plan.PlanStep
 import me.rerere.rikkahub.data.plan.PlanStepStatus
 import me.rerere.rikkahub.ui.theme.AppShapes
+import me.rerere.rikkahub.utils.writeClipboardText
 
 /**
  * 输入框上方的计划进度。
@@ -59,6 +62,7 @@ fun PlanStepsBar(
     plan: PlanSnapshot,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
     val allDone = !plan.isEmpty && plan.steps.all { it.status == PlanStepStatus.COMPLETED }
     val planKey = plan.steps.joinToString("|") { "${it.index}:${it.step}" }
     var doneShown by rememberSaveable(planKey) { mutableStateOf(false) }
@@ -85,7 +89,14 @@ fun PlanStepsBar(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { expanded = !expanded }
+                        // 点一下展开/收起，长按复制整张计划表（不用去消息底部点全量复制）
+                        .combinedClickable(
+                            onClick = { expanded = !expanded },
+                            onLongClick = {
+                                context.writeClipboardText(plan.toClipboardText())
+                                Toast.makeText(context, R.string.copied, Toast.LENGTH_SHORT).show()
+                            },
+                        )
                         .padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -150,7 +161,13 @@ fun PlanStepsBar(
                         verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
                         plan.steps.forEach { step ->
-                            PlanStepRow(step)
+                            PlanStepRow(
+                                step = step,
+                                onLongClick = {
+                                    context.writeClipboardText(step.step)
+                                    Toast.makeText(context, R.string.copied, Toast.LENGTH_SHORT).show()
+                                },
+                            )
                         }
                     }
                 }
@@ -159,8 +176,19 @@ fun PlanStepsBar(
     }
 }
 
+/** 复制出去的纯文本：有说明就先一行说明，然后「1. 步骤」一行一条 */
+private fun PlanSnapshot.toClipboardText(): String = buildString {
+    explanation?.trim()?.takeIf { it.isNotEmpty() }?.let { appendLine(it) }
+    steps.sortedBy { it.index }.forEachIndexed { position, step ->
+        appendLine("${position + 1}. ${step.step}")
+    }
+}.trim()
+
 @Composable
-private fun PlanStepRow(step: PlanStep) {
+private fun PlanStepRow(
+    step: PlanStep,
+    onLongClick: (() -> Unit)? = null,
+) {
     val (icon, tint) = when (step.status) {
         PlanStepStatus.COMPLETED -> Icons.Rounded.CheckCircle to MaterialTheme.colorScheme.primary
         PlanStepStatus.IN_PROGRESS -> Icons.Rounded.Refresh to MaterialTheme.colorScheme.primary
@@ -183,7 +211,12 @@ private fun PlanStepRow(step: PlanStep) {
         label = "plan_step_spin_angle",
     )
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .combinedClickable(
+                onClick = {},
+                onLongClick = { onLongClick?.invoke() },
+            ),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
