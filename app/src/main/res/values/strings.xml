@@ -1223,6 +1223,14 @@
   <string name="upload_file">Upload File</string>
   <string name="chat_input_placeholder_plan">Describe the task — I will produce a plan first</string>
   <string name="plan_steps_title">Plan</string>
+  <string name="plan_card_pending">Pending</string>
+  <string name="plan_card_executed">Accepted</string>
+  <string name="plan_card_steps">%1$d steps</string>
+  <string name="plan_card_execute">Run plan</string>
+  <string name="plan_card_adjust">Adjust</string>
+  <string name="plan_card_copy">Copy plan</string>
+  <string name="plan_card_execute_prompt">Go ahead with this plan.</string>
+  <string name="plan_card_adjust_prompt">Please adjust the plan above:</string>
   <string name="plan_card_title">Plan</string>
   <string name="plan_mode_button">Plan mode</string>
   <string name="goal_button">Goal</string>
