@@ -86,6 +86,24 @@ class WorkspaceManager(
     ): List<WorkspaceFileEntry> =
         fileSystem.list(areaDir(root, area), path)
 
+    /**
+     * 按 Rootfs 内的**绝对路径**列目录。
+     *
+     * 不能直接对 linuxDir 列 /workspace：PRoot 里的 /workspace 是 bind 到文件区（files/）的，
+     * rootfs 目录下的 workspace 只是空挂载点 —— 用 LINUX 区解析必然拿到空列表，
+     * 和 shell 里 `ls /workspace` 看到的完全对不上。这里走 [resolveRootfsPath] 的挂载映射：
+     * /workspace → filesDir，/skills 等挂载 → 挂载源，其余 → rootfs。
+     */
+    fun listRootfs(
+        root: String,
+        path: String,
+        extraMounts: List<WorkspaceBindMount> = emptyList(),
+    ): List<WorkspaceFileEntry> {
+        ensureWorkspace(root)
+        val location = resolveRootfsPath(root, path, extraMounts)
+        return fileSystem.list(location.rootDir, location.relativePath)
+    }
+
     fun readText(
         root: String,
         path: String,

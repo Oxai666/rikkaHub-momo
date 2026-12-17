@@ -284,6 +284,12 @@ class WorkspaceRepository(
         return runInterruptible(Dispatchers.IO) { backendOf(workspace).listFiles(area, path) }
     }
 
+    /** 按 Rootfs 内的绝对路径列目录（/workspace 走文件区，挂载目录走挂载源，其余走 rootfs） */
+    suspend fun listAbsoluteFiles(id: String, path: String): List<WorkspaceFileEntry> {
+        val workspace = dao.getById(id) ?: return emptyList()
+        return runInterruptible(Dispatchers.IO) { backendOf(workspace).listAbsoluteFiles(path) }
+    }
+
     suspend fun readText(
         id: String,
         path: String,

@@ -536,14 +536,17 @@ class ChatService(
         val messages = conversation.currentMessages
 
         // 系统提示词：只算用户设的（助手级 / 会话级覆盖），没设就是 0
+        // 子代理会话的 system prompt 就是它自己的 preset 提示词（存在会话的 customSystemPrompt 里），
+        // 跑完之后 headless 标记已经撤掉，不能再只看 allowConversationSystemPrompt —— 否则子代理会话
+        // 点开上下文卡片会显示没有系统提示词
         val effectiveSystemPrompt =
             if (me.rerere.rikkahub.data.ai.shouldUseConversationSystemPrompt(
                     conversationId,
                     assistant,
                     turn.conversationSystemPrompt,
-                )
+                ) || !conversation.customSystemPrompt.isNullOrBlank()
             ) {
-                turn.conversationSystemPrompt!!
+                turn.conversationSystemPrompt ?: assistant.systemPrompt
             } else {
                 assistant.systemPrompt
             }

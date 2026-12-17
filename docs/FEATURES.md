@@ -459,8 +459,10 @@ Termux 打包用于本地快速验证；正式发布仍走 GitHub Actions。
 | whenToUse | 每个 profile 带「何时用」，`subagent_dispatch` 的工具描述里列成 `- 名字: 描述（何时用：…）` |
 | 内置白名单 | explore/plan = 沙箱只读（`workspace_list_files`、`workspace_read_file`）+ 设备只读 + 网页抓取（`web_fetch`、`web_extract`）+ 其它只读查询；**coder 只给沙箱内权限**（上面两个 workspace 读 + `workspace_write_file`/`workspace_edit_file`/`workspace_shell`/`shell_output`/`shell_kill`），没有 termux / root / shizuku / 设备文件写入；网络搜索（`search_web`/`scrape_web`）不给子代理，进了硬黑名单 |
 | 子代理网络 | 白名单点名 `web_fetch`/`web_extract` 时，不再因为父助手没开「网页抓取」就装不出工具（`ChatToolFactory` 按会话白名单补装；`enableWebFetchTools` 全局总开关仍然尊重）；`search_web`/`scrape_web` 属于硬黑名单，子代理拿不到 |
-| `workspace_list_files` | 新增的只读列目录工具（rootfs 内绝对路径，省略 `path` 列工作区目录）：只读子代理没有设备侧 `list_files`（要父助手开「文件」工具才有），以前只能猜路径读 `workspace_read_file`；`explore/plan/coder` 都带它 |
+| `workspace_list_files` | 只读列目录工具（rootfs 内绝对路径，省略 `path` 列 `/workspace`）：走 `resolveRootfsPath` 的挂载映射（`/workspace` → 文件区、`/skills` 等 → 挂载源、其余 → rootfs），不是按 LINUX 区直接列 rootfs/workspace（那是空挂载点，列出来永远是空 —— 和 shell `ls` 对不上的那个 bug）；条目 path 统一成绝对路径；`WorkspaceBackend.listAbsoluteFiles` 本地走 `WorkspaceManager.listRootfs`、SSH 走 SFTP 列绝对路径；`explore/plan/coder` 都带它 |
 | resume 续接 | `subagent_dispatch(resume=<run id>, task=…)`：沿用上一次的模型 / 工具范围 / 提示词 / 黑名单，在**同一个子代理会话**里追加消息接着聊；`resume` 与 `agent` / `tools` / `model_id` 互斥；不存在 → `subagent_not_found`，还在跑 → `subagent_already_running`，没有会话 → `subagent_not_resumable`；新 run 记 `resume_of` 与 `child_conversation_id` |
+| 工具卡副标题 | `subagent_dispatch` 卡片不再一律写「工具：默认只读集」：有 `resume` 显示续接、有 `tools` 显示列表/继承全量、否则显示所选的预设（`预设：coder（工程执行：改文件、跑命令、出结果）`，不填 agent 按 explore） |
+| 子代理会话卡片 | 子代理会话点开上下文卡片时系统提示词 = 会话自己的 `customSystemPrompt`（预设提示词），不再因为跑完 headless 标记撤销而显示成 0 |
 | 会话自动归档 | 每次新派发都会给父助手的「子代理」文件夹（没有就自动建）放子代理会话（`folderId`），主聊天的「聊天」列表（未归类）不再被子代理对话塞满；resume 沿用的会话本来就在这个文件夹里 |
 | 转到后台 | 前台派发时 `subagent_dispatch` 工具卡上出现「转到后台」：打断等待（不是杀掉子代理）、run 标 `run_in_background`，主对话立即继续；**转过去的 run 结束时不发回执**（`suppressReceipt`，免得会话里多一条 `[Sub-agent …]` 消息还要再叫醒模型回一遍），结果留在 registry 里用 `subagent_list/get` 查 |
 | 硬黑名单 | `subagent_dispatch`、`phone_use`、`virtual_screen`、`app_enable/disable/force_stop/uninstall`、`appops_set`、`settings_put`、`skill_create/update/delete` — 对 `["*"]` 继承全量同样生效（装配工具表时按会话 id 再减一次） |

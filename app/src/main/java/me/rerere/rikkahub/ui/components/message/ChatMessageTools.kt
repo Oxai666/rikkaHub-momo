@@ -237,12 +237,25 @@ fun ChainOfThoughtScope.ChatMessageToolStep(
     // 意味着 root_shell / phone_use / workspace_shell 会在子代理里无审批地跑。
     // 以前这些只躺在折叠的 JSON 参数里，点「允许」的人看不到。
     val subagentSubtitle = if (tool.toolName == "subagent_dispatch") {
+        val input = tool.inputAsJson() as? JsonObject
         val scope = runCatching {
-            (tool.inputAsJson() as? JsonObject)?.get("tools")?.jsonArray
+            input?.get("tools")?.jsonArray
                 ?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
         }.getOrNull()
+        val agent = (input?.get("agent") as? JsonPrimitive)?.contentOrNull
+        val resume = (input?.get("resume") as? JsonPrimitive)?.contentOrNull
         when {
-            scope.isNullOrEmpty() -> "工具：默认只读集"
+            !resume.isNullOrBlank() -> "续接子代理 $resume（沿用上次的模型与工具）"
+            scope.isNullOrEmpty() && !agent.isNullOrBlank() -> {
+                // 内置 explore / plan / coder 预设（找不到就按默认 explore 展示）
+                val preset = me.rerere.rikkahub.subagent.SubAgentPresets.findByName(agent)
+                    ?: me.rerere.rikkahub.subagent.SubAgentPresets.defaultProfile()
+                "预设：${preset.name}（${preset.description}）"
+            }
+            scope.isNullOrEmpty() -> {
+                val preset = me.rerere.rikkahub.subagent.SubAgentPresets.defaultProfile()
+                "预设：${preset.name}（${preset.description}）"
+            }
             "*" in scope ->
                 "工具：* → 继承父助手全部工具（含 root_shell / phone_use / workspace_shell 等）"
             else -> "工具：" + scope.joinToString(", ")

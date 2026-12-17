@@ -20,7 +20,6 @@ import me.rerere.rikkahub.utils.generateUnifiedDiff
 import me.rerere.workspace.WorkspaceCapabilities
 import me.rerere.workspace.WorkspaceFileEntry
 import me.rerere.workspace.WorkspaceLayout
-import me.rerere.workspace.WorkspaceStorageArea
 import me.rerere.workspace.WorkspaceManager
 import org.koin.java.KoinJavaComponent.getKoin
 import java.io.ByteArrayOutputStream
@@ -170,16 +169,29 @@ private fun createListFilesTool(
             )
         }
         if (skillAccessBlocked && rawPath.isSkillPath()) return@Tool skillAccessBlockedResult()
-        val entries = workspaceRepository.listFiles(
-            id = workspaceId,
-            area = WorkspaceStorageArea.LINUX,
-            path = rawPath,
-        )
+        // 按 Rootfs 绝对路径列（/workspace 是挂到文件区的 bind mount，不能按 LINUX 区硬解）
+        val entries = workspaceRepository.listAbsoluteFiles(workspaceId, rawPath)
+        val base = rawPath.trimEnd('/')
         listOf(
             UIMessagePart.Text(
                 buildJsonObject {
                     put("path", rawPath)
-                    put("entries", buildJsonArray { entries.forEach { add(it.toJson()) } })
+                    put(
+                        "entries",
+                        buildJsonArray {
+                            entries.forEach { entry ->
+                                add(
+                                    buildJsonObject {
+                                        put("path", if (base.isEmpty()) "/${entry.name}" else "$base/${entry.name}")
+                                        put("name", entry.name)
+                                        put("isDirectory", entry.isDirectory)
+                                        put("sizeBytes", entry.sizeBytes)
+                                        put("updatedAt", entry.updatedAt)
+                                    }
+                                )
+                            }
+                        },
+                    )
                 }.toString()
             )
         )

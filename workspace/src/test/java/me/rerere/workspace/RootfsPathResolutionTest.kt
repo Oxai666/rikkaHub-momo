@@ -44,6 +44,26 @@ class RootfsPathResolutionTest {
     }
 
     @Test
+    fun listRootfsReadsWorkspaceFromFileAreaNotTheRootfsMountPoint() {
+        manager = createManager()
+        // shell 里写的 /workspace/note.txt 落在文件区 files/；rootfs/workspace 只是空的挂载点。
+        // 以前按 LINUX 区直接 list rootfs/workspace 会返回空列表（ls 看得到、列目录列不到）。
+        File(manager.filesDir(root), "note.txt").writeText("hello")
+        assertEquals(
+            listOf("note.txt"),
+            manager.listRootfs(root, "/workspace").map { it.name }
+        )
+    }
+
+    @Test
+    fun listRootfsReadsBindMountSources() {
+        manager = createManager()
+        File(skillsDir, "demo").mkdirs()
+        File(skillsDir, "demo/SKILL.md").writeText("x")
+        assertEquals(listOf("demo"), manager.listRootfs(root, "/skills").map { it.name })
+    }
+
+    @Test
     fun bindMountTargetDoesNotMatchLongerSiblingPrefix() {
         val skills = tempFolder.newFolder("skills-src")
         val skillsets = tempFolder.newFolder("skillsets-src")

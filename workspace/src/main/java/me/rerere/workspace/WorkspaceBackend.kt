@@ -45,6 +45,13 @@ interface WorkspaceBackend {
 
     fun exportAbsoluteFile(path: String, outputStream: OutputStream)
 
+    /**
+     * 按环境内**绝对路径**列目录（走 bind mount 映射，和 [exportAbsoluteFile] 同一套路径解析）。
+     * 返回的条目 path 是该环境内的绝对路径。
+     */
+    fun listAbsoluteFiles(path: String): List<WorkspaceFileEntry> =
+        throw UnsupportedOperationException("Listing absolute paths is not supported in this workspace")
+
     /** 按环境内绝对路径写入 UTF-8 文本, 父目录不存在时自动创建; 返回的条目 path 为绝对路径 */
     fun writeAbsoluteText(path: String, text: String, overwrite: Boolean): WorkspaceFileEntry
 
