@@ -228,6 +228,7 @@ fun ChatMessage(
                 model = model,
                 onToolApproval = onToolApproval,
                 onToolAnswer = onToolAnswer,
+                onFillInput = onFillInput,
                 onUserMessageClick = if (message.role == MessageRole.USER) onEdit else null,
             )
 
@@ -340,6 +341,7 @@ private fun MessagePartsBlock(
     onToolApproval: ((toolCallId: String, approved: Boolean, reason: String) -> Unit)? = null,
     onToolApprovalAlways: ((toolCallId: String, toolName: String) -> Unit)? = null,
     onToolAnswer: ((toolCallId: String, answer: String) -> Unit)? = null,
+    onFillInput: (String) -> Unit = {},
     onUserMessageClick: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
