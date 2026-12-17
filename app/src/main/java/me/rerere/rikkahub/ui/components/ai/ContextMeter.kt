@@ -41,12 +41,15 @@ import me.rerere.ai.provider.ProviderSetting
 import me.rerere.ai.provider.supportsQuota
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.data.ai.ToolDefinitionEstimate
 import me.rerere.rikkahub.data.ai.tools.local.LocalToolOption
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.model.Conversation
+import me.rerere.rikkahub.data.model.lastContextTokens
 import me.rerere.rikkahub.ui.components.ui.AutoAIIcon
 import me.rerere.rikkahub.ui.theme.AppShapes
+import me.rerere.rikkahub.utils.estimateTokens
 import me.rerere.rikkahub.utils.formatNumber
 import kotlin.math.roundToInt
 
@@ -99,11 +102,15 @@ fun buildContextUsage(
     assistant: Assistant?,
     settings: Settings,
     autoCompressThreshold: Float,
+    /** 真实工具表的估算（ChatService.estimateContextTools）；拿不到就退回下面的静态粗估 */
+    toolEstimate: ToolDefinitionEstimate? = null,
 ): ContextUsage? {
     val total = model?.contextLength?.takeIf { it > 0 } ?: return null
     val lastAssistant = conversation.currentMessages
         .lastOrNull { it.role == me.rerere.ai.core.MessageRole.ASSISTANT }
-    val lastUsage = lastAssistant?.lastRequestUsage()
+    // 压缩检查点之后还没发过新请求时，最后那条助手消息的 usage 是压缩前的旧值
+    // （[Conversation.lastContextTokens] 同样把这种情况当过期返回 null），别拿它当「已用」
+    val lastUsage = if (conversation.lastContextTokens() != null) lastAssistant?.lastRequestUsage() else null
     val actualUsed = lastUsage?.let { it.promptTokens + it.completionTokens } ?: 0
     val cached = lastUsage?.let { it.cachedTokens.coerceIn(0, it.promptTokens) } ?: 0
     val input = (lastUsage?.promptTokens?.minus(cached) ?: 0).coerceAtLeast(0)
@@ -114,7 +121,8 @@ fun buildContextUsage(
         append(assistant?.systemPrompt.orEmpty())
         append(conversation.customSystemPrompt.orEmpty())
     }
-    val systemTokens = estimateTokens(systemText)
+    // 工具自带的 systemPrompt（技能列表、root_shell 那些「什么时候别用」）也算系统提示词
+    val systemTokens = estimateTokens(systemText) + (toolEstimate?.promptTokens ?: 0)
 
     val rulesText = buildString {
         assistant?.presetMessages?.forEach { message ->
@@ -141,7 +149,11 @@ fun buildContextUsage(
         toolCount += count
         toolDefinitionTokens += count * tokensEach
     }
-    if (!pureMode) {
+    if (toolEstimate != null) {
+        // 有真实工具表就用真实的：名字 + 描述 + 参数 schema 逐条估算，所有工具都算上
+        toolCount = toolEstimate.count
+        toolDefinitionTokens = toolEstimate.definitionTokens
+    } else if (!pureMode) {
         // update_plan + get_goal / create_goal / update_goal 常驻
         addToolDefinitions(4, 180)
         if (assistant?.enableMemory == true) addToolDefinitions(6, 180)
@@ -187,9 +199,15 @@ fun buildContextUsage(
         .orEmpty()
     val summaryTokens = estimateTokens(summaryText)
 
+    // 只算最后一个压缩检查点之后的消息：检查点之前的旧消息还在 currentMessages 里
+    // （给界面看历史用），但发请求时被 limitContext 丢掉，算进来会显示「对话 998.9K」
+    // 而实际已用只有 355K —— 压缩完对话才出现的那个显示 bug 就是它
+    val messages = conversation.currentMessages
+    val checkpointIndex = messages.indexOfLast { it.isContextCheckpoint }
+    val activeMessages = if (checkpointIndex >= 0) messages.drop(checkpointIndex + 1) else messages
+
     var conversationTokens = 0
-    conversation.currentMessages.forEach { message ->
-        if (message.isContextCheckpoint) return@forEach
+    activeMessages.forEach { message ->
         message.parts.forEach { part ->
             conversationTokens += when (part) {
                 is UIMessagePart.Text -> estimateTokens(part.text)
@@ -243,15 +261,6 @@ fun buildContextUsage(
         output = output,
         reserved = reserved,
     )
-}
-
-/**
- * Character-based token estimate shared by the card. CJK, ASCII letters/digits and punctuation
- * have different byte/token ratios; a flat length/4 is systematically wrong for Chinese content.
- */
-internal fun estimateTokens(text: String): Int {
-    if (text.isBlank()) return 0
-    return (text.length / 4).coerceAtLeast(1)
 }
 
 @Composable

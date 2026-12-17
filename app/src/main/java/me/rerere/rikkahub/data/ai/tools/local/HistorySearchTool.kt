@@ -42,6 +42,15 @@ fun historySearchTool(context: Context, conversationId: String?): Tool = Tool(
         When reading results, focus on the reasoning and the answers; images and attachments
         appear as [图片] / [文件] placeholders and carry no information.
     """.trimIndent().replace("\n", " "),
+    systemPrompt = { _, _ ->
+        """
+        ## history_search
+        Only for details that were compacted out of THIS conversation. The compaction
+        checkpoint keeps a summary; use history_search when the user asks about something that
+        happened before it and the summary is not enough. It cannot see other conversations,
+        and it is not a replacement for reading the current messages.
+        """.trimIndent()
+    },
     parameters = {
         InputSchema.Obj(
             properties = buildJsonObject {

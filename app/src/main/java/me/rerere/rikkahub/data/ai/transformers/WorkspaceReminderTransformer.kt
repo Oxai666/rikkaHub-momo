@@ -213,6 +213,7 @@ private fun buildWorkspacePrompt(
     }
     appendShellLine(shell)
     appendLine("- Available tools:")
+    appendLine("  - `workspace_list_files`: list a directory (omit `path` to list `/workspace`); call it before guessing paths.")
     appendLine("  - `workspace_read_file`: read file contents.")
     appendLine(
         "  - `workspace_write_file` / `workspace_edit_file`: create files, or make precise edits to existing files."
@@ -284,6 +285,7 @@ private fun buildSshWorkspacePrompt(
     }
     appendShellLine(shell)
     appendLine("- Available tools:")
+    appendLine("  - `workspace_list_files`: list a directory (omit `path` to list the workspace directory).")
     appendLine("  - `workspace_read_file`: read file contents.")
     appendLine("  - `workspace_shell`: run shell commands on the remote machine (defaults to the workspace directory).")
     appendLine(

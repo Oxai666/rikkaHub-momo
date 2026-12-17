@@ -1027,8 +1027,9 @@ private fun subAgentWorkspacePrompt(ws: me.rerere.rikkahub.data.db.entity.Worksp
         appendLine("- All workspace tool paths must be absolute and inside the rootfs (e.g. `/workspace/notes.md`).")
         appendLine("- For files outside the rootfs (shared storage, content:// URIs), use device tools instead.")
         appendLine(
-            "- You have file tools for this workspace: `workspace_list`, `workspace_read_file`, " +
-                "`workspace_create_folder`, `workspace_write_file`, `workspace_edit_file`. " +
+            "- You have file tools for this workspace: `workspace_list_files` (list a directory), " +
+                "`workspace_read_file`, `workspace_write_file`, `workspace_edit_file` and " +
+                "`workspace_shell` (only when they are in your tool list — your scope decides). " +
                 "Create the files the task asks for instead of only describing them."
         )
         appendLine(

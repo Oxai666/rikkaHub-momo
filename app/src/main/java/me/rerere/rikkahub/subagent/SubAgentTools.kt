@@ -128,6 +128,22 @@ fun subagentDispatchTool(
         name = "subagent_dispatch",
         description = description,
         parameters = { dispatchParameters(enabledProfiles) },
+        systemPrompt = { _, _ ->
+            """
+            ## Sub-agents (subagent_dispatch / subagent_list / subagent_get / subagent_cancel)
+            Dispatch only for independent, self-contained work (research, lookup, multi-step
+            chores) or when the user asks for parallel work — not for a question you can answer
+            inline. A sub-agent sees only the task text: restate the context it needs.
+            - agent: explore (default, read-only + web_fetch) / plan (read-only) / coder
+              (sandbox workspace read/write + workspace_shell only).
+            - Every dispatch needs user approval. Long runs: run_in_background=true then poll
+              with subagent_get; foreground blocks until done. Pass resume=<run id> to continue
+              a finished sub-agent in its own context (resume may not be combined with
+              agent / tools / model_id).
+            - The tools you may pass can only narrow what you already have; sub-agents never get
+              phone_use, virtual_screen, app management, settings, skill authoring or web search.
+            """.trimIndent()
+        },
         needsApproval = { true },
         execute = { args -> runSubAgentDispatch(engine, callerContext, args) },
     )
@@ -190,7 +206,7 @@ private fun dispatchParameters(enabledProfiles: List<SubAgentProfile>): InputSch
                     put("type", "string")
                     put(
                         "description",
-                        "OPTIONAL workspace unique name or id (from workspace_list) to bind " +
+                        "OPTIONAL workspace id (uuid, from the workspace settings) to bind " +
                             "this sub-agent's workspace_* tools to. Use it to run the " +
                             "sub-agent in an isolated workspace so its writes cannot touch " +
                             "the parent's files. Omit to use the agent profile's workspace, " +

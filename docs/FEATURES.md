@@ -206,7 +206,21 @@ mcp__<server>__<tool>
 | **思考档位显示原始 effort 值** | `[新增]` |
 | **RP 优化**（Markdown 标题 / 内联代码 / 引用的自定义颜色） | `[新增]` |
 | **Material 3 Expressive + FLIT 风格 UI** | `[新增]` |
-| **上下文占用卡片**（顶栏圆环 + 卡片：顶栏优先使用最近请求真实 usage；系统提示词 / 工具定义 / 规则 / 技能 / MCP / 子智能体 / 摘要 / 会话八项估算，按每 4 字符 1 token；18dp 多色占比条按真实已用值缩放；显示缓存、最近请求、当前提供商与余额） | `[新增]` |
+| **上下文占用卡片**（顶栏圆环 + 卡片：顶栏优先使用最近请求真实 usage，压缩检查点之后还没发新请求时按估算、不显示压缩前的旧 usage；工具定义 / 工具提示词改用 `ChatService.estimateContextTools` 走真实工具表逐条估算（名字+描述+参数 schema、`tool.systemPrompt` 字数），其它分类按每 4 字符 1 token 粗估；「对话」只算最后一个压缩检查点之后的消息，压缩前的旧消息不再计入；18dp 多色占比条按已用值缩放；显示缓存、最近请求、当前提供商与余额） | `[新增]` |
+
+### 工具提示词（`Tool.systemPrompt`，拼进系统提示词）
+
+| 工具 | 提示词内容 |
+|---|---|
+| `update_plan` | 只驱动进度条不干活；3 步以上才用、每步完成就更新、必须重发全表、同时最多一个 in_progress；Plan 模式里只能列全 pending 的提纲 |
+| `create_goal`（goal 三件套） | 只在用户明确要求时建目标；`update_goal` 只能写 complete/blocked/paused，complete 要核对依据、blocked 要连续 3 轮同阻碍；续跑通知不是新授权 |
+| `subagent_dispatch`（subagent_* 四个） | 独立任务才派、必须复述上下文；agent 用 explore/plan/coder；后台跑用 `subagent_get` 轮询、`resume` 续接；工具范围只减不增且拿不到手机 GUI/设置/技能创作/网络搜索 |
+| `root_shell` | uid 0 无撤销：优先普通工具、不许为让失败命令通过而提权、/system /vendor /boot /data/adb 是变砖区、破坏性操作先确认 |
+| `web_fetch`（web_fetch / web_extract） | 搜索摘要不够或用户给链接才抓；读文章用 web_extract、抓原markup/POST 才用 web_fetch；截断用 next_start_index 续；内网地址被拒；引用 final_url |
+| `web_extract`、`use_skill`、`text_to_speech` | 各自的用法/标记说明（原有） |
+| `history_search` | 只用于被压缩掉的细节，查不了别的会话 |
+| 工作区提示词（`WorkspaceReminderTransformer` / 子代理） | 补上 `workspace_list_files`；子代理工作区说明里的 `workspace_list` / `workspace_create_folder` 两个不存在的工具名改成本仓库真实名 |
+| `PLAN_MODE.md` | 改掉「Plan 模式调 update_plan 会报错」的过期说法，跟 `PlanModePolicy` 对齐（放行，只许列 pending 提纲） |
 | **提供商信息与余额**（卡片底部显示当前会话所选模型所属的提供商头像、名称；配置里开启额度查询才显示余额） | `[新增]` |
 | **FLIT 聊天细节**（双层胶囊输入栏、内联加号面板、裸图标顶栏、28dp 过程卡 / 代码块 / 方案卡、文件预览 sheet、36dp 分组头像） | `[新增]` |
 | **Root 终端 UI**（全屏 Termux 页面、聊天内 pty 工具卡、用户接管/交还、底部 ESC/TAB/CTRL-C/方向键/粘贴/清屏；顶栏多 PTY 标签横向滚动，显示运行/退出、未读红点和接管状态） | `[新增]` |

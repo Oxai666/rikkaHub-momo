@@ -355,6 +355,23 @@ private fun ChatPageContent(
 
     var previewMode by rememberSaveable { mutableStateOf(false) }
     var showContextMeter by remember { mutableStateOf(false) }
+    // 工具定义 / 工具提示词的真实估算：工具表（= 助手/模型/设置/会话级覆盖）变了就重算一次
+    val toolEstimate by vm.toolEstimate.collectAsStateWithLifecycle()
+    LaunchedEffect(
+        conversation.id,
+        assistant?.id,
+        currentChatModel?.id,
+        assistant?.localTools,
+        assistant?.mcpServers,
+        assistant?.enabledSkills,
+        assistant?.pureMode,
+        assistant?.collaborationMode,
+        setting.enableWebFetchTools,
+        conversation.toolScopeOverride,
+        conversation.workspaceIdOverride,
+    ) {
+        vm.refreshToolEstimate()
+    }
     // 只在最后一次请求的 usage 变化时重算，避免每个流式 token 都遍历全部消息
     val contextUsageAnchor = conversation.messageNodes.lastOrNull()?.currentMessage?.lastRequestUsage()
     val contextUsage = remember(
@@ -374,6 +391,7 @@ private fun ChatPageContent(
         setting.autoCompressThreshold,
         conversation.customSystemPrompt,
         conversation.currentMessages.size,
+        toolEstimate,
     ) {
         buildContextUsage(
             conversation = conversation,
@@ -381,6 +399,7 @@ private fun ChatPageContent(
             assistant = assistant,
             settings = setting,
             autoCompressThreshold = setting.autoCompressThreshold,
+            toolEstimate = toolEstimate,
         )
     }
     val selectionState = rememberChatSelectionState()

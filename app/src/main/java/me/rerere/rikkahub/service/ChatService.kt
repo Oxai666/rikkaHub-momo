@@ -33,6 +33,7 @@ import me.rerere.ai.agent.AgentEvent
 import me.rerere.ai.agent.AgentFinishReason
 import me.rerere.ai.agent.RetryAttempt
 import me.rerere.ai.agent.runAgent
+import me.rerere.ai.core.InputSchema
 import me.rerere.ai.core.MessageRole
 import me.rerere.ai.provider.BuiltInTools
 import me.rerere.ai.provider.Model
@@ -48,6 +49,7 @@ import me.rerere.rikkahub.data.ai.ChatRequestFactory
 import me.rerere.rikkahub.data.ai.ChatTurnContext
 import me.rerere.rikkahub.data.ai.ConversationMetaGenerator
 import me.rerere.rikkahub.data.ai.MemoryConsolidationScheduler
+import me.rerere.rikkahub.data.ai.ToolDefinitionEstimate
 import me.rerere.rikkahub.data.ai.TranslationHandler
 import me.rerere.rikkahub.data.ai.mcp.McpManager
 import me.rerere.rikkahub.data.ai.prompts.buildCompressPrompt
@@ -89,6 +91,8 @@ import me.rerere.rikkahub.data.model.withoutConversationFields
 import me.rerere.rikkahub.data.model.withoutUnresumableToolCalls
 import me.rerere.rikkahub.data.repository.ConversationRepository
 import me.rerere.rikkahub.data.repository.FolderRepository
+import me.rerere.rikkahub.utils.JsonInstant
+import me.rerere.rikkahub.utils.estimateTokens
 import me.rerere.rikkahub.web.BadRequestException
 import me.rerere.rikkahub.web.NotFoundException
 import java.net.ConnectException
@@ -507,6 +511,39 @@ class ChatService(
             !session.isGenerating &&
             session.state.value.currentMessages.isNotEmpty()
     }
+
+    /**
+     * 估算这次请求实际会带上的工具定义 / 工具提示词占用（上下文卡片用）。
+     *
+     * 走和真发请求同一个装配入口 [ChatRequestFactory.createContext]，所以工具白名单、
+     * Plan 模式裁剪、子代理黑名单、MCP 工具都算在内，以后新增工具也不用再改估算表；
+     * 没模型 / 没有会话时返回 null，卡片退回原来的粗估。
+     */
+    suspend fun estimateContextTools(conversationId: Uuid): ToolDefinitionEstimate? = runCatching {
+        val settings = settingsStore.awaitLoaded()
+        val conversation = getConversation(conversationId) ?: return@runCatching null
+        val turn = requestFactory.createContext(settings, conversation)
+        val messages = conversation.currentMessages
+        var definitionTokens = 0
+        var promptTokens = 0
+        turn.tools.forEach { tool ->
+            definitionTokens += estimateTokens(tool.name)
+            definitionTokens += estimateTokens(tool.description)
+            tool.parameters()?.let { schema ->
+                definitionTokens += estimateTokens(
+                    runCatching {
+                        JsonInstant.encodeToString(InputSchema.serializer(), schema)
+                    }.getOrDefault("")
+                )
+            }
+            promptTokens += estimateTokens(tool.systemPrompt(turn.model, messages))
+        }
+        ToolDefinitionEstimate(
+            count = turn.tools.size,
+            definitionTokens = definitionTokens,
+            promptTokens = promptTokens,
+        )
+    }.getOrNull()
 
     /**
      * 把这一轮消耗记到目标上：读最后一条助手消息的 usage，

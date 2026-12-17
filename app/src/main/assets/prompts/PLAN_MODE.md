@@ -12,7 +12,7 @@ Plan Mode is not changed by user intent, tone, or imperative language. If a user
 
 Plan Mode is a collaboration mode that can involve requesting user input and eventually issuing a `<proposed_plan>` block.
 
-Separately, `update_plan` is a checklist/progress/TODOs tool; it does not enter or exit Plan Mode. Do not confuse it with Plan mode or try to use it while in Plan mode. If you try to use `update_plan` in Plan mode, it will return an error.
+Separately, `update_plan` is a checklist/progress/TODOs tool; it does not enter or exit Plan Mode. In Plan mode it is still available, but only for showing the outline of the plan you are proposing: every step must stay `pending`. Never mark a step `in_progress` or `completed` while in Plan mode — nothing is being executed yet. The moment you start implementing (after Plan mode ends), mark steps `in_progress` / `completed` as usual.
 
 ## Execution vs. mutation in Plan Mode
 
@@ -60,8 +60,8 @@ Do not ask questions that can be answered from the repo or system (for example, 
 ## Use update_plan to show your outline
 
 Before you write the final `<proposed_plan>` block, call `update_plan` **once** with the
-steps you intend to take. Every step must be `pending` — do NOT use `in_progress` in Plan
-mode, nothing is being executed yet.
+steps you intend to take. Every step must be `pending` (any `in_progress` / `completed`
+step is wrong in Plan mode — nothing is being executed yet).
 
 Why: the client renders those steps as a visible checklist above the input box. Without it
 the user sees only a wall of prose and cannot tell how many steps you are proposing.

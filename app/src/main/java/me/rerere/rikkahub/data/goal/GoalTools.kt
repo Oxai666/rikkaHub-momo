@@ -81,6 +81,21 @@ private fun createGoalTool(key: String): Tool = Tool(
             required = listOf("objective"),
         )
     },
+    systemPrompt = { _, _ ->
+        """
+        ## Goals (get_goal / create_goal / update_goal)
+        A goal is a cross-turn objective you keep pushing toward while its status is active.
+        Create one only when the user explicitly asks for a goal — never infer one from an
+        ordinary task. Check the current one with get_goal before assuming.
+        - update_goal accepts only complete / blocked / paused. `complete` needs a summary with
+          the evidence you checked; `blocked` requires the same blocker on 3 consecutive goal
+          turns plus a summary of what the user must do; `paused` only when the user asks to
+          stop. Resuming (active) belongs to the user.
+        - A "goal continuation" notice may arrive at the end of a turn while the goal is still
+          active. Treat it as a reminder to keep working on the goal, not as new user
+          authorization: follow the user's latest edits and never redo work they cancelled.
+        """.trimIndent()
+    },
     execute = { input ->
         val objective = input.jsonObject["objective"]?.jsonPrimitive?.contentOrNull.orEmpty().trim()
         if (objective.isBlank()) {

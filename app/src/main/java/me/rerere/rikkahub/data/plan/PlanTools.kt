@@ -21,7 +21,7 @@ import java.util.concurrent.ConcurrentHashMap
  *  - Plan 模式 = 只规划不执行，产出 `<proposed_plan>`
  *  - update_plan = 执行期的 TODO 表，边做边勾
  *
- * Plan 模式下调用它会被 [PlanModePolicy] 直接拒掉。
+ * Plan 模式也放行（用来列提纲，步骤必须全是 pending），见 [PlanModePolicy]。
  */
 fun planTools(conversationKey: String?): List<Tool> {
     val key = conversationKey ?: DEFAULT_KEY
@@ -79,6 +79,19 @@ fun updatePlanTool(key: String): Tool = Tool(
             },
             required = listOf("plan")
         )
+    },
+    systemPrompt = { _, _ ->
+        """
+        ## update_plan
+        This tool only drives the checklist shown above the input box; it does not execute anything.
+        - Call it when starting work that needs 3+ distinct steps, after finishing a step
+          (mark it completed, move the next one to in_progress), and once more at the end with
+          every step completed. Skip it for one-step work or plain chat.
+        - Always resend the WHOLE list — it replaces the previous one. At most one step may be
+          in_progress, and do not leave a finished task stuck at 2/5. Pass an empty list to clear it.
+        - In Plan mode it is allowed for the outline only: every step must stay pending
+          (never in_progress / completed); it does not end Plan mode.
+        """.trimIndent()
     },
     execute = { input ->
         val parsed = parseAndValidate(input.jsonObject)

@@ -97,6 +97,15 @@ class ChatVM(
     /** 上一轮被打断时可用：让模型接着上一条回复往下写，不追加用户消息 */
     val canContinue: StateFlow<Boolean> = _canContinue
 
+    /** 上下文卡片用：这次请求实际会带上的工具定义 / 工具提示词估算（配置变了由页面调 [refreshToolEstimate]） */
+    val toolEstimate = kotlinx.coroutines.flow.MutableStateFlow<me.rerere.rikkahub.data.ai.ToolDefinitionEstimate?>(null)
+
+    fun refreshToolEstimate() {
+        viewModelScope.launch {
+            toolEstimate.value = chatService.estimateContextTools(_conversationId)
+        }
+    }
+
     fun continueGeneration() {
         chatService.continueGeneration(_conversationId)
         _canContinue.value = false

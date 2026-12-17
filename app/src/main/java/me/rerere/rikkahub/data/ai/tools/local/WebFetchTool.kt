@@ -154,6 +154,16 @@ fun webFetchTool(client: OkHttpClient): Tool = Tool(
         link-local addresses are refused. Returns {status, ok, final_url, extract_mode, title,
         text, truncated, next_start_index} or {error, detail, recovery}.
     """.trimIndent().replace("\n", " "),
+    systemPrompt = { _, _ ->
+        """
+        ## Reading the web (web_fetch / web_extract)
+        Fetch a page when a search snippet is not enough or the user gave you a URL. Prefer
+        web_extract for reading a page; use web_fetch only for raw markup, response headers
+        or POST. If a result is truncated, continue with next_start_index instead of
+        re-fetching from the top. Private / loopback / link-local addresses are refused.
+        When you use a page's content, cite its final_url.
+        """.trimIndent()
+    },
     parameters = {
         InputSchema.Obj(
             properties = buildJsonObject {
