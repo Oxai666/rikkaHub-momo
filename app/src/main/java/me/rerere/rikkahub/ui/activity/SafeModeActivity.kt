@@ -64,7 +64,9 @@ import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.data.datastore.getCurrentAssistant
 import me.rerere.rikkahub.data.sync.BackupManager
+import me.rerere.rikkahub.data.sync.BackupCrypto
 import me.rerere.rikkahub.ui.pages.backup.components.BackupDialog
+import me.rerere.rikkahub.ui.pages.backup.components.BackupPasswordDialog
 import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.hooks.writeStringPreference
 import me.rerere.rikkahub.ui.theme.RikkahubTheme
@@ -102,6 +104,11 @@ class SafeModeActivity : ComponentActivity() {
                 var exporting by remember { mutableStateOf(false) }
                 var importing by remember { mutableStateOf(false) }
                 var showImportConfirm by remember { mutableStateOf(false) }
+                // 备份带凭据、整包加密：导出先设密码，导入输同一个密码
+                var showExportPassword by remember { mutableStateOf(false) }
+                var showImportPassword by remember { mutableStateOf(false) }
+                var exportPassword by remember { mutableStateOf<CharArray?>(null) }
+                var importPassword by remember { mutableStateOf<CharArray?>(null) }
                 var restoreStaged by remember { mutableStateOf(false) }
                 val busy = exporting || importing
                 val scope = rememberCoroutineScope()
@@ -114,7 +121,12 @@ class SafeModeActivity : ComponentActivity() {
                     exporting = true
                     scope.launch {
                         try {
-                            val archive = backupManager.createBackup(includeDatabase = true, includeFiles = true)
+                            val archive = backupManager.createBackup(
+                                includeDatabase = true,
+                                includeFiles = true,
+                                password = exportPassword ?: error("backup password missing"),
+                            )
+                            exportPassword = null
                             try {
                                 withContext(Dispatchers.IO) {
                                     val output = contentResolver.openOutputStream(uri)
@@ -161,7 +173,13 @@ class SafeModeActivity : ComponentActivity() {
                                 }
                             }
                             try {
-                                backupManager.stageRestore(archive, includeDatabase = true, includeFiles = true)
+                                backupManager.stageRestore(
+                                    archive,
+                                    includeDatabase = true,
+                                    includeFiles = true,
+                                    password = importPassword,
+                                )
+                                importPassword = null
                             } finally {
                                 archive.delete()
                             }
@@ -221,11 +239,7 @@ class SafeModeActivity : ComponentActivity() {
                         }
 
                         OutlinedButton(
-                            onClick = {
-                                val timestamp = LocalDateTime.now()
-                                    .format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"))
-                                exportLauncher.launch("rikkahub_backup_$timestamp.zip")
-                            },
+                            onClick = { showExportPassword = true },
                             enabled = !busy,
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -323,7 +337,7 @@ class SafeModeActivity : ComponentActivity() {
                             TextButton(
                                 onClick = {
                                     showImportConfirm = false
-                                    importLauncher.launch(arrayOf("application/zip"))
+                                    showImportPassword = true
                                 }
                             ) {
                                 Text(stringResource(R.string.confirm))
@@ -333,6 +347,39 @@ class SafeModeActivity : ComponentActivity() {
                             TextButton(onClick = { showImportConfirm = false }) {
                                 Text(stringResource(R.string.cancel))
                             }
+                        },
+                    )
+                }
+
+                if (showExportPassword) {
+                    BackupPasswordDialog(
+                        title = stringResource(R.string.backup_password_title_export),
+                        desc = stringResource(R.string.backup_password_desc_export),
+                        confirmText = stringResource(R.string.backup_page_local_backup_export),
+                        requireConfirm = true,
+                        onDismiss = { showExportPassword = false },
+                        onConfirm = { pwd ->
+                            showExportPassword = false
+                            exportPassword = pwd.toCharArray()
+                            val timestamp = LocalDateTime.now()
+                                .format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"))
+                            exportLauncher.launch("rikkahub_backup_$timestamp.zip")
+                        },
+                    )
+                }
+
+                if (showImportPassword) {
+                    BackupPasswordDialog(
+                        title = stringResource(R.string.backup_password_title_import),
+                        desc = stringResource(R.string.backup_password_desc_import),
+                        confirmText = stringResource(R.string.confirm),
+                        requireConfirm = false,
+                        allowEmpty = true,
+                        onDismiss = { showImportPassword = false },
+                        onConfirm = { pwd ->
+                            showImportPassword = false
+                            importPassword = pwd.takeIf { it.isNotEmpty() }?.toCharArray()
+                            importLauncher.launch(arrayOf("application/zip"))
                         },
                     )
                 }

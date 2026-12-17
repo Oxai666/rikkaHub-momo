@@ -182,6 +182,15 @@
   <string name="backup_page_local_backup_export">导出为文件</string>
   <string name="backup_page_local_backup_import">备份文件导入</string>
   <string name="backup_page_password">密码</string>
+  <string name="backup_password_title_export">设置备份密码</string>
+  <string name="backup_password_title_import">输入备份密码</string>
+  <string name="backup_password_desc_export">备份里包含 API 密钥等凭据，会用这个密码整包加密；忘掉密码就打不开了。</string>
+  <string name="backup_password_desc_import">输入导出时设置的密码；以前没加密的老备份不用填。</string>
+  <string name="backup_password_hint">密码</string>
+  <string name="backup_password_repeat">再输一遍</string>
+  <string name="backup_password_mismatch">两次输入不一致</string>
+  <string name="backup_password_wrong">密码不对，无法解密备份</string>
+  <string name="backup_password_required">这个备份有密码保护，请先填密码</string>
   <string name="backup_page_path">路径</string>
   <string name="backup_page_reminder">提醒</string>
   <string name="backup_page_reminder_dismiss">忽略</string>

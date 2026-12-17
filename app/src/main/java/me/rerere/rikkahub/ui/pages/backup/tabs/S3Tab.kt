@@ -13,6 +13,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import me.rerere.ui.toast.ToastType
 import kotlinx.coroutines.launch
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.data.sync.BackupCrypto
+import me.rerere.rikkahub.data.sync.S3BackupItem
 import me.rerere.rikkahub.data.sync.s3.S3Config
 import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.components.ui.s3ConnectionItems
@@ -20,6 +22,7 @@ import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.pages.backup.BackupVM
 import me.rerere.rikkahub.ui.pages.backup.components.BackupFileInfo
 import me.rerere.rikkahub.ui.pages.backup.components.BackupFilesSheet
+import me.rerere.rikkahub.ui.pages.backup.components.BackupPasswordDialog
 import me.rerere.rikkahub.ui.pages.backup.components.RemoteBackupLayout
 import me.rerere.rikkahub.ui.pages.backup.components.RemoteBackupStatus
 import me.rerere.rikkahub.ui.pages.backup.components.backupContentItem
@@ -38,6 +41,8 @@ fun S3Tab(
     var showBackupFiles by remember { mutableStateOf(false) }
     var restoringItemId by remember { mutableStateOf<String?>(null) }
     var isBackingUp by remember { mutableStateOf(false) }
+    var showBackupPasswordDialog by remember { mutableStateOf(false) }
+    var pendingRestoreItem by remember { mutableStateOf<S3BackupItem?>(null) }
 
     fun updateS3Config(newConfig: S3Config) {
         vm.updateSettings { it.copy(s3Config = newConfig) }
@@ -65,26 +70,7 @@ fun S3Tab(
                 }
             }
         },
-        onBackup = {
-            scope.launch {
-                isBackingUp = true
-                runCatching {
-                    vm.backupToS3()
-                    vm.loadS3BackupFileItems()
-                    toaster.show(
-                        context.getString(R.string.backup_page_backup_success),
-                        type = ToastType.Success
-                    )
-                }.onFailure {
-                    it.printStackTrace()
-                    toaster.show(
-                        it.message ?: context.getString(R.string.backup_page_unknown_error),
-                        type = ToastType.Error
-                    )
-                }
-                isBackingUp = false
-            }
-        },
+        onBackup = { showBackupPasswordDialog = true },
     ) {
         RemoteBackupStatus(
             lastBackupTime = settings.backupReminderConfig.lastBackupTime,
@@ -140,11 +126,56 @@ fun S3Tab(
                     }
                 }
             },
-            onRestore = { item ->
+            onRestore = { item -> pendingRestoreItem = item },
+            onDismiss = { showBackupFiles = false },
+        )
+    }
+
+    if (showBackupPasswordDialog) {
+        BackupPasswordDialog(
+            title = stringResource(R.string.backup_password_title_export),
+            desc = stringResource(R.string.backup_password_desc_export),
+            confirmText = stringResource(R.string.backup_page_backup_now),
+            requireConfirm = true,
+            onDismiss = { showBackupPasswordDialog = false },
+            onConfirm = { pwd ->
+                showBackupPasswordDialog = false
+                scope.launch {
+                    isBackingUp = true
+                    runCatching {
+                        vm.backupToS3(pwd.toCharArray())
+                        vm.loadS3BackupFileItems()
+                        toaster.show(
+                            context.getString(R.string.backup_page_backup_success),
+                            type = ToastType.Success
+                        )
+                    }.onFailure {
+                        it.printStackTrace()
+                        toaster.show(
+                            it.message ?: context.getString(R.string.backup_page_unknown_error),
+                            type = ToastType.Error
+                        )
+                    }
+                    isBackingUp = false
+                }
+            },
+        )
+    }
+
+    pendingRestoreItem?.let { item ->
+        BackupPasswordDialog(
+            title = stringResource(R.string.backup_password_title_import),
+            desc = stringResource(R.string.backup_password_desc_import),
+            confirmText = stringResource(R.string.confirm),
+            requireConfirm = false,
+            allowEmpty = true,
+            onDismiss = { pendingRestoreItem = null },
+            onConfirm = { pwd ->
+                pendingRestoreItem = null
                 scope.launch {
                     restoringItemId = item.displayName
                     runCatching {
-                        vm.restoreFromS3(item = item)
+                        vm.restoreFromS3(item = item, password = pwd.takeIf { it.isNotEmpty() }?.toCharArray())
                         toaster.show(
                             context.getString(R.string.backup_page_restore_success),
                             type = ToastType.Success
@@ -153,18 +184,18 @@ fun S3Tab(
                         onShowRestartDialog()
                     }.onFailure { err ->
                         err.printStackTrace()
-                        toaster.show(
-                            context.getString(
-                                R.string.backup_page_restore_failed,
-                                err.message ?: ""
-                            ),
-                            type = ToastType.Error
-                        )
+                        val message = when {
+                            err is BackupCrypto.WrongBackupPasswordException ->
+                                context.getString(R.string.backup_password_wrong)
+                            err.message?.contains("password protected") == true ->
+                                context.getString(R.string.backup_password_required)
+                            else -> context.getString(R.string.backup_page_restore_failed, err.message ?: "")
+                        }
+                        toaster.show(message, type = ToastType.Error)
                     }
                     restoringItemId = null
                 }
             },
-            onDismiss = { showBackupFiles = false },
         )
     }
 }

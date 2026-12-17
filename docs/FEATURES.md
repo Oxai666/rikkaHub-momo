@@ -191,7 +191,7 @@ mcp__<server>__<tool>
 |---|---|
 | 本地备份（zip：settings.json + 数据库 + 附件） | `[原生]` |
 | WebDAV、S3、自动备份提醒、事务式恢复 | `[原生]` |
-| **备份不含凭据**（settings.json 里的 API key / OAuth token / 密钥池 / Web 服务访问密码一律清空） | `[新增]` |
+| **备份带凭据 + 密码加密**（导出必须设密码，整包 PBKDF2-SHA256 20 万次 + AES-256-GCM 加密；导入要输同一个密码，老的不加密备份仍可导入） | `[新增]` |
 
 ---
 
@@ -334,7 +334,7 @@ mcp__<server>__<tool>
 | Web 服务鉴权 | 本机 Web 服务没有访问密码不启动；有密码时强制 JWT（HMAC-SHA256，改密码后旧 token 立即失效）；JWT 开关与密码框在服务器运行中锁定（`jwtEnabled` 只在建 Ktor 模块时读一次） |
 | 浏览器 WebView | 关闭 `allowFileAccess` / `allowFileAccessFromFileURLs`（原先为 skill 卡片开的 file:// 入口已不存在）；`browser_*` 工具仍只接受 http(s) / about |
 | 出口防护 | `web_fetch` / `web_extract` 走 `GuardedDns` + 拦截器：每一跳解析都拒绝 loopback / 私网 / CGNAT / ULA / 169.254.169.254，30s callTimeout |
-| 备份脱敏 | 见「十二、备份与同步」：备份 zip 里的 settings.json 不含任何凭据 |
+| 备份加密 | 见「十二、备份与同步」：备份 zip 里含 API key / OAuth token / 访问密码，整包用用户设的密码加密（`BackupCrypto`：PBKDF2-SHA256 + AES-256-GCM，带版本头，老明文备份兼容） |
 
 ---
 

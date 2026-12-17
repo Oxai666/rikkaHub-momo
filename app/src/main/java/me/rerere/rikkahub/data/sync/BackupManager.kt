@@ -19,7 +19,6 @@ import kotlinx.serialization.json.jsonPrimitive
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.data.datastore.migration.SettingsJsonMigrator
-import me.rerere.rikkahub.data.datastore.redactedForBackup
 import me.rerere.rikkahub.data.db.AppDatabase
 import me.rerere.rikkahub.data.db.AppDatabaseFactory
 import me.rerere.rikkahub.data.db.SQLiteConfiguration
@@ -43,14 +42,21 @@ class BackupManager(
 ) {
     private val restoreMutex = Mutex()
 
-    suspend fun createBackup(includeDatabase: Boolean, includeFiles: Boolean): File = withContext(Dispatchers.IO) {
+    suspend fun createBackup(
+        includeDatabase: Boolean,
+        includeFiles: Boolean,
+        password: CharArray,
+    ): File = withContext(Dispatchers.IO) {
+        require(password.isNotEmpty()) { "backup password must not be empty" }
         val timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"))
         val archive = File.createTempFile("backup_${timestamp}_", ".zip", context.cacheDir)
+        val plainZip = File.createTempFile("backup_${timestamp}_plain_", ".zip", context.cacheDir)
         val staging = Files.createTempDirectory(context.cacheDir.toPath(), "backup-").toFile()
         try {
-            // 备份会被传到 WebDAV / S3：凭据（API key / OAuth token / 访问密码）不进备份
-            val settings = settingsStore.awaitLoaded().redactedForBackup()
-            ZipOutputStream(FileOutputStream(archive)).use { zip ->
+            // 备份里带凭据（API key / OAuth token / 访问密码），所以整包用密码加密后再落盘 / 上传
+            // （格式见 BackupCrypto：PBKDF2 + AES-256-GCM；没有密码打不开）
+            val settings = settingsStore.awaitLoaded()
+            ZipOutputStream(FileOutputStream(plainZip)).use { zip ->
                 zip.putNextEntry(ZipEntry("settings.json"))
                 val settingsJson = json.encodeSettings(settings, settingsStore.launchCountFlow.first())
                 zip.write(settingsJson.toByteArray(Charsets.UTF_8))
@@ -83,27 +89,51 @@ class BackupManager(
                     }
                 }
             }
+            BackupCrypto.encrypt(plainZip, archive, password)
             archive
         } catch (e: Throwable) {
             archive.delete()
             throw e
         } finally {
+            plainZip.delete()
             staging.deleteRecursively()
         }
     }
 
-    suspend fun stageRestore(archive: File, includeDatabase: Boolean, includeFiles: Boolean) =
+    /**
+     * 校验并暂存备份，下次启动时应用。
+     *
+     * 密码加密的备份必须给对 [password]（不对抛 [BackupCrypto.WrongBackupPasswordException]）；
+     * 早先的明文 zip 备份没有加密头，仍然不需要密码、按老路恢复。
+     */
+    suspend fun stageRestore(
+        archive: File,
+        includeDatabase: Boolean,
+        includeFiles: Boolean,
+        password: CharArray? = null,
+    ) =
         withContext(Dispatchers.IO) {
             restoreMutex.withLock {
                 val restore = pendingRestore(context)
                 val staging = restore.createStagingDirectory()
+                var decrypted: File? = null
                 try {
+                    val zipFile = if (BackupCrypto.isEncrypted(archive)) {
+                        val pwd = password?.takeIf { it.isNotEmpty() }
+                            ?: throw IllegalArgumentException("backup is password protected")
+                        File.createTempFile("backup-decrypt-", ".zip", context.cacheDir).also { out ->
+                            decrypted = out
+                            BackupCrypto.decrypt(archive, out, pwd)
+                        }
+                    } else {
+                        archive
+                    }
                     val payload = File(staging, "payload")
                     val stagedDatabase = File(payload, "database/${SQLiteConfiguration.DATABASE_NAME}")
                     val stagedWal = File(stagedDatabase.path + "-wal")
                     val seen = mutableSetOf<String>()
                     var restoredEntries = 0
-                    ZipFile(archive).use { zip ->
+                    ZipFile(zipFile).use { zip ->
                         for (entry in zip.entries()) {
                             currentCoroutineContext().ensureActive()
                             if (entry.isDirectory) continue
@@ -159,6 +189,7 @@ class BackupManager(
                     currentCoroutineContext().ensureActive()
                     restore.publish(staging)
                 } finally {
+                    decrypted?.delete()
                     staging.deleteRecursively()
                 }
             }

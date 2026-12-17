@@ -24,11 +24,14 @@ import me.rerere.hugeicons.stroke.View
 import me.rerere.hugeicons.stroke.ViewOff
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.datastore.WebDavConfig
+import me.rerere.rikkahub.data.sync.BackupCrypto
+import me.rerere.rikkahub.data.sync.webdav.WebDavBackupItem
 import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.pages.backup.BackupVM
 import me.rerere.rikkahub.ui.pages.backup.components.BackupFileInfo
 import me.rerere.rikkahub.ui.pages.backup.components.BackupFilesSheet
+import me.rerere.rikkahub.ui.pages.backup.components.BackupPasswordDialog
 import me.rerere.rikkahub.ui.pages.backup.components.RemoteBackupLayout
 import me.rerere.rikkahub.ui.pages.backup.components.RemoteBackupStatus
 import me.rerere.rikkahub.ui.pages.backup.components.backupContentItem
@@ -47,6 +50,9 @@ fun WebDavTab(
     var showBackupFiles by remember { mutableStateOf(false) }
     var restoringItemId by remember { mutableStateOf<String?>(null) }
     var isBackingUp by remember { mutableStateOf(false) }
+    // 导出要先设密码（备份里带凭据、整包加密），恢复要输导出时的那个密码
+    var showBackupPasswordDialog by remember { mutableStateOf(false) }
+    var pendingRestoreItem by remember { mutableStateOf<WebDavBackupItem?>(null) }
 
     fun updateWebDavConfig(newConfig: WebDavConfig) {
         vm.updateSettings { it.copy(webDavConfig = newConfig) }
@@ -74,26 +80,7 @@ fun WebDavTab(
                 }
             }
         },
-        onBackup = {
-            scope.launch {
-                isBackingUp = true
-                runCatching {
-                    vm.backup()
-                    vm.loadBackupFileItems()
-                    toaster.show(
-                        context.getString(R.string.backup_page_backup_success),
-                        type = ToastType.Success
-                    )
-                }.onFailure {
-                    it.printStackTrace()
-                    toaster.show(
-                        it.message ?: context.getString(R.string.backup_page_unknown_error),
-                        type = ToastType.Error
-                    )
-                }
-                isBackingUp = false
-            }
-        },
+        onBackup = { showBackupPasswordDialog = true },
     ) {
         RemoteBackupStatus(
             lastBackupTime = settings.backupReminderConfig.lastBackupTime,
@@ -201,11 +188,56 @@ fun WebDavTab(
                     }
                 }
             },
-            onRestore = { item ->
+            onRestore = { item -> pendingRestoreItem = item },
+            onDismiss = { showBackupFiles = false },
+        )
+    }
+
+    if (showBackupPasswordDialog) {
+        BackupPasswordDialog(
+            title = stringResource(R.string.backup_password_title_export),
+            desc = stringResource(R.string.backup_password_desc_export),
+            confirmText = stringResource(R.string.backup_page_backup_now),
+            requireConfirm = true,
+            onDismiss = { showBackupPasswordDialog = false },
+            onConfirm = { pwd ->
+                showBackupPasswordDialog = false
+                scope.launch {
+                    isBackingUp = true
+                    runCatching {
+                        vm.backup(pwd.toCharArray())
+                        vm.loadBackupFileItems()
+                        toaster.show(
+                            context.getString(R.string.backup_page_backup_success),
+                            type = ToastType.Success
+                        )
+                    }.onFailure {
+                        it.printStackTrace()
+                        toaster.show(
+                            it.message ?: context.getString(R.string.backup_page_unknown_error),
+                            type = ToastType.Error
+                        )
+                    }
+                    isBackingUp = false
+                }
+            },
+        )
+    }
+
+    pendingRestoreItem?.let { item ->
+        BackupPasswordDialog(
+            title = stringResource(R.string.backup_password_title_import),
+            desc = stringResource(R.string.backup_password_desc_import),
+            confirmText = stringResource(R.string.confirm),
+            requireConfirm = false,
+            allowEmpty = true,
+            onDismiss = { pendingRestoreItem = null },
+            onConfirm = { pwd ->
+                pendingRestoreItem = null
                 scope.launch {
                     restoringItemId = item.displayName
                     runCatching {
-                        vm.restore(item = item)
+                        vm.restore(item = item, password = pwd.takeIf { it.isNotEmpty() }?.toCharArray())
                         toaster.show(
                             context.getString(R.string.backup_page_restore_success),
                             type = ToastType.Success
@@ -214,18 +246,18 @@ fun WebDavTab(
                         onShowRestartDialog()
                     }.onFailure { err ->
                         err.printStackTrace()
-                        toaster.show(
-                            context.getString(
-                                R.string.backup_page_restore_failed,
-                                err.message ?: ""
-                            ),
-                            type = ToastType.Error
-                        )
+                        val message = when {
+                            err is BackupCrypto.WrongBackupPasswordException ->
+                                context.getString(R.string.backup_password_wrong)
+                            err.message?.contains("password protected") == true ->
+                                context.getString(R.string.backup_password_required)
+                            else -> context.getString(R.string.backup_page_restore_failed, err.message ?: "")
+                        }
+                        toaster.show(message, type = ToastType.Error)
                     }
                     restoringItemId = null
                 }
             },
-            onDismiss = { showBackupFiles = false },
         )
     }
 }

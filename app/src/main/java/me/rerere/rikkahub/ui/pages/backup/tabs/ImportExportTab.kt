@@ -29,11 +29,13 @@ import me.rerere.hugeicons.stroke.FileExport
 import me.rerere.hugeicons.stroke.FileImport
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.datastore.WebDavConfig
+import me.rerere.rikkahub.data.sync.BackupCrypto
 import me.rerere.rikkahub.data.sync.importer.DeepSeekImportResult
 import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.pages.backup.BackupVM
 import me.rerere.rikkahub.ui.pages.backup.components.BackupActionIcon
+import me.rerere.rikkahub.ui.pages.backup.components.BackupPasswordDialog
 import me.rerere.rikkahub.ui.pages.backup.components.backupContentItem
 import java.io.File
 import java.io.FileInputStream
@@ -52,7 +54,11 @@ fun ImportExportTab(
     val selectedBackupItems by vm.localBackupItems.collectAsStateWithLifecycle()
     var isExporting by remember { mutableStateOf(false) }
     var isRestoring by remember { mutableStateOf(false) }
-    var showImportConfirmDialog by remember { mutableStateOf(false) }
+    // 导出要先设一个密码（备份里带 API 密钥等凭据，整包加密）；导入要输同一个密码
+    var showExportPasswordDialog by remember { mutableStateOf(false) }
+    var showImportPasswordDialog by remember { mutableStateOf(false) }
+    var exportPassword by remember { mutableStateOf<CharArray?>(null) }
+    var importPassword by remember { mutableStateOf<CharArray?>(null) }
     var deepSeekImportResult by remember { mutableStateOf<DeepSeekImportResult?>(null) }
 
     // 导入类型：local、chatbox、cherry、deepseek
@@ -66,8 +72,10 @@ fun ImportExportTab(
             scope.launch {
                 isExporting = true
                 runCatching {
-                    // 导出文件
-                    val exportFile = vm.exportToFile()
+                    // 导出文件（用刚设的密码加密整包）
+                    val password = exportPassword ?: error("backup password missing")
+                    val exportFile = vm.exportToFile(password)
+                    exportPassword = null
 
                     // 复制到用户选择的位置
                     context.contentResolver.openOutputStream(targetUri)?.use { outputStream ->
@@ -115,8 +123,9 @@ fun ImportExportTab(
                                 }
                             }
 
-                            // 从临时文件恢复
-                            vm.restoreFromLocalFile(tempFile)
+                            // 从临时文件恢复（加密备份要密码；老备份不用）
+                            vm.restoreFromLocalFile(tempFile, importPassword)
+                            importPassword = null
 
                             // 清理临时文件
                             tempFile.delete()
@@ -172,10 +181,14 @@ fun ImportExportTab(
                     }
                 }.onFailure { e ->
                     e.printStackTrace()
-                    toaster.show(
-                        context.getString(R.string.backup_page_restore_failed, e.message ?: ""),
-                        type = ToastType.Error
-                    )
+                    val message = when {
+                        e is BackupCrypto.WrongBackupPasswordException ->
+                            context.getString(R.string.backup_password_wrong)
+                        e.message?.contains("password protected") == true ->
+                            context.getString(R.string.backup_password_required)
+                        else -> context.getString(R.string.backup_page_restore_failed, e.message ?: "")
+                    }
+                    toaster.show(message, type = ToastType.Error)
                 }
                 isRestoring = false
             }
@@ -204,11 +217,7 @@ fun ImportExportTab(
             }
             item(
                 onClick = if (!isExporting) {
-                    {
-                        val timestamp = LocalDateTime.now()
-                            .format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"))
-                        createDocumentLauncher.launch("rikkahub_backup_$timestamp.zip")
-                    }
+                    { showExportPasswordDialog = true }
                 } else null,
                 headlineContent = { Text(stringResource(R.string.backup_page_local_backup_export)) },
                 supportingContent = {
@@ -226,7 +235,7 @@ fun ImportExportTab(
             item(
                 onClick = if (!isRestoring) {
                     {
-                        showImportConfirmDialog = true
+                        showImportPasswordDialog = true
                     }
                 } else null,
                 headlineContent = { Text(stringResource(R.string.backup_page_local_backup_import)) },
@@ -317,26 +326,36 @@ fun ImportExportTab(
         )
     }
 
-    if (showImportConfirmDialog) {
-        AlertDialog(
-            onDismissRequest = { showImportConfirmDialog = false },
-            title = { Text(stringResource(R.string.backup_page_local_backup_import)) },
-            text = { Text(stringResource(R.string.backup_page_import_overwrite_confirm)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showImportConfirmDialog = false
-                        importType = "local"
-                        openDocumentLauncher.launch(arrayOf("application/zip"))
-                    }
-                ) {
-                    Text(stringResource(R.string.confirm))
-                }
+    if (showExportPasswordDialog) {
+        BackupPasswordDialog(
+            title = stringResource(R.string.backup_password_title_export),
+            desc = stringResource(R.string.backup_password_desc_export),
+            confirmText = stringResource(R.string.backup_page_local_backup_export),
+            requireConfirm = true,
+            onDismiss = { showExportPasswordDialog = false },
+            onConfirm = { pwd ->
+                showExportPasswordDialog = false
+                exportPassword = pwd.toCharArray()
+                val timestamp = LocalDateTime.now()
+                    .format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"))
+                createDocumentLauncher.launch("rikkahub_backup_$timestamp.zip")
             },
-            dismissButton = {
-                TextButton(onClick = { showImportConfirmDialog = false }) {
-                    Text(stringResource(R.string.cancel))
-                }
+        )
+    }
+
+    if (showImportPasswordDialog) {
+        BackupPasswordDialog(
+            title = stringResource(R.string.backup_password_title_import),
+            desc = stringResource(R.string.backup_password_desc_import),
+            confirmText = stringResource(R.string.confirm),
+            requireConfirm = false,
+            allowEmpty = true,
+            onDismiss = { showImportPasswordDialog = false },
+            onConfirm = { pwd ->
+                showImportPasswordDialog = false
+                importPassword = pwd.takeIf { it.isNotEmpty() }?.toCharArray()
+                importType = "local"
+                openDocumentLauncher.launch(arrayOf("application/zip"))
             },
         )
     }
