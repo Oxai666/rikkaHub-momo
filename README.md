@@ -147,11 +147,3 @@ Kotlin · Jetpack Compose · Material 3 Expressive · Room · Paging · Media3 �
 ## 许可证
 
 AGPL-3.0。保留上游版权声明，修改与分发须同样以 AGPL-3.0 开源。
-
-## Roadmap
-
-- [ ] 为 `WsFrameCodec` 与 `CdpFetchDecision` 补单元测试（当前全仓库 181 个测试，浏览器子系统尚无覆盖）
-- [ ] 让 `AppShapes` 覆盖更多容器，统一圆角层级
-- [ ] 工作流常驻触发服务：WiFi、蓝牙、亮灭屏这些动态触发器现在只在 App 进程活着时生效
-- [ ] Root PTY 的空闲回收与会话时长上限（目前可以开多个、不设上限）
-- [ ] 跟随上游 rebase 到最新 Compose 版本
