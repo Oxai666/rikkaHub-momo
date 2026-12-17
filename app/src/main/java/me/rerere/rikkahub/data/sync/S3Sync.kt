@@ -66,7 +66,9 @@ class S3Sync(
             .sortedByDescending { it.lastModified }
     }
 
-    suspend fun restoreFromS3(config: S3Config, item: S3BackupItem, password: CharArray?) = withContext(Dispatchers.IO) {
+    suspend fun restoreFromS3(config: S3Config, item: S3BackupItem, password: CharArray?) = withContext(
+        Dispatchers.IO
+    ) {
         val client = getS3Client(config)
         val backupFile = File.createTempFile("restore-", ".zip", context.cacheDir)
 
@@ -110,7 +112,6 @@ class S3Sync(
         includeFiles = S3Config.BackupItem.FILES in config.items,
         password = password,
     )
-
 }
 
 data class S3BackupItem(
