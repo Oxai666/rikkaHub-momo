@@ -1,0 +1,109 @@
+name: Signed release (artifact only)
+
+# 只打正式签名的 release APK 并作为 artifact 上传，**不创建 GitHub Release**。
+# 手动触发：Actions → Signed release (artifact only) → Run workflow（选 feat/flit-ui）。
+# 签名沿用 KEY_BASE64 / KEYSTORE_PASSWORD / KEYSTORE_ALIAS 三个 secret，没配就退回 debug 签名。
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'jetbrains'
+          java-version: '21'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: web-ui/pnpm-lock.yaml
+
+      - name: Install web-ui dependencies
+        working-directory: web-ui
+        run: pnpm install --frozen-lockfile
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Make gradlew executable
+        run: chmod +x gradlew
+
+      - name: Prepare signing (optional)
+        env:
+          KEY_BASE64: ${{ secrets.KEY_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEYSTORE_ALIAS: ${{ secrets.KEYSTORE_ALIAS }}
+        run: |
+          if [ -n "$KEY_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEYSTORE_ALIAS" ]; then
+            printf '%s' "$KEY_BASE64" | base64 -d > app/app.key
+            printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
+              "$GITHUB_WORKSPACE/app/app.key" \
+              "$KEYSTORE_PASSWORD" \
+              "$KEYSTORE_ALIAS" \
+              "$KEYSTORE_PASSWORD" > local.properties
+            echo "使用正式签名 (alias=$KEYSTORE_ALIAS)"
+          else
+            echo "签名 secret 不全（需要 KEY_BASE64 + KEYSTORE_PASSWORD + KEYSTORE_ALIAS），release 退回 debug 签名"
+          fi
+
+      - name: Provide placeholder google-services.json
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          mkdir -p app
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+            echo "使用仓库 secret 里的真实配置"
+          else
+            printf '%s' '{"project_info":{"project_number":"0","project_id":"bdcc-debug","storage_bucket":"bdcc-debug.appspot.com"},"client":[{"client_info":{"mobilesdk_app_id":"1:0:android:0000000000000000","android_client_info":{"package_name":"me.rikkahub.momo"}},"oauth_client":[],"api_key":[{"current_key":"AIzaSyAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"}],"services":{"appinvite_service":{"other_platform_oauth_client":[]}}},{"client_info":{"mobilesdk_app_id":"1:0:android:1111111111111111","android_client_info":{"package_name":"me.rikkahub.momo.debug"}},"oauth_client":[],"api_key":[{"current_key":"AIzaSyBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"}],"services":{"appinvite_service":{"other_platform_oauth_client":[]}}}]}' > app/google-services.json
+            echo "使用占位配置"
+          fi
+          python3 -c "import json;json.load(open('app/google-services.json'));print('google-services.json ok')"
+
+      - name: Build release APK
+        run: |
+          set -o pipefail
+          ./gradlew assembleGithubRelease --stacktrace --no-daemon 2>&1 | tee build.log
+
+      - name: Upload APK
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: momo-release-signed-${{ github.sha }}
+          path: app/build/outputs/apk/github/release/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Publish build log to ci-log branch
+        if: failure()
+        run: |
+          mkdir -p .ci
+          if [ -f build.log ]; then
+            cp build.log .ci/build.log
+          else
+            echo "(build.log 不存在 —— gradle 那一步可能没跑到)" > .ci/build.log
+          fi
+          git config user.name "ci-bot"
+          git config user.email "ci-bot@users.noreply.github.com"
+          git checkout -B ci-log
+          git add -f .ci/build.log
+          git commit -m "ci: signed release log for ${{ github.sha }}" || true
+          git push -f origin ci-log
