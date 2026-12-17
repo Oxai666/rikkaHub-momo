@@ -804,8 +804,8 @@ private class FoldedCornerShape(
 /**
  * `<proposed_plan>` 渲染成的方案卡：折角便签 + 编号步骤 + 待确认/已执行 + 执行/改一下/复制。
  *
- * 「执行方案」「改一下」只是把一句话填进输入框（不自动发送，免得误触直接发一轮请求）；
- * 状态只在本地 rememberSaveable，刷新会话会回到「待确认」。
+ * 「执行方案」「改一下」只把一句话填进输入框（不自动发送，免得误触直接发一轮请求）。
+ * 状态是本地 rememberSaveable，刷新会话会回到「待确认」。
  */
 @Composable
 private fun ProposedPlanCard(

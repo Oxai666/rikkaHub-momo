@@ -208,6 +208,8 @@ mcp__<server>__<tool>
 | **Material 3 Expressive + FLIT 风格 UI** | `[新增]` |
 | **上下文占用卡片**（顶栏圆环 + 卡片：顶栏优先使用最近请求真实 usage，压缩检查点之后还没发新请求时按估算、不显示压缩前的旧 usage；各分类由 `ChatService.estimateContextTools` 走真实装配算：**系统提示词**=用户设的那段（助手/会话级，没设就是 0）、**工具定义（N 个）**=逐工具 name+描述+schema（不含 MCP）、**工具提示词**=非技能工具 `systemPrompt` + 工作区提示词（`WorkspaceReminderTransformer` 实跑算，含 AGENTS.md）、**技能**=`use_skill` 的 `<available_skills>`、**MCP 工具（N 个）**=`mcp__*` 工具定义、**记忆**=`buildMemoryPrompt`、**规则规范**=模式注入+世界书（`collectInjections` 按实际启用/触发）+Plan 规程；「对话」只算最后一个压缩检查点之后的消息；token 估算中文按 0.75/字、英文 0.25/字（不再是统一 /4，中文不再被低估导致一大块「其他」）；18dp 多色占比条按已用值缩放；显示缓存、最近请求、当前提供商与余额） | `[新增]` |
 
+| **`<proposed_plan>` 方案卡（折角便签重做）** | `ProposedPlanParser` 多解析出 `blocks`：`## 小节`→小节标题（3dp 主色竖条）、`1. xxx` 有序列表→编号步骤（等宽 `01` 徽章 + 编号间虚线，缩进续行并入当前步，代码块内不误判）、其余走 Markdown；卡片换 `FoldedCornerShape` 折角便签 + `方案` 徽标 + 标题 + 共 N 步 + 状态 pill（待确认→已执行），底部「执行方案 / 改一下 / 复制」——前两个只把一句话填进输入框（`onFillInput`，不自动发送），复制只拷方案 markdown；状态是本地 `rememberSaveable` | `[新增]` |
+
 ### 工具提示词（`Tool.systemPrompt`，拼进系统提示词）
 
 | 工具 | 提示词内容 |

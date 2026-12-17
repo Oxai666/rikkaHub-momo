@@ -7,7 +7,13 @@ import org.junit.Test
 
 class ProposedPlanParserTest {
 
-    private fun wrap(body: String) = "前言\n${ProposedPlanParser.OPEN_TAG}\n$body\n${ProposedPlanParser.CLOSE_TAG}\n后面"
+    private fun wrap(body: String) = buildString {
+        appendLine("前言")
+        appendLine(ProposedPlanParser.OPEN_TAG)
+        appendLine(body)
+        appendLine(ProposedPlanParser.CLOSE_TAG)
+        append("后面")
+    }
 
     @Test
     fun `解析出标题、小节和编号步骤`() {
