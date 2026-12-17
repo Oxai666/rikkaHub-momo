@@ -41,15 +41,16 @@ class ProposedPlanParserTest {
         assertTrue(blocks[0] is ProposedPlanParser.Block.Heading)
         assertEquals("目标", (blocks[0] as ProposedPlanParser.Block.Heading).text)
         assertTrue(blocks[1] is ProposedPlanParser.Block.Markdown)
-        val steps = blocks[2] as ProposedPlanParser.Block.Steps
+        assertEquals("步骤", (blocks[2] as ProposedPlanParser.Block.Heading).text)
+        val steps = blocks[3] as ProposedPlanParser.Block.Steps
         assertEquals(3, steps.items.size)
         assertEquals(1, steps.items[0].number)
         assertEquals("改解析器", steps.items[0].text)
         // 缩进的续行并进当前步
         assertEquals("改卡片 UI\n- 折角便签", steps.items[1].text)
         assertEquals(3, steps.items[2].number)
-        assertEquals("验证", (blocks[3] as ProposedPlanParser.Block.Heading).text)
-        assertTrue((blocks[4] as ProposedPlanParser.Block.Markdown).text.contains("gradlew test"))
+        assertEquals("验证", (blocks[4] as ProposedPlanParser.Block.Heading).text)
+        assertTrue((blocks[5] as ProposedPlanParser.Block.Markdown).text.contains("gradlew test"))
     }
 
     @Test
