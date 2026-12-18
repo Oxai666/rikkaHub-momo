@@ -572,3 +572,24 @@ pre.rich-chart { white-space: normal; background: var(--surface-high); border: 1
 .message:hover .message-footer .message-controls, .message-footer .message-controls:focus-within { opacity: 1; }
 .message.user .message-footer { width: 100%; }
 .message.user .message-meta { display: none; }
+
+/* 用户气泡按钮固定在气泡下方 */
+.message.user .message-footer { order: 3; }
+
+/* ---- 审批模式菜单 + 确认弹窗 ---- */
+.approval-menu-anchor { position: relative; }
+.approval-trigger { display: inline-flex; align-items: center; gap: 1px; padding: 6px 7px; min-height: 32px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); }
+.approval-trigger .icon { width: 18px; height: 18px; }
+.approval-trigger .chevron { width: 12px; height: 12px; transform: rotate(180deg); opacity: .8; }
+.approval-trigger.yolo { color: var(--primary); background: var(--accent-bg); }
+.approval-menu { left: 0; bottom: 46px; width: 196px; padding: 8px; border-radius: 18px; background: var(--surface-highest); box-shadow: var(--shadow); }
+.approval-menu button { display: flex; align-items: center; gap: 11px; width: 100%; padding: 10px 12px; border: 0; border-radius: 11px; background: transparent; color: var(--on-surface); font-size: 13px; text-align: left; }
+.approval-menu button .icon { width: 19px; height: 19px; flex: none; }
+.approval-menu button .check { margin-left: auto; width: 16px; height: 16px; opacity: 0; }
+.approval-menu button[aria-checked="true"] { background: var(--accent-bg); }
+.approval-menu button[aria-checked="true"] .check { opacity: 1; }
+.yolo-confirm p { margin: 0 0 18px; font-size: 14px; line-height: 1.7; color: var(--on-surface); }
+.yolo-confirm-check { display: flex; align-items: center; gap: 10px; margin-bottom: 22px; font-size: 13px; }
+.yolo-confirm-check input { width: 18px; height: 18px; min-width: 18px; flex: none; accent-color: var(--primary); margin: 0; }
+.yolo-confirm-actions { display: flex; justify-content: flex-end; gap: 10px; }
+.yolo-confirm-actions button { min-width: 94px; min-height: 42px; padding: 0 18px; border-radius: 999px; }

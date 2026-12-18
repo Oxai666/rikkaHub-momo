@@ -431,18 +431,53 @@ $('model-list').addEventListener('click', e => {
 });
 let approvalPending = null;
 function applyApprovalUi(enabled) {
-  $('auto-approval').checked = !!enabled;
-  $('approval-label').textContent = enabled ? t('无审批模式') : t('逐次审批');
+  const yolo = !!enabled;
+  const trigger = $('approval-trigger');
+  if (!trigger) return;
+  trigger.classList.toggle('yolo', yolo);
+  trigger.querySelector('use').setAttribute('href', yolo ? '#i-shield-alert' : '#i-shield');
+  trigger.setAttribute('aria-label', yolo ? t('无审批') : t('逐项审批'));
+  trigger.title = yolo ? t('无审批') : t('逐项审批');
+  const menu = $('approval-menu');
+  if (menu) menu.querySelectorAll('[data-approval-mode]').forEach(b => b.setAttribute('aria-checked', String((b.dataset.approvalMode === 'yolo') === yolo)));
 }
-$('auto-approval').addEventListener('change', e => {
-  const enabled = e.target.checked;
+function closeApprovalMenu() {
+  if ($('approval-menu')) $('approval-menu').hidden = true;
+  if ($('approval-trigger')) $('approval-trigger').setAttribute('aria-expanded', 'false');
+}
+function setApprovalMode(enabled) {
   approvalPending = enabled;
   applyApprovalUi(enabled);
+  closeApprovalMenu();
   safe(async () => {
     try { await action('autoApproval', {enabled}); }
     finally { approvalPending = null; if (state) render(); }
   });
+}
+function confirmEnableYolo() {
+  dialog(t('确认启用无审批模式？'), `<div class="yolo-confirm"><p>${esc(t('启用无审批模式后，智能体将减少确认步骤，并且可以直接执行更多操作，包括敏感操作、文件修改或外部命令。仅建议在你信任当前任务时使用。'))}</p><label class="check yolo-confirm-check"><input id="yolo-confirm-check" type="checkbox">${esc(t('我已了解风险，并愿意继续'))}</label><div class="yolo-confirm-actions"><button type="button" id="yolo-cancel">${esc(t('取消'))}</button><button type="button" id="yolo-confirm" class="primary" disabled>${esc(t('启用无审批'))}</button></div></div>`);
+  $('yolo-confirm-check').addEventListener('change', e => { $('yolo-confirm').disabled = !e.target.checked; });
+  $('yolo-cancel').addEventListener('click', () => $('dialog').close());
+  $('yolo-confirm').addEventListener('click', () => { $('dialog').close(); setApprovalMode(true); });
+}
+$('approval-trigger').addEventListener('click', e => {
+  e.stopPropagation();
+  const menu = $('approval-menu');
+  menu.hidden = !menu.hidden;
+  $('approval-trigger').setAttribute('aria-expanded', String(!menu.hidden));
+  if (!$('composer-menu').hidden) { $('composer-menu').hidden = true; $('composer-more').setAttribute('aria-expanded', 'false'); }
 });
+$('approval-menu').addEventListener('click', e => {
+  const item = e.target.closest('[data-approval-mode]');
+  if (!item) return;
+  e.stopPropagation();
+  const yolo = item.dataset.approvalMode === 'yolo';
+  const current = !!(approvalPending ?? state?.autoApproval);
+  if (yolo === current) { closeApprovalMenu(); return; }
+  if (yolo) { closeApprovalMenu(); confirmEnableYolo(); }
+  else setApprovalMode(false);
+});
+document.addEventListener('click', e => { if (!e.target.closest('.approval-menu-anchor')) closeApprovalMenu(); });
 function resizeInput() { $('input').style.height = 'auto'; $('input').style.height = `${Math.min(160,Math.max(44,$('input').scrollHeight))}px`; }
 $('input').addEventListener('input', () => { resizeInput(); if (state) render(); });
 $('input').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } });
@@ -451,7 +486,7 @@ $('attach').addEventListener('click',() => $('file-input').click()); $('file-inp
 for (const name of ['dragenter','dragover']) $('drop-zone').addEventListener(name,e => { e.preventDefault(); $('drop-zone').classList.add('dragging'); });
 for (const name of ['dragleave','drop']) $('drop-zone').addEventListener(name,e => { e.preventDefault(); $('drop-zone').classList.remove('dragging'); if (name === 'drop') uploadFiles([...e.dataTransfer.files]); });
 document.addEventListener('keydown',e => {
-  if (e.key === 'Escape') { $('composer-menu').hidden = true; $('composer-more').setAttribute('aria-expanded','false'); closeSidebar(); }
+  if (e.key === 'Escape') { $('composer-menu').hidden = true; $('composer-more').setAttribute('aria-expanded','false'); closeApprovalMenu(); closeSidebar(); }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && state && !$('settings').open && !$('dialog').open) { e.preventDefault(); safe(async () => { await action('new'); selectHistory('normal'); closeSidebar(); }); }
 });
 document.addEventListener('input',e => { if (e.target.id === 'tools-search') renderTools(); });
