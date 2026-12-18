@@ -29,7 +29,7 @@ object RpStyleRules {
     val RESERVED_PATTERNS = setOf(
         "*", "**", "~~", "`",
         "#", "##", "###", "####", "#####", "######",
-        ">", "\"", "「", "『",
+        ">",
     )
 
     data class Rule(
@@ -73,7 +73,20 @@ object RpStyleRules {
     private fun customRules(rules: List<Rule>): List<Rule> =
         rules.filter { !isReserved(it.pattern) }.sortedByDescending { it.pattern.length }
 
-    private fun hexOf(color: Color): String = String.format("#%06X", color.toArgb() and 0xFFFFFF)
+    /**
+     * 转成 CSS 颜色：不带透明用 `#RRGGBB`，带透明用 `#RRGGBBAA`（CSS 的 alpha 在最后，
+     * BetterText 的 parseCssColor 就是这么认的）。之前只输出 RGB 会把手调半透明的规则变实。
+     */
+    internal fun cssColor(color: Color): String {
+        val argb = color.toArgb()
+        val alpha = (argb ushr 24) and 0xFF
+        val rgb = argb and 0xFFFFFF
+        return if (alpha == 0xFF) {
+            String.format("#%06X", rgb)
+        } else {
+            String.format("#%06X%02X", rgb, alpha)
+        }
+    }
 
     /**
      * 把自定义包裹 `%文字%` 换成带颜色的 `<span>`。
@@ -198,12 +211,12 @@ object RpStyleRules {
             }
             // 自定义包裹
             val rule = customs.firstOrNull { line.startsWith(it.pattern, i) }
-            if (rule != null) {
+            if (rule != null && canOpenCustom(line, i, rule.pattern)) {
                 val bodyStart = i + rule.pattern.length
-                val close = line.indexOf(rule.pattern, bodyStart)
+                val close = findCustomClose(line, bodyStart, rule.pattern)
                 if (close > bodyStart) {
                     val inner = line.substring(bodyStart, close)
-                    out.append("<span style=\"color:").append(hexOf(rule.color)).append("\">")
+                    out.append("<span style=\"color:").append(cssColor(rule.color)).append("\">")
                     out.append(escapeHtml(inner))
                     out.append("</span>")
                     i = close + rule.pattern.length
@@ -213,8 +226,11 @@ object RpStyleRules {
                     out.append(line, i, line.length)
                     return out.toString()
                 }
+            }
+            if (rule != null) {
+                // 没配上对：分隔符原样输出，别吞字符
                 out.append(rule.pattern)
-                i = bodyStart
+                i += rule.pattern.length
                 continue
             }
             out.append(c)
@@ -222,6 +238,38 @@ object RpStyleRules {
         }
         return out.toString()
     }
+
+    /**
+     * 自定义分隔符能不能在这里当「开头」：
+     *  - 前面不能紧贴 ASCII 字母/数字（挡住 `50%`、`20%` 这种百分号、`a||b` 这种运算符）
+     *  - 后面不能是空白（`% 强调 %` 这种不算包裹）
+     */
+    private fun canOpenCustom(line: String, index: Int, pattern: String): Boolean {
+        val after = index + pattern.length
+        if (after >= line.length || line[after].isWhitespace()) return false
+        val prev = line.getOrNull(index - 1) ?: return true
+        return !prev.isAsciiAlnum()
+    }
+
+    /**
+     * 从 [from] 起找第一个合法的闭合分隔符：前面不能是空白、后面不能紧贴
+     * ASCII 字母/数字
+     */
+    private fun findCustomClose(line: String, from: Int, pattern: String): Int {
+        var at = line.indexOf(pattern, from)
+        while (at >= 0) {
+            val prev = line.getOrNull(at - 1)
+            val after = at + pattern.length
+            val next = line.getOrNull(after)
+            val okPrev = prev != null && !prev.isWhitespace()
+            val okNext = next == null || !next.isAsciiAlnum()
+            if (okPrev && okNext) return at
+            at = line.indexOf(pattern, at + pattern.length)
+        }
+        return -1
+    }
+
+    private fun Char.isAsciiAlnum(): Boolean = this in '0'..'9' || this in 'a'..'z' || this in 'A'..'Z'
 
     /** 从 `<tag ...>` 开头跳到对应 `</tag>` 之后；自闭合/没有闭合标签就只跳过标签本身 */
     private fun skipHtmlElement(line: String, start: Int, tagEnd: Int): Int {

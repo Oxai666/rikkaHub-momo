@@ -181,15 +181,8 @@ fun MarkdownBlock(
             // 完全是两回事。之前这里把 RP 的 `>` 规则写进 quotedText，等于让块引用
             // 颜色去抢引号文字的位置 —— 一配 `>`，「引号内文字高亮」开关就彻底失效。
             // 现在拆开：quotedText 归引号，quoteColor（块的竖线）归 `>`。
-            // 引号内文字高亮开关优先：开了就一定用主题色（以前会被旧的引号 RP 规则盖掉，开关像没生效）。
-            // 关掉时才退回 RP 规则里 `"` / `「` / `『` 的旧配置。
-            quotedText = when {
-                enableQuoteHighlight -> SpanStyle(color = quoteColor)
-                ruleColor("\"") != null -> SpanStyle(color = ruleColor("\"")!!)
-                ruleColor("「") != null -> SpanStyle(color = ruleColor("「")!!)
-                ruleColor("『") != null -> SpanStyle(color = ruleColor("『")!!)
-                else -> null
-            },
+            // 引号内文字只看这个开关（旧版 RP 里 `"` / `「` / `『` 的规则已撤掉，避免开关被规则盖住）
+            quotedText = if (enableQuoteHighlight) SpanStyle(color = quoteColor) else null,
             // 块引用 `>` 只染左边那条竖线，不碰正文。
             quoteColor = ruleColor(">") ?: defaultTheme.quoteColor,
         )

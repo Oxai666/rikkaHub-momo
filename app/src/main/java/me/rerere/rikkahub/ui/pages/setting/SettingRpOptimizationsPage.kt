@@ -285,6 +285,9 @@ fun SettingRpOptimizationsPage(vm: SettingVM = koinViewModel()) {
     if (showAddDialog || editingRule != null) {
         RpStyleRuleDialog(
             rule = editingRule,
+            existingPatterns = displaySetting.rpStyleRules
+                .filter { it.id != editingRule?.id }
+                .map { it.pattern.trim() },
             onDismiss = {
                 showAddDialog = false
                 editingRule = null
@@ -332,11 +335,8 @@ private fun RpStyleRuleItem(
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
-    val previewColor = try {
-        Color(android.graphics.Color.parseColor(rule.colorHex))
-    } catch (e: Exception) {
-        MaterialTheme.colorScheme.onSurface
-    }
+    val previewColor = RpStyleRules.parseColorHex(rule.colorHex)?.let { Color(it) }
+        ?: MaterialTheme.colorScheme.onSurface
 
     Card(
         colors = CardDefaults.cardColors(
@@ -397,17 +397,18 @@ private fun RpStyleRuleItem(
 @Composable
 private fun RpStyleRuleDialog(
     rule: RpStyleRule?,
+    existingPatterns: List<String>,
     onDismiss: () -> Unit,
     onSave: (RpStyleRule) -> Unit
 ) {
     var pattern by remember { mutableStateOf(rule?.pattern ?: "") }
-    var colorHex by remember { mutableStateOf(rule?.colorHex ?: "#808080") }    
+    var colorHex by remember { mutableStateOf(rule?.colorHex ?: "#808080") }
+    val trimmedPattern = pattern.trim()
+    val colorValid = RpStyleRules.parseColorHex(colorHex) != null
+    val patternDuplicate = trimmedPattern.isNotEmpty() && trimmedPattern in existingPatterns
+    val canSave = trimmedPattern.isNotEmpty() && colorValid && !patternDuplicate
     // Parse current color for sliders
-    val currentColor = try {
-        Color(android.graphics.Color.parseColor(colorHex))
-    } catch (e: Exception) {
-        Color.Gray
-    }
+    val currentColor = RpStyleRules.parseColorHex(colorHex)?.let { Color(it) } ?: Color.Gray
     var red by remember { mutableStateOf((currentColor.red * 255).toInt()) }
     var green by remember { mutableStateOf((currentColor.green * 255).toInt()) }
     var blue by remember { mutableStateOf((currentColor.blue * 255).toInt()) }
@@ -438,13 +439,15 @@ private fun RpStyleRuleDialog(
                     label = { Text(stringResource(R.string.setting_rp_pattern)) },
                     placeholder = { Text(stringResource(R.string.setting_rp_pattern_placeholder)) },
                     singleLine = true,
+                    isError = patternDuplicate,
                     modifier = Modifier.fillMaxWidth(),
                     supportingText = {
-                        when (pattern) {
+                        if (patternDuplicate) {
+                            Text(stringResource(R.string.setting_rp_duplicate_pattern))
+                        } else when (pattern) {
                             "#", "##", "###", "####", "#####", "######" -> 
                                 Text(stringResource(R.string.setting_rp_heading_level, pattern.length))
                             ">" -> Text(stringResource(R.string.setting_rp_blockquotes))
-                            "\"", "「", "『" -> Text(stringResource(R.string.setting_rp_quoted_text))
                             "*" -> Text(stringResource(R.string.setting_rp_italic))
                             "**" -> Text(stringResource(R.string.setting_rp_bold))
                             "~~" -> Text(stringResource(R.string.setting_rp_strikethrough))
@@ -493,26 +496,26 @@ private fun RpStyleRuleDialog(
 
                 OutlinedTextField(
                     value = colorHex,
-                    onValueChange = { 
+                    onValueChange = {
                         colorHex = it
                         // Try to update RGB sliders from hex
-                        try {
-                            val c = Color(android.graphics.Color.parseColor(it))
+                        RpStyleRules.parseColorHex(it)?.let { argb ->
+                            val c = Color(argb)
                             red = (c.red * 255).toInt()
                             green = (c.green * 255).toInt()
                             blue = (c.blue * 255).toInt()
-                        } catch (e: Exception) { }
+                        }
                     },
                     label = { Text(stringResource(R.string.setting_rp_color_hex)) },
                     placeholder = { Text("#808080") },
                     singleLine = true,
+                    isError = !colorValid,
+                    supportingText = {
+                        if (!colorValid) Text(stringResource(R.string.setting_rp_invalid_color))
+                    },
                     modifier = Modifier.fillMaxWidth(),
                     leadingIcon = {
-                        val color = try {
-                            Color(android.graphics.Color.parseColor(colorHex))
-                        } catch (e: Exception) {
-                            Color.Gray
-                        }
+                        val color = RpStyleRules.parseColorHex(colorHex)?.let { Color(it) } ?: Color.Gray
                         Box(
                             modifier = Modifier
                                 .size(24.dp)
@@ -542,15 +545,15 @@ private fun RpStyleRuleDialog(
                         "#FFB6C1", // Pink
                         "#FF6B6B"  // Red
                     ).forEach { hex ->
-                        val color = Color(android.graphics.Color.parseColor(hex))
+                        val color = RpStyleRules.parseColorHex(hex)?.let { Color(it) } ?: Color.Gray
                         Box(
                             modifier = Modifier
                                 .size(32.dp)
                                 .clip(CircleShape)
                                 .background(color)
-                                .clickable { 
+                                .clickable {
                                     colorHex = hex
-                                    val c = Color(android.graphics.Color.parseColor(hex))
+                                    val c = color
                                     red = (c.red * 255).toInt()
                                     green = (c.green * 255).toInt()
                                     blue = (c.blue * 255).toInt()
@@ -630,12 +633,13 @@ private fun RpStyleRuleDialog(
         },
         confirmButton = {
             TextButton(
+                enabled = canSave,
                 onClick = {
-                    if (pattern.isNotBlank()) {
+                    if (canSave) {
                         onSave(
                             RpStyleRule(
                                 id = rule?.id ?: kotlin.uuid.Uuid.random().toString(),
-                                pattern = pattern,
+                                pattern = trimmedPattern,
                                 colorHex = colorHex,
                                 enabled = rule?.enabled ?: true
                             )

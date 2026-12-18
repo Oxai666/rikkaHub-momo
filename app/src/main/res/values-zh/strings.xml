@@ -1776,6 +1776,8 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="setting_rp_inline_code">内联代码（`文本`）</string>
   <string name="setting_rp_custom_preview">自定义包裹：%1$s文本%1$s</string>
   <string name="setting_rp_enter_pattern">输入任意图案</string>
+  <string name="setting_rp_invalid_color">颜色格式不对（例：#FFD700）</string>
+  <string name="setting_rp_duplicate_pattern">已有相同模式的规则</string>
   <string name="setting_rp_color_hex">颜色（十六进制）</string>
   <string name="setting_rp_presets">预设</string>
   <string name="setting_rp_example_text">%1$s 示例文本 %1$s</string>

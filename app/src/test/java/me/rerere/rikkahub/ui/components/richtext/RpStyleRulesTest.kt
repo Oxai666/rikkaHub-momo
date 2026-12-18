@@ -169,6 +169,50 @@ class RpStyleRulesTest {
     }
 
     @Test
+    fun `百分号不会被误当成包裹`() {
+        val pct = "涨了 50%，跌了 20%"
+        assertEquals(pct, RpStyleRules.wrapCustomPatterns(pct, rules("%" to yellow)))
+        val spaced = "50 % 和 60 %"
+        assertEquals(spaced, RpStyleRules.wrapCustomPatterns(spaced, rules("%" to yellow)))
+        // 贴着中文的 %强调% 仍然生效
+        val ok = "她%开心%地笑了"
+        assertTrue(RpStyleRules.wrapCustomPatterns(ok, rules("%" to yellow)).contains(">开心<"))
+    }
+
+    @Test
+    fun `半透明颜色输出 CSS 的 rrggbbaa`() {
+        val wrapped = RpStyleRules.wrapCustomPatterns("%强调%", rules("%" to "#80FFD700"))
+        assertTrue(wrapped.contains("<span style=\"color:#FFD70080\">"))
+        assertEquals("#FFD700", RpStyleRules.cssColor(Color(0xFFFFD700)))
+    }
+
+    @Test
+    fun `自定义包裹里的 markdown 仍会被解析`() {
+        val wrapped = RpStyleRules.wrapCustomPatterns("%**粗体**%", rules("%" to yellow))
+        val doc = me.rerere.bettertext.markdown.parseMarkdown(wrapped)
+        val styled = mutableListOf<MarkdownInline.Styled>()
+        fun collect(nodes: List<MarkdownInline>) {
+            nodes.forEach { node ->
+                if (node is MarkdownInline.Styled) {
+                    styled += node
+                    collect(node.children)
+                } else if (node is MarkdownInline.Link) {
+                    collect(node.children)
+                }
+            }
+        }
+        doc.blocks.forEach { block ->
+            when (block) {
+                is MarkdownBlock.Paragraph -> collect(block.content)
+                is MarkdownBlock.Heading -> collect(block.content)
+                else -> Unit
+            }
+        }
+        assertTrue(styled.any { it.style.color == Color(0xFFFFD700) })
+        assertTrue(styled.any { it.style.fontWeight == FontWeight.Bold })
+    }
+
+    @Test
     fun `保留 pattern 不算自定义包裹`() {
         assertTrue(RpStyleRules.isReserved("*"))
         assertTrue(RpStyleRules.isReserved("######"))

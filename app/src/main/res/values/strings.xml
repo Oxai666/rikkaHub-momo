@@ -1748,6 +1748,8 @@
   <string name="setting_rp_inline_code">Inline code (`text`)</string>
   <string name="setting_rp_custom_preview">Custom wrap: %1$stext%1$s</string>
   <string name="setting_rp_enter_pattern">Enter any pattern</string>
+  <string name="setting_rp_invalid_color">Invalid color (e.g. #FFD700)</string>
+  <string name="setting_rp_duplicate_pattern">A rule with this pattern already exists</string>
   <string name="setting_rp_color_hex">Color (Hex)</string>
   <string name="setting_rp_presets">Presets</string>
   <string name="setting_rp_example_text">%1$sexample text%1$s</string>
