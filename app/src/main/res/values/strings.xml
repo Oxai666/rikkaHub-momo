@@ -1726,15 +1726,15 @@
   <string name="setting_browser_single_task_timeout_desc">Hard cap on one AI-driven browser task to bound runaway loops. Range 1 min to 60 min.</string>
   <string name="setting_browser_single_task_timeout_unit">minutes</string>
     <string name="setting_display_rp_optimizations_desc">Custom text styling for roleplay patterns</string>
-  <string name="setting_rp_engine_note">Headings, inline code and block quotes take effect immediately. Bold / italic / strikethrough rules are saved but not applied by the current Markdown renderer.</string>
   <string name="setting_fonts_preview">Preview</string>
   <string name="setting_tts_filter_delete">Delete rule</string>
   <string name="save">Save</string>
 <string name="setting_rp_optimizations_title">RP Optimizations</string>
   <string name="setting_rp_custom_text_styling">Custom Text Styling</string>
-  <string name="setting_rp_custom_text_styling_desc">Define custom color rules for markdown elements. Add rules with patterns below to change their text color.</string>
+  <string name="setting_rp_custom_text_styling_desc">Define style rules for text wrapped in a pattern. E.g. make *text* grey for actions, or %text% yellow for emphasis.</string>
   <string name="setting_rp_supported_patterns">Supported Patterns</string>
   <string name="setting_rp_no_rules">No rules yet. Tap + to add one.</string>
+  <string name="setting_rp_preview">Preview</string>
   <string name="setting_rp_add_rule">Add Rule</string>
   <string name="setting_rp_edit_rule">Edit Rule</string>
   <string name="setting_rp_pattern">Pattern</string>
@@ -1746,7 +1746,7 @@
   <string name="setting_rp_bold">Bold text (**text**)</string>
   <string name="setting_rp_strikethrough">Strikethrough (~~text~~)</string>
   <string name="setting_rp_inline_code">Inline code (`text`)</string>
-  <string name="setting_rp_custom_preview">Custom: %1$stext%1$s</string>
+  <string name="setting_rp_custom_preview">Custom wrap: %1$stext%1$s</string>
   <string name="setting_rp_enter_pattern">Enter any pattern</string>
   <string name="setting_rp_color_hex">Color (Hex)</string>
   <string name="setting_rp_presets">Presets</string>

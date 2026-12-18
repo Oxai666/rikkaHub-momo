@@ -1754,15 +1754,15 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="setting_browser_single_task_timeout_desc">单次 AI 驱动浏览器任务的硬性上限，用于限制失控循环。范围为 1 分钟到 60 分钟。</string>
   <string name="setting_browser_single_task_timeout_unit">分钟</string>
     <string name="setting_display_rp_optimizations_desc">为角色扮演模式提供自定义文本样式</string>
-  <string name="setting_rp_engine_note">标题、内联代码、块引用立即生效；粗体 / 斜体 / 删除线的规则会保存，但当前 Markdown 渲染引擎不会应用。</string>
   <string name="setting_fonts_preview">预览</string>
   <string name="setting_tts_filter_delete">删除规则</string>
   <string name="save">保存</string>
 <string name="setting_rp_optimizations_title">RP 优化</string>
   <string name="setting_rp_custom_text_styling">自定义文本样式</string>
-  <string name="setting_rp_custom_text_styling_desc">为 Markdown 元素定义自定义颜色规则。添加具有以下图案的规则以更改其文本颜色。</string>
+  <string name="setting_rp_custom_text_styling_desc">为被特定模式包裹的文本定义样式规则。例如：让 *text* 用灰色显示动作，或让 %text% 用黄色强调。</string>
   <string name="setting_rp_supported_patterns">支持的模式</string>
   <string name="setting_rp_no_rules">还没有规则。点击 + 添加一个。</string>
+  <string name="setting_rp_preview">预览</string>
   <string name="setting_rp_add_rule">添加规则</string>
   <string name="setting_rp_edit_rule">编辑规则</string>
   <string name="setting_rp_pattern">图案</string>
@@ -1774,7 +1774,7 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="setting_rp_bold">粗体文本（**文本**）</string>
   <string name="setting_rp_strikethrough">删除线（~~文本~~）</string>
   <string name="setting_rp_inline_code">内联代码（`文本`）</string>
-  <string name="setting_rp_custom_preview">自定义：%1$s 文本 %1$s</string>
+  <string name="setting_rp_custom_preview">自定义包裹：%1$s文本%1$s</string>
   <string name="setting_rp_enter_pattern">输入任意图案</string>
   <string name="setting_rp_color_hex">颜色（十六进制）</string>
   <string name="setting_rp_presets">预设</string>

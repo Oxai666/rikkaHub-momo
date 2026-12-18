@@ -204,7 +204,7 @@ mcp__<server>__<tool>
 | **应用名 RikkaHub MoMo + 全套定制图标** | `[新增]` |
 | **设置分组重排**（通用 / 模型与服务 / 外部工具 / 浏览器 / 自动化 / 数据 / 关于） | `[新增]` |
 | **思考档位显示原始 effort 值** | `[新增]` |
-| **RP 优化**（Markdown 标题 / 内联代码 / 引用的自定义颜色） | `[新增]` |
+| **RP 优化**（按包裹模式染色的规则引擎：`*` 斜体 / `**` 粗体 / `~~` 删除线走解析后 AST 补色（`MarkdownInline.Styled` 按 bold/italic/lineThrough 认 pattern，组合 `***x***` 优先长 pattern，已有颜色的 span 不覆盖）；`%文字%`、`||文字||` 等自定义包裹走渲染前文本扫描换成 `<span style="color:…">`（跳过代码块/行内代码/公式/HTML 标签/链接 URL/转义，流式未闭合先不染）；`#`~`######` 标题、`` ` `` 行内代码、`>` 块引用继续走 `MarkdownTheme`；设置页支持模式一览 + 弹窗快捷选 pattern + 用真实渲染管线实时预览；「引号内文字高亮」开关改为优先于旧的引号 RP 规则，开了就一定生效） | `[新增]` |
 | **Material 3 Expressive + FLIT 风格 UI** | `[新增]` |
 | **上下文占用卡片**（顶栏圆环 + 卡片：顶栏优先使用最近请求真实 usage，压缩检查点之后还没发新请求时按估算、不显示压缩前的旧 usage；各分类由 `ChatService.estimateContextTools` 走真实装配算：**系统提示词**=用户设的那段（助手/会话级，没设就是 0）、**工具定义（N 个）**=逐工具 name+描述+schema（不含 MCP）、**工具提示词**=非技能工具 `systemPrompt` + 工作区提示词（`WorkspaceReminderTransformer` 实跑算，含 AGENTS.md）、**技能**=`use_skill` 的 `<available_skills>`、**MCP 工具（N 个）**=`mcp__*` 工具定义、**记忆**=`buildMemoryPrompt`、**规则规范**=模式注入+世界书（`collectInjections` 按实际启用/触发）+Plan 规程；「对话」只算最后一个压缩检查点之后的消息；token 估算中文按 0.75/字、英文 0.25/字（不再是统一 /4，中文不再被低估导致一大块「其他」）；18dp 多色占比条按已用值缩放；显示缓存、最近请求、当前提供商与余额） | `[新增]` |
 

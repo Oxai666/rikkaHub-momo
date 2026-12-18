@@ -57,6 +57,7 @@ import kotlinx.datetime.toLocalDateTime
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Copy01
 import me.rerere.hugeicons.stroke.Download04
+import me.rerere.rikkahub.data.datastore.RpStyleRule
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.repository.WorkspaceRepository
 import me.rerere.rikkahub.ui.context.LocalSettings
@@ -69,6 +70,7 @@ import me.rerere.bettertext.markdown.MarkdownBlock
 import me.rerere.bettertext.markdown.MarkdownComponents
 import me.rerere.bettertext.markdown.MarkdownInline
 import me.rerere.bettertext.markdown.plainText
+import me.rerere.bettertext.markdown.rememberMarkdownDocument
 import me.rerere.bettertext.text.BetterInline
 import me.rerere.bettertext.text.ComposableInline
 import me.rerere.bettertext.text.DrawnInline
@@ -141,12 +143,16 @@ fun MarkdownBlock(
     modifier: Modifier = Modifier,
     style: TextStyle = LocalTextStyle.current,
     streaming: Boolean = false,
-    onClickCitation: (String) -> Unit = {}
+    onClickCitation: (String) -> Unit = {},
+    /** 设置页预览用：临时拿这组规则渲染，不读 LocalSettings 里的已保存规则 */
+    rpRulesOverride: List<RpStyleRule>? = null,
 ) {
-    val enableLatexRendering = LocalSettings.current.displaySetting.enableLatexRendering
-    val enableQuoteHighlight = LocalSettings.current.displaySetting.enableQuoteHighlight
-    // RP 优化：自定义 Markdown 元素的颜色（标题 1-6、内联代码、块引用）
-    val rpRules = LocalSettings.current.displaySetting.rpStyleRules.filter { it.enabled }
+    val displaySetting = LocalSettings.current.displaySetting
+    val enableLatexRendering = displaySetting.enableLatexRendering
+    val enableQuoteHighlight = displaySetting.enableQuoteHighlight
+    // RP 优化：标题 / 行内代码 / 块引用 / 引号走 theme，* ** ~~ 走 AST 后处理、自定义包裹走文本扫描
+    val rpSettingRules = rpRulesOverride ?: displaySetting.rpStyleRules
+    val rpRules = remember(rpSettingRules) { RpStyleRules.parseRules(rpSettingRules) }
     val fontSize = LocalTextStyle.current.merge(style).fontSize
     val density = LocalDensity.current
     val quoteColor = MaterialTheme.colorScheme.tertiary
@@ -155,9 +161,7 @@ fun MarkdownBlock(
         defaultTheme, fontSize, density, enableQuoteHighlight, quoteColor,
         rpRules,
     ) {
-        fun ruleColor(pattern: String): Color? =
-            rpRules.firstOrNull { it.pattern == pattern }
-                ?.let { runCatching { Color(android.graphics.Color.parseColor(it.colorHex)) }.getOrNull() }
+        fun ruleColor(pattern: String): Color? = RpStyleRules.colorOf(rpRules, pattern)
 
         val headingColors = (1..6).map { level -> ruleColor("#".repeat(level)) }
         defaultTheme.copy(
@@ -177,11 +181,13 @@ fun MarkdownBlock(
             // 完全是两回事。之前这里把 RP 的 `>` 规则写进 quotedText，等于让块引用
             // 颜色去抢引号文字的位置 —— 一配 `>`，「引号内文字高亮」开关就彻底失效。
             // 现在拆开：quotedText 归引号，quoteColor（块的竖线）归 `>`。
+            // 引号内文字高亮开关优先：开了就一定用主题色（以前会被旧的引号 RP 规则盖掉，开关像没生效）。
+            // 关掉时才退回 RP 规则里 `"` / `「` / `『` 的旧配置。
             quotedText = when {
+                enableQuoteHighlight -> SpanStyle(color = quoteColor)
                 ruleColor("\"") != null -> SpanStyle(color = ruleColor("\"")!!)
                 ruleColor("「") != null -> SpanStyle(color = ruleColor("「")!!)
                 ruleColor("『") != null -> SpanStyle(color = ruleColor("『")!!)
-                enableQuoteHighlight -> SpanStyle(color = quoteColor)
                 else -> null
             },
             // 块引用 `>` 只染左边那条竖线，不碰正文。
@@ -233,13 +239,20 @@ fun MarkdownBlock(
         )
     }
 
+    // 1) 自定义包裹（%文字%、||文字|| 等）先换成带颜色的 <span>
+    val preparedContent = remember(content, rpRules, streaming) {
+        RpStyleRules.wrapCustomPatterns(content, rpRules, streaming)
+    }
+    // 2) 解析，再给 * / ** / ~~ 这些原生强调的 AST 节点补颜色
+    val document = rememberMarkdownDocument(preparedContent, streaming = streaming)
+    val styledDocument = remember(document, rpRules) { RpStyleRules.applyNativeRules(document, rpRules) }
+
     MaterialMarkdown(
-        content = content,
+        document = styledDocument,
         modifier = modifier.padding(horizontal = 4.dp),
         style = style,
         theme = theme,
         components = components,
-        streaming = streaming,
     )
 }
 

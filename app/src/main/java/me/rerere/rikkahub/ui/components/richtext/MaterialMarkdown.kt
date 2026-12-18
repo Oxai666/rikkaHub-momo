@@ -42,6 +42,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import me.rerere.bettertext.markdown.MarkdownBlock
+import me.rerere.bettertext.markdown.MarkdownDocument
 import me.rerere.bettertext.markdown.MarkdownComponents
 import me.rerere.bettertext.markdown.MarkdownInline
 import me.rerere.bettertext.markdown.MarkdownInlineContent
@@ -88,6 +89,33 @@ fun MaterialMarkdown(
             components = components,
             softBreakAsLineBreak = softBreakAsLineBreak,
             streaming = streaming,
+            onLinkClick = onLinkClick,
+        )
+    }
+}
+
+/**
+ * 已经解析好的 [document] 版本：给 RP 优化这种要先改 AST 再用的情况。
+ * 其余行为跟 [MaterialMarkdown] 的 content 版本完全一致。
+ */
+@Composable
+fun MaterialMarkdown(
+    document: MarkdownDocument,
+    modifier: Modifier = Modifier,
+    style: TextStyle = LocalTextStyle.current,
+    theme: MarkdownTheme = MaterialMarkdownDefaults.theme(style),
+    components: MarkdownComponents = MaterialMarkdownDefaults.components,
+    onLinkClick: ((url: String) -> Unit)? = null,
+) {
+    val merged = LocalTextStyle.current.merge(style)
+    val resolved = merged.copy(color = merged.color.takeOrElse { LocalContentColor.current })
+    ProvideTextStyle(resolved) {
+        BetterMarkdown(
+            document = document,
+            modifier = modifier,
+            style = resolved,
+            theme = theme,
+            components = components,
             onLinkClick = onLinkClick,
         )
     }

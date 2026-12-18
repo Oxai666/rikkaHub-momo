@@ -12,6 +12,7 @@ import me.rerere.rikkahub.ui.theme.LocalDarkMode
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,6 +27,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -62,6 +64,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.datastore.RpStyleRule
 import me.rerere.rikkahub.ui.components.nav.BackButton
+import me.rerere.rikkahub.ui.components.richtext.MarkdownBlock
+import me.rerere.rikkahub.ui.components.richtext.RpStyleRules
 import me.rerere.rikkahub.utils.plus
 import org.koin.androidx.compose.koinViewModel
 
@@ -141,6 +145,9 @@ fun SettingRpOptimizationsPage(vm: SettingVM = koinViewModel()) {
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             listOf(
+                                "*" to stringResource(R.string.setting_rp_italic),
+                                "**" to stringResource(R.string.setting_rp_bold),
+                                "~~" to stringResource(R.string.setting_rp_strikethrough),
                                 "`" to stringResource(R.string.setting_rp_inline_code),
                                 "#" to stringResource(R.string.setting_rp_heading_level, 1),
                                 "##" to stringResource(R.string.setting_rp_heading_level, 2),
@@ -148,9 +155,7 @@ fun SettingRpOptimizationsPage(vm: SettingVM = koinViewModel()) {
                                 "####" to stringResource(R.string.setting_rp_heading_level, 4),
                                 "#####" to stringResource(R.string.setting_rp_heading_level, 5),
                                 "######" to stringResource(R.string.setting_rp_heading_level, 6),
-                                ">" to stringResource(R.string.setting_rp_blockquotes),
-                                "\"" to stringResource(R.string.setting_rp_quoted_text),
-                                "「" to stringResource(R.string.setting_rp_quoted_text)
+                                ">" to stringResource(R.string.setting_rp_blockquotes)
                             ).forEach { (pattern, desc) ->
                                 Row(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -247,11 +252,9 @@ fun SettingRpOptimizationsPage(vm: SettingVM = koinViewModel()) {
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             displaySetting.rpStyleRules.filter { it.enabled }.forEach { rule ->
-                                val color = try {
-                                    Color(android.graphics.Color.parseColor(rule.colorHex))
-                                } catch (e: Exception) {
-                                    MaterialTheme.colorScheme.onSurface
-                                }
+                                val color = RpStyleRules.parseColorHex(rule.colorHex)
+                                    ?.let { Color(it) }
+                                    ?: MaterialTheme.colorScheme.onSurface
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -262,10 +265,12 @@ fun SettingRpOptimizationsPage(vm: SettingVM = koinViewModel()) {
                                             .clip(CircleShape)
                                             .background(color)
                                     )
-                                    Text(
-                                        text = stringResource(R.string.setting_rp_example_text, rule.pattern),
+                                    // 用真实渲染管线预览，*动作* 就是斜体灰、%强调% 就是黄色
+                                    MarkdownBlock(
+                                        content = rpSampleText(rule.pattern),
+                                        rpRulesOverride = listOf(rule.copy(enabled = true)),
                                         style = MaterialTheme.typography.bodyMedium,
-                                        color = color
+                                        modifier = Modifier.weight(1f),
                                     )
                                 }
                             }
@@ -303,6 +308,23 @@ fun SettingRpOptimizationsPage(vm: SettingVM = koinViewModel()) {
     }
 }
 
+/** 设置页预览/列表用的示例文本：让每个 pattern 都能直接看出效果 */
+private fun rpSampleText(pattern: String): String = when (pattern) {
+    "*" -> "*动作描写*"
+    "**" -> "**加粗文本**"
+    "~~" -> "~~删除文本~~"
+    "`" -> "`code`"
+    "#", "##", "###", "####", "#####", "######" -> "$pattern 标题文本"
+    ">" -> "> 引用文本"
+    "\"", "「", "『" -> "\"引号文字\""
+    else -> "${pattern}强调文本${pattern}"
+}
+
+/** 弹窗里一键填 pattern 的常用项（跟 Supported Patterns 对应，外加常见的自定义包裹） */
+private val RP_PICK_PATTERNS = listOf(
+    "*", "**", "~~", "`", "#", "##", "###", "####", "#####", "######", ">", "%", "||",
+)
+
 @Composable
 private fun RpStyleRuleItem(
     rule: RpStyleRule,
@@ -336,7 +358,12 @@ private fun RpStyleRuleItem(
                             .clip(CircleShape)
                             .background(previewColor)
                     )
-                    Text(stringResource(R.string.setting_rp_custom_preview, rule.pattern))
+                    MarkdownBlock(
+                        content = rpSampleText(rule.pattern),
+                        rpRulesOverride = listOf(rule.copy(enabled = true)),
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.weight(1f),
+                    )
                 }
             },
             supportingContent = {
@@ -431,7 +458,39 @@ private fun RpStyleRuleDialog(
                     },
                     shape = RoundedCornerShape(12.dp),
                 )
-                
+
+                // 常用模式一点就填（不用记 * ** ~~ % || 这些）
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    RP_PICK_PATTERNS.forEach { item ->
+                        val selected = pattern == item
+                        Text(
+                            text = item,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (selected) {
+                                MaterialTheme.colorScheme.onPrimary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            modifier = Modifier
+                                .background(
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceVariant
+                                    },
+                                    shape = RoundedCornerShape(8.dp),
+                                )
+                                .clickable { pattern = item }
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                        )
+                    }
+                }
+
                 OutlinedTextField(
                     value = colorHex,
                     onValueChange = { 
@@ -537,6 +596,34 @@ private fun RpStyleRuleDialog(
                             modifier = Modifier.weight(1f)
                         )
                         Text("$blue", modifier = Modifier.width(36.dp))
+                    }
+                }
+
+                // 实时预览：用真实渲染管线按当前 pattern + 颜色渲染一行
+                if (pattern.isNotBlank()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = stringResource(R.string.setting_rp_preview),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        Card(
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            ),
+                            shape = RoundedCornerShape(12.dp),
+                        ) {
+                            MarkdownBlock(
+                                content = rpSampleText(pattern),
+                                rpRulesOverride = listOf(
+                                    RpStyleRule(pattern = pattern, colorHex = colorHex, enabled = true),
+                                ),
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(12.dp),
+                            )
+                        }
                     }
                 }
             }
