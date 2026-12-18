@@ -490,6 +490,11 @@ class ConversationRepository(
         )
     }
 
+    /** 单列更新会话绑定的工作区（null = 跟随助手）。 */
+    suspend fun updateWorkspaceOverride(conversationId: Uuid, workspaceId: Uuid?) {
+        conversationDAO.updateWorkspaceOverride(conversationId.toString(), workspaceId?.toString() ?: "")
+    }
+
     suspend fun updateTitle(conversationId: Uuid, title: String) {
         conversationDAO.updateTitle(conversationId.toString(), title)
         // 存档目录名是 "<会话标题>__<id8>"，标题改了目录也得跟着挪，

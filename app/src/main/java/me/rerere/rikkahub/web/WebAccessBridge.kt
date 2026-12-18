@@ -625,16 +625,13 @@ internal class WebAccessBridge(
             "projectPin", "projectArchive", "projectRestore" -> Unit
             "workspace" -> {
                 val ws = args.optString("uri").removePrefix("workspace:")
-                val conv = activeConversation.value
-                if (conv != null) {
-                    val conversation = chatService.getConversation(conv)
-                    if (conversation != null) {
-                        val updated = conversation.copy(
-                            workspaceIdOverride = runCatching { Uuid.parse(ws) }.getOrNull()
-                        )
-                        conversationRepo.updateConversation(updated)
-                    }
+                val workspaceId = runCatching { Uuid.parse(ws) }.getOrNull()
+                val conv = activeConversation.value ?: Uuid.random().also {
+                    activeConversation.value = it
+                    sessionRevision.value += 1
                 }
+                if (chatService.getConversation(conv) == null) chatService.initializeConversation(conv)
+                chatService.updateWorkspaceOverride(conv, workspaceId)
             }
             "browseWorkspace" -> return browseWorkspace()
             "autoApproval" -> toolApprovalPreferences.setYolo(args.optBoolean("enabled"))

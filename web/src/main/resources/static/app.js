@@ -15,8 +15,12 @@ const settingPages = {
   mcp:["MCP 服务器","管理连接配置，并同步远程工具列表。"]
 };
 const themeRoles = ['background','on-background','surface','surface-low','surface-high','surface-highest','on-surface','on-surface-variant','outline','outline-variant','primary','on-primary','secondary','error','error-container','on-error-container','inverse-surface','inverse-on-surface'];
+let themeSignature = '';
 function applyTheme() {
   const theme = state.theme; if (!theme?.colors) return;
+  const signature = JSON.stringify(theme);
+  if (signature === themeSignature) return;
+  themeSignature = signature;
   document.documentElement.dataset.scheme = theme.dark ? 'dark' : 'light';
   document.documentElement.style.colorScheme = theme.dark ? 'dark' : 'light';
   for (const role of themeRoles) if (/^#[\da-f]{6}$/i.test(theme.colors[role] || '')) document.documentElement.style.setProperty(`--${role}`,theme.colors[role]);
@@ -78,7 +82,7 @@ async function sync() {
     if (!state) throw e;
   } finally { polling = false; }
 }
-async function poll() { if (token && !$('app').hidden) { if (!stateStream.connected || Date.now()-lastStateRequest>3000) await safe(sync); } else await safe(syncLoginLocale); setTimeout(poll, state?.running ? 250 : 1000); }
+async function poll() { if (token && !$('app').hidden) { if (!stateStream.connected) await safe(sync); } else await safe(syncLoginLocale); setTimeout(poll, state?.running ? 250 : 1000); }
 const modelIdOf = m => typeof m === 'string' ? m : m.id;
 const modelNameOf = m => typeof m === 'string' ? m : (m.name || m.id);
 function currentModelInfo() {
@@ -420,7 +424,7 @@ function acceptState(next) {
     next={...state,...next,messages:(next.messageOrder || state.messages.map(record=>record.id)).map(id=>records.get(id)).filter(Boolean)};
   }
   if (state && state.sessionRevision!==next.sessionRevision) {drafts.set(state.sessionRevision,$('input').value);$('input').value=drafts.get(next.sessionRevision) || '';resizeInput();}
-  state=next;applyLocale(next.locale);connected=true;$('app').hidden=false;$('login').hidden=true;
+  lastStateRequest=Date.now();state=next;applyLocale(next.locale);connected=true;$('app').hidden=false;$('login').hidden=true;
   $('connection').classList.remove('offline');
   const connectionHtml=`<i></i> ${esc(t('已连接手机'))}`;
   if($('connection').innerHTML!==connectionHtml)$('connection').innerHTML=connectionHtml;

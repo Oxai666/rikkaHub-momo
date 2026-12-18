@@ -1540,6 +1540,17 @@ class ChatService(
     }
 
     // 工作目录和配置一起按列落库；还没落过库的新会话先留在内存里，发出第一条消息时一起写入
+
+    /** 会话级工作区绑定（网页 / 手机上的工作区选择器用）；null 表示跟随助手。 */
+    suspend fun updateWorkspaceOverride(conversationId: Uuid, workspaceId: Uuid?) {
+        withLoadedSession(conversationId, createIfMissing = false) { session ->
+            session.updateMetadata(
+                transform = { it.copy(workspaceIdOverride = workspaceId) },
+                persist = { conversationRepo.updateWorkspaceOverride(conversationId, workspaceId) },
+            )
+        }
+    }
+
     suspend fun updateWorkspaceCwd(conversationId: Uuid, workspaceCwd: String?) {
         withLoadedSession(conversationId) { session ->
             session.updateMetadata(

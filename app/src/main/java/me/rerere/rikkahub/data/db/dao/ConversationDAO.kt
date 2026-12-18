@@ -120,6 +120,9 @@ interface ConversationDAO {
     @Query("UPDATE conversationentity SET folder_id = :folderId WHERE id = :id")
     suspend fun updateFolderId(id: String, folderId: String)
 
+    @Query("UPDATE conversationentity SET workspace_id_override = :workspaceId WHERE id = :id")
+    suspend fun updateWorkspaceOverride(id: String, workspaceId: String)
+
     @Query("UPDATE conversationentity SET title = :title WHERE id = :id")
     suspend fun updateTitle(id: String, title: String)
 
