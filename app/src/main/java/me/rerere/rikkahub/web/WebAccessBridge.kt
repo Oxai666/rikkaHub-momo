@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.map
 import me.rerere.ai.core.MessageRole
 import me.rerere.ai.core.ReasoningLevel
 import me.rerere.ai.provider.Model
+import me.rerere.ai.provider.ModelType
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.ai.mcp.McpCommonOptions
@@ -336,20 +337,24 @@ internal class WebAccessBridge(
             )
         }
 
-        val allModels = settings.providers.flatMap { it.models }
+        // profiles = 服务商（模型选择 / 压缩 / 子代理表单里的「服务商」都是它）
+        val providers = settings.providers.filter { provider -> provider.models.any { it.type == ModelType.CHAT } }
         val profilesJson = JSONArray()
-        settings.assistants.forEach { a ->
+        providers.forEach { provider ->
             val modelsJson = JSONArray()
-            allModels.forEach { m ->
+            provider.models.filter { it.type == ModelType.CHAT }.forEach { m ->
                 modelsJson.put(JSONObject().put("id", m.id.toString()).put("name", m.displayName.ifBlank { m.modelId }))
             }
             profilesJson.put(
                 JSONObject()
-                    .put("id", a.id.toString())
-                    .put("name", a.name.ifBlank { "Assistant" })
+                    .put("id", provider.id.toString())
+                    .put("name", provider.name.ifBlank { "Provider" })
                     .put("models", modelsJson)
             )
         }
+        val activeProviderId = providers.firstOrNull { provider ->
+            model != null && provider.models.any { it.id == model.id }
+        }?.id?.toString() ?: ""
 
         val promptsJson = JSONArray()
         settings.assistants.forEach { a ->
@@ -370,7 +375,7 @@ internal class WebAccessBridge(
                     .put("id", p.id.toString())
                     .put("name", p.name)
                     .put("profileId", assistant.id.toString())
-                    .put("model", p.modelId?.toString() ?: "")
+                    .put("model", p.modelId?.let { id -> settings.findModelById(id)?.displayName } ?: "")
                     .put("description", p.whenToUse ?: p.description)
                     .put("enabled", p.enabled)
             )
@@ -450,8 +455,9 @@ internal class WebAccessBridge(
             .put("generating", running)
             .put("compressing", false)
             .put("status", if (running) context.getString(R.string.notification_web_server_running) else "")
-            .put("profileId", assistant.id.toString())
+            .put("profileId", activeProviderId)
             .put("model", model?.id?.toString() ?: "")
+            .put("modelName", model?.displayName?.ifBlank { model.modelId } ?: "")
             .put("workspace", workspaceJson)
             .put("conversations", conversationsJson)
             .put("projects", projectsJson)

@@ -79,6 +79,55 @@ async function sync() {
   } finally { polling = false; }
 }
 async function poll() { if (token && !$('app').hidden) { if (!stateStream.connected || Date.now()-lastStateRequest>3000) await safe(sync); } else await safe(syncLoginLocale); setTimeout(poll, state?.running ? 250 : 1000); }
+const modelIdOf = m => typeof m === 'string' ? m : m.id;
+const modelNameOf = m => typeof m === 'string' ? m : (m.name || m.id);
+function currentModelInfo() {
+  const profiles = state?.profiles || [];
+  const own = profiles.find(p => p.id === state?.profileId);
+  if (own) {
+    const match = (own.models || []).map(m => ({id: modelIdOf(m), name: modelNameOf(m)})).find(m => m.id === state?.model);
+    if (match) return match;
+  }
+  for (const p of profiles) {
+    const match = (p.models || []).map(m => ({id: modelIdOf(m), name: modelNameOf(m)})).find(m => m.id === state?.model);
+    if (match) return match;
+  }
+  return {id: state?.model || '', name: state?.model || ''};
+}
+function renderModelButton() {
+  const label = currentModelInfo().name || t('模型');
+  const node = $('model-label');
+  if (node.textContent !== label) node.textContent = label;
+  $('model-button').title = currentModelInfo().name || t('点击选择模型');
+}
+function renderModelList() {
+  const list = $('model-list');
+  if (!list) return;
+  const query = ($('model-search').value || '').trim().toLowerCase();
+  const groups = (state?.profiles || []).map(profile => ({
+    profile,
+    models: (profile.models || [])
+      .map(m => ({id: modelIdOf(m), name: modelNameOf(m)}))
+      .filter(m => !query || `${m.name} ${m.id}`.toLowerCase().includes(query)),
+  })).filter(group => group.models.length);
+  if (!groups.length) {
+    list.innerHTML = `<p class="history-empty">${esc(t('暂无模型'))}</p>`;
+    return;
+  }
+  list.innerHTML = groups.map(({profile, models}) => {
+    const rows = models.map(m => {
+      const active = profile.id === state.profileId && m.id === state.model;
+      return `<button type="button" role="option" aria-selected="${active}" class="model-option${active ? ' active' : ''}" data-model-profile="${esc(profile.id)}" data-model-id="${esc(m.id)}"><span class="model-option-name">${esc(m.name)}</span>${active ? '<span class="model-option-check" aria-hidden="true">✓</span>' : ''}</button>`;
+    }).join('');
+    return `<section class="model-group"><div class="model-group-title">${esc(profile.name)}</div>${rows}</section>`;
+  }).join('');
+}
+function openModelDialog() {
+  if (!state) return;
+  $('model-search').value = '';
+  renderModelList();
+  if (!$('model-dialog').open) $('model-dialog').showModal();
+}
 function setSelect(id, html, value) { const el = $(id); if (document.activeElement !== el && el.innerHTML !== html) el.innerHTML = html; if (document.activeElement !== el) el.value = value; }
 function render() {
   cancelAnimationFrame(stateRenderFrame);stateRenderFrame=0;
@@ -89,15 +138,8 @@ function render() {
   $('workspace-label').textContent = state.workspace.name || state.workspace.path?.split('/').filter(Boolean).at(-1) || t("选择工作目录");
   $('workspace').title = state.workspace.path || state.workspace.uri;
   $('prompt-label').textContent = state.prompts.find(p => p.id === state.promptId)?.name || t("原生提示词");
-  const modelValue = `${state.profileId}\n${state.model}`;
-  const modelIdOf = m => typeof m === 'string' ? m : m.id;
-  const modelNameOf = m => typeof m === 'string' ? m : (m.name || m.id);
-  const models = state.profiles.map(p => {
-    const entries = new Map(p.models.map(m => [modelIdOf(m), modelNameOf(m)]));
-    if (p.id === state.profileId && state.model) entries.set(state.model, entries.get(state.model) || state.model);
-    return `<optgroup label="${esc(p.name)}">${choices([...entries.entries()].map(([id,label]) => [`${p.id}\n${id}`, label]),modelValue)}</optgroup>`;
-  }).join('');
-  setSelect('model-select', models,modelValue);
+  renderModelButton();
+  if ($('model-dialog').open) renderModelList();
   reasoningControl.sync(state);
   $('auto-approval').checked = state.autoApproval; $('approval-label').textContent = state.autoApproval ? t("无审批模式") : t("逐次审批");
   const deliveryEnabled = !!state.composerDelivery?.enabled;
@@ -167,11 +209,11 @@ function renderSettings() {
   document.querySelectorAll('#settings-tabs button').forEach(b => b.classList.toggle('active',b.dataset.tab === tab));
   $('settings-page-title').textContent = t(settingPages[tab][0]); $('settings-page-description').textContent = t(settingPages[tab][1]);
   const el = $('settings-content');
-  if (tab === 'prompts') el.innerHTML = `<div class="settings-toolbar"><label class="check"><input id="pure-prompt" class="switch" role="switch" type="checkbox" ${state.purePrompt ? 'checked' : ''}>${esc(t("纯提示词模式"))}</label><button data-add-prompt class="tonal">＋ ${esc(t("新建提示词"))}</button></div><div class="settings-grid">` + state.prompts.map(p => `<section class="settings-card ${p.id === state.promptId ? 'selected' : ''}"><div class="card-title"><h3>${esc(p.name)}</h3>${p.id === state.promptId ? `<span class="status-chip">✓ ${esc(t("已选中"))}</span>` : ''}</div><p class="description">${esc(p.prompt.slice(0,180)) || t("使用应用原生提示词")}</p><div class="buttons"><button data-prompt-select="${esc(p.id)}" ${p.id === state.promptId ? 'disabled' : ''}>${esc(t("使用"))}</button>${!p.builtIn ? `<button data-edit-prompt="${esc(p.id)}">${esc(t("编辑"))}</button><button data-delete-prompt="${esc(p.id)}" class="danger">${esc(t("删除"))}</button>` : ''}</div></section>`).join('') + '</div>';
-  if (tab === 'agents') el.innerHTML = `<div class="settings-toolbar"><label class="check"><input id="agents-enabled" class="switch" role="switch" type="checkbox" ${state.subAgentsEnabled ? 'checked' : ''}>${esc(t("子代理编排"))}</label><button data-add-agent class="tonal">＋ ${esc(t("新建子代理"))}</button></div><div class="settings-grid">` + state.subAgents.map(a => `<section class="settings-card"><div class="card-title"><h3>${esc(a.name)}</h3><input data-agent-enabled="${esc(a.id)}" class="switch" role="switch" aria-label="${esc(t("启用"))} ${esc(a.name)}" type="checkbox" ${a.enabled ? 'checked' : ''}></div><p>${esc(a.model)}</p><p class="description">${esc(a.description)}</p><div class="buttons"><button data-edit-agent="${esc(a.id)}">${esc(t("编辑"))}</button><button data-delete-agent="${esc(a.id)}" class="danger">${esc(t("删除"))}</button></div></section>`).join('') + '</div>';
+  if (tab === 'prompts') el.innerHTML = `<div class="settings-toolbar"><label class="check"><input id="pure-prompt" class="switch" role="switch" type="checkbox" ${state.purePrompt ? 'checked' : ''}>${esc(t("纯提示词模式"))}</label><button data-add-prompt class="tonal">＋ ${esc(t("新建提示词"))}</button></div><div class="settings-grid">` + (state.prompts || []).map(p => `<section class="settings-card ${p.id === state.promptId ? 'selected' : ''}"><div class="card-title"><h3>${esc(p.name)}</h3>${p.id === state.promptId ? `<span class="status-chip">✓ ${esc(t("已选中"))}</span>` : ''}</div><p class="description">${esc(p.prompt.slice(0,180)) || t("使用应用原生提示词")}</p><div class="buttons"><button data-prompt-select="${esc(p.id)}" ${p.id === state.promptId ? 'disabled' : ''}>${esc(t("使用"))}</button>${!p.builtIn ? `<button data-edit-prompt="${esc(p.id)}">${esc(t("编辑"))}</button><button data-delete-prompt="${esc(p.id)}" class="danger">${esc(t("删除"))}</button>` : ''}</div></section>`).join('') + '</div>';
+  if (tab === 'agents') el.innerHTML = `<div class="settings-toolbar"><label class="check"><input id="agents-enabled" class="switch" role="switch" type="checkbox" ${state.subAgentsEnabled ? 'checked' : ''}>${esc(t("子代理编排"))}</label><button data-add-agent class="tonal">＋ ${esc(t("新建子代理"))}</button></div><div class="settings-grid">` + (state.subAgents || []).map(a => `<section class="settings-card"><div class="card-title"><h3>${esc(a.name)}</h3><input data-agent-enabled="${esc(a.id)}" class="switch" role="switch" aria-label="${esc(t("启用"))} ${esc(a.name)}" type="checkbox" ${a.enabled ? 'checked' : ''}></div><p>${esc(a.model)}</p><p class="description">${esc(a.description)}</p><div class="buttons"><button data-edit-agent="${esc(a.id)}">${esc(t("编辑"))}</button><button data-delete-agent="${esc(a.id)}" class="danger">${esc(t("删除"))}</button></div></section>`).join('') + '</div>';
   if (tab === 'tools') el.innerHTML = `<div class="settings-toolbar"><input id="tools-search" type="search" placeholder="${esc(t("搜索工具名称 / 描述"))}" aria-label="${esc(t("搜索 Agent Tools"))}"></div><p id="tools-summary" class="settings-intro"></p><div id="tools-list"></div>`;
   if (tab === 'tools') renderTools();
-  if (tab === 'mcp') el.innerHTML = `<div class="settings-toolbar"><span class="muted">${state.mcpServers.length} ${esc(t("个服务器"))}</span><button data-add-mcp class="tonal">＋ ${esc(t("添加服务器"))}</button></div><div class="settings-grid">` + state.mcpServers.map(s => `<section class="settings-card"><div class="card-title"><h3>${esc(s.name)}</h3><input data-mcp-enabled="${esc(s.id)}" class="switch" role="switch" aria-label="${esc(t("启用"))} ${esc(s.name)}" type="checkbox" ${s.enabled ? 'checked' : ''}></div><p>${esc(s.url)}<br>${s.tools.length} ${esc(t("个工具 ·"))} ${s.timeoutSeconds} ${esc(t("秒超时"))}</p><div class="buttons"><button data-edit-mcp="${esc(s.id)}">${esc(t("编辑"))}</button><button data-refresh-mcp="${esc(s.id)}">${esc(t("连接 / 刷新"))}</button><button data-delete-mcp="${esc(s.id)}" class="danger">${esc(t("删除"))}</button></div><details><summary>${esc(t("工具列表"))}</summary>${s.tools.map(tool => `<p><strong>${esc(tool.name)}</strong><br>${esc(tool.description)}</p><pre>${esc(tool.inputSchema)}</pre>`).join('') || t("尚未获取工具")}</details></section>`).join('') + '</div>';
+  if (tab === 'mcp') el.innerHTML = `<div class="settings-toolbar"><span class="muted">${(state.mcpServers || []).length} ${esc(t("个服务器"))}</span><button data-add-mcp class="tonal">＋ ${esc(t("添加服务器"))}</button></div><div class="settings-grid">` + (state.mcpServers || []).map(s => `<section class="settings-card"><div class="card-title"><h3>${esc(s.name)}</h3><input data-mcp-enabled="${esc(s.id)}" class="switch" role="switch" aria-label="${esc(t("启用"))} ${esc(s.name)}" type="checkbox" ${s.enabled ? 'checked' : ''}></div><p>${esc(s.url)}<br>${s.tools.length} ${esc(t("个工具 ·"))} ${s.timeoutSeconds} ${esc(t("秒超时"))}</p><div class="buttons"><button data-edit-mcp="${esc(s.id)}">${esc(t("编辑"))}</button><button data-refresh-mcp="${esc(s.id)}">${esc(t("连接 / 刷新"))}</button><button data-delete-mcp="${esc(s.id)}" class="danger">${esc(t("删除"))}</button></div><details><summary>${esc(t("工具列表"))}</summary>${s.tools.map(tool => `<p><strong>${esc(tool.name)}</strong><br>${esc(tool.description)}</p><pre>${esc(tool.inputSchema)}</pre>`).join('') || t("尚未获取工具")}</details></section>`).join('') + '</div>';
   if (tab === 'compression') {
     const c = state.compression;
     el.innerHTML = `<div class="metrics"><div class="metric"><strong id="metric-tokens"></strong><small>${esc(t("估算上下文 tokens"))}</small></div><div class="metric"><strong id="metric-turns"></strong><small>${esc(t("压缩后的对话轮次"))}</small></div></div><p id="metric-details" class="settings-intro"></p><button data-refresh-context class="quiet">↻ ${esc(t("刷新用量"))}</button><form id="compression-form" class="form compression-form"><label>${esc(t("自动压缩"))}<select name="mode">${choices([['off',t("关闭自动压缩")],['turns',t("按对话轮次")],['tokens',t("按 tokens 用量")]],c.mode)}</select></label><label>${esc(t("轮次阈值"))}<input name="turns" type="number" min="1" max="10000" value="${c.turns}" required></label><label>Token ${esc(t("阈值"))}<input name="tokens" type="number" min="1024" max="16777216" value="${c.tokens}" required></label><label>${esc(t("压缩模型服务商"))}<select name="profileId">${choices([['',t("跟随当前会话")]],c.profileId)}${profileOptions(c.profileId)}</select></label><label>${esc(t("压缩模型"))}<input name="model" value="${esc(c.model)}" placeholder="${esc(t("留空跟随当前会话"))}"></label><label>${esc(t("分块数量"))}<input name="chunks" type="number" min="${c.minChunks}" max="${c.maxChunks}" value="${c.chunks}" required></label><button class="primary" type="submit">${esc(t("保存压缩设置"))}</button></form><section class="settings-card manual-compression"><form id="compress-form" class="form"><label>${esc(t("本次压缩指令"))}<textarea name="instruction" placeholder="${esc(t("需要保留的重点（可选）"))}"></textarea></label><button id="compress-now" type="submit" ${state.running || !state.conversationId ? 'disabled' : ''}>${esc(t("立即压缩历史"))}</button></form></section>`;
@@ -181,11 +223,11 @@ function renderSettings() {
 function renderTools() {
   const q = ($('tools-search')?.value || '').toLowerCase();
   const opened = new Set([...$('tools-list').querySelectorAll('details[open]')].map(d => d.dataset.toolDetail));
-  $('tools-list').innerHTML = state.tools.filter(tool => `${tool.name} ${tool.title} ${tool.description}`.toLowerCase().includes(q)).map(tool => `<details class="settings-card tool-card" data-tool-detail="${esc(tool.name)}" ${opened.has(tool.name) ? 'open' : ''}><summary><div class="tool-heading"><div><h3>${esc(tool.title)}</h3><span class="tool-name">${esc(tool.name)}</span></div><span class="tool-state ${tool.enabled ? 'enabled' : ''}">${tool.locked ? t("始终启用") : tool.enabled ? t("已启用") : t("已停用")}</span><input type="checkbox" class="switch" role="switch" data-tool="${esc(tool.name)}" ${tool.enabled ? 'checked' : ''} ${tool.locked ? 'disabled' : ''} aria-label="${esc(t("启用"))} ${esc(tool.name)}">${icon('down')}</div></summary><p>${esc(tool.description)}</p></details>`).join('') || `<p class="history-empty">${esc(t("没有匹配的工具"))}</p>`;
+  $('tools-list').innerHTML = (state.tools || []).filter(tool => `${tool.name} ${tool.title} ${tool.description}`.toLowerCase().includes(q)).map(tool => `<details class="settings-card tool-card" data-tool-detail="${esc(tool.name)}" ${opened.has(tool.name) ? 'open' : ''}><summary><div class="tool-heading"><div><h3>${esc(tool.title)}</h3><span class="tool-name">${esc(tool.name)}</span></div><span class="tool-state ${tool.enabled ? 'enabled' : ''}">${tool.locked ? t("始终启用") : tool.enabled ? t("已启用") : t("已停用")}</span><input type="checkbox" class="switch" role="switch" data-tool="${esc(tool.name)}" ${tool.enabled ? 'checked' : ''} ${tool.locked ? 'disabled' : ''} aria-label="${esc(t("启用"))} ${esc(tool.name)}">${icon('down')}</div></summary><p>${esc(tool.description)}</p></details>`).join('') || `<p class="history-empty">${esc(t("没有匹配的工具"))}</p>`;
   updateToolStates();
 }
 function updateToolStates() {
-  $('tools-summary').textContent = `${state.tools.length} ${t("个工具 ·")} ${state.tools.filter(tool => tool.enabled).length} ${t("个已启用")}`;
+  $('tools-summary').textContent = `${(state.tools || []).length} ${t("个工具 ·")} ${(state.tools || []).filter(tool => tool.enabled).length} ${t("个已启用")}`;
   for (const input of $('tools-list').querySelectorAll('input[data-tool]')) {
     const tool = state.tools.find(item => item.name === input.dataset.tool); if (!tool) continue;
     input.checked = tool.enabled;
@@ -194,9 +236,9 @@ function updateToolStates() {
   }
 }
 function updateMetrics() { if ($('metric-tokens')) { $('metric-tokens').textContent = state.context.tokens.toLocaleString(); $('metric-turns').textContent = state.context.turns; $('metric-details').textContent = t("{count} 条上下文消息{summary}。用量为估算值。",{count:state.context.messages,summary:state.context.compressed ? t(" · 已包含压缩摘要") : ''}); $('compress-now').disabled = state.running || !state.conversationId; } }
-function openSettings(nextTab) { tab = nextTab || tab; $('settings').hidden = false; settingsFingerprint = ''; renderSettings(); if (!$('settings').open) $('settings').showModal(); }
+function openSettings(nextTab) { tab = nextTab || tab; settingsFingerprint = ''; $('settings').hidden = false; try { renderSettings(); } catch (e) { $('settings-content').innerHTML = `<p class="rich-error">${esc(e.message || String(e))}</p>`; } if (!$('settings').open) $('settings').showModal(); }
 function editPrompt(id) { const p = state.prompts.find(x => x.id === id) || {id:'',name:'',prompt:'',exampleConversation:''}; dialog(id ? t("编辑提示词") : t("新建提示词"), `<form id="prompt-form" class="form"><input name="id" value="${esc(p.id)}" type="hidden"><label>${esc(t("名称"))}<input name="name" value="${esc(p.name)}" required></label><label>${esc(t("提示词"))}<textarea name="prompt">${esc(p.prompt)}</textarea></label><label>${esc(t("示例对话"))}<textarea name="exampleConversation">${esc(p.exampleConversation)}</textarea></label><button class="primary">${esc(t("保存"))}</button></form>`, () => editPrompt(id)); }
-function editAgent(id) { const a = state.subAgents.find(x => x.id === id) || {id:'',name:'',profileId:state.profileId,model:state.model,description:'',enabled:true}; dialog(id ? t("编辑子代理") : t("新建子代理"), `<form id="agent-form" class="form"><input name="id" value="${esc(a.id)}" type="hidden"><label>${esc(t("名称"))}<input name="name" value="${esc(a.name)}" required></label><label>${esc(t("服务商"))}<select name="profileId">${profileOptions(a.profileId)}</select></label><label>${esc(t("模型"))}<input name="model" value="${esc(a.model)}" required></label><label>${esc(t("职责描述"))}<textarea name="description">${esc(a.description)}</textarea></label><label class="check"><input name="enabled" type="checkbox" ${a.enabled ? 'checked' : ''}>${esc(t("启用"))}</label><button class="primary">${esc(t("保存"))}</button></form>`, () => editAgent(id)); }
+function editAgent(id) { const a = (state.subAgents || []).find(x => x.id === id) || {id:'',name:'',profileId:state.profileId,model:state.model,description:'',enabled:true}; dialog(id ? t("编辑子代理") : t("新建子代理"), `<form id="agent-form" class="form"><input name="id" value="${esc(a.id)}" type="hidden"><label>${esc(t("名称"))}<input name="name" value="${esc(a.name)}" required></label><label>${esc(t("服务商"))}<select name="profileId">${profileOptions(a.profileId)}</select></label><label>${esc(t("模型"))}<input name="model" value="${esc(a.model)}" required></label><label>${esc(t("职责描述"))}<textarea name="description">${esc(a.description)}</textarea></label><label class="check"><input name="enabled" type="checkbox" ${a.enabled ? 'checked' : ''}>${esc(t("启用"))}</label><button class="primary">${esc(t("保存"))}</button></form>`, () => editAgent(id)); }
 function editMcp(id) { const s = state.mcpServers.find(x => x.id === id) || {id:'',name:'',rawJson:'{\n  "url": "https://example.com/mcp",\n  "type": "streamableHttp"\n}',timeoutSeconds:60,enabled:true}; dialog(id ? t("编辑 MCP 服务器") : t("添加 MCP 服务器"), `<form id="mcp-form" class="form"><input name="id" value="${esc(s.id)}" type="hidden"><label>${esc(t("名称"))}<input name="name" value="${esc(s.name)}" required></label><label>${esc(t("连接配置 JSON"))}<textarea name="rawJson" rows="10" required spellcheck="false">${esc(s.rawJson)}</textarea></label><label>${esc(t("超时（秒）"))}<input name="timeoutSeconds" type="number" min="5" max="600" value="${s.timeoutSeconds}" required></label><label class="check"><input name="enabled" type="checkbox" ${s.enabled ? 'checked' : ''}>${esc(t("启用"))}</label><button class="primary">${esc(t("保存"))}</button></form>`, () => editMcp(id)); }
 async function browseWorkspace(uri = '', createProject = false, back = false) {
   const result = await action('browseWorkspace',{uri},false); workspaces = result.entries; needsStoragePermission = !!result.needsStoragePermission;
@@ -270,12 +312,12 @@ $('settings-button').addEventListener('click',() => { closeSidebar(); openSettin
 $('prompt-button').addEventListener('click',() => openSettings('prompts'));
 $('close-settings').addEventListener('click',() => $('settings').close());
 $('settings').addEventListener('close',() => $('settings').hidden = true);
-for (const id of ['settings','dialog','reasoning-dialog']) $(id).addEventListener('click', e => {
+for (const id of ['settings','dialog','reasoning-dialog','model-dialog']) $(id).addEventListener('click', e => {
   if (e.target !== $(id)) return;
   const rect = $(id).getBoundingClientRect();
   if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) $(id).close();
 });
-function closeSidebar() { $('app').classList.remove('sidebar-open'); $('sidebar-scrim').hidden = true; }
+function closeSidebar() { $('app').classList.remove('sidebar-open'); }
 $('collapse-sidebar').addEventListener('click',() => { closeSidebar(); $('app').classList.add('sidebar-collapsed'); $('open-sidebar').hidden = false; });
 $('open-sidebar').addEventListener('click',() => { $('app').classList.remove('sidebar-collapsed'); $('open-sidebar').hidden = true; if (matchMedia('(max-width:760px)').matches) { $('app').classList.add('sidebar-open'); $('sidebar-scrim').hidden = false; } });
 $('sidebar-scrim').addEventListener('click',closeSidebar);
@@ -286,7 +328,15 @@ document.addEventListener('click',e => { if (!e.target.closest('.composer-menu-a
 $('context-button').addEventListener('click',() => { openSettings('compression'); safe(() => action('refreshContext')); });
 $('close-dialog').addEventListener('click',() => $('dialog').close());
 $('workspace').addEventListener('click',() => { workspaceStack=[]; safe(() => browseWorkspace()); });
-$('model-select').addEventListener('change', e => { const [profileId,model]=e.target.value.split('\n'); safe(() => action('model',{profileId,model})); });
+$('model-button').addEventListener('click', openModelDialog);
+$('close-model').addEventListener('click', () => $('model-dialog').close());
+$('model-search').addEventListener('input', renderModelList);
+$('model-list').addEventListener('click', e => {
+  const option = e.target.closest('.model-option');
+  if (!option) return;
+  const profileId = option.dataset.modelProfile, model = option.dataset.modelId;
+  safe(async () => { await action('model', {profileId, model}); $('model-dialog').close(); });
+});
 $('auto-approval').addEventListener('change', e => safe(() => action('autoApproval',{enabled:e.target.checked})));
 function resizeInput() { $('input').style.height = 'auto'; $('input').style.height = `${Math.min(250,Math.max(104,$('input').scrollHeight))}px`; }
 $('input').addEventListener('input', () => { resizeInput(); if (state) render(); });
@@ -304,7 +354,7 @@ document.addEventListener('change',e => safe(async () => {
   const el=e.target,d=el.dataset;
   if (el.id === 'pure-prompt') await action('purePrompt',{enabled:el.checked});
   if (el.id === 'agents-enabled') await action('subAgentsEnabled',{enabled:el.checked});
-  if (d.agentEnabled) await action('subAgentSave',{...state.subAgents.find(a => a.id === d.agentEnabled),enabled:el.checked});
+  if (d.agentEnabled) await action('subAgentSave',{...(state.subAgents || []).find(a => a.id === d.agentEnabled),enabled:el.checked});
   if (d.mcpEnabled) await action('mcpEnabled',{id:d.mcpEnabled,enabled:el.checked});
   if (d.tool) await action('tool',{name:d.tool,enabled:el.checked});
 }));

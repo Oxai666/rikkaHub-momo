@@ -119,6 +119,9 @@ const webTranslations = [
   ['编辑子代理','Edit sub-agent','編輯子代理'],
   ['服务商','Provider','供應商'],
   ['模型','Model','模型'],
+  ['搜索模型','Search models','搜尋模型'],
+  ['暂无模型','No models available','沒有可用模型'],
+  ['点击选择模型','Select a model','選擇模型'],
   ['职责描述','Responsibilities','職責描述'],
   ['编辑 MCP 服务器','Edit MCP server','編輯 MCP 伺服器'],
   ['添加 MCP 服务器','Add MCP server','新增 MCP 伺服器'],
@@ -218,7 +221,8 @@ const webTranslations = [
   ['关闭自动压缩','Off','關閉'],
 ];
 const translationTables = Object.fromEntries(['en','zh-TW'].map((language,i) => [language,Object.fromEntries(webTranslations.map(row => [row[0],row[i+1]]))]));
-let interfaceLanguage = 'en';
+let interfaceLanguage = 'zh-CN';
+try { const saved = localStorage.getItem('rikka-web-locale'); if (['zh-CN','zh-TW','en'].includes(saved)) interfaceLanguage = saved; } catch {}
 function t(value, values={}) {
   const text=String(value ?? ''), match=text.match(/^(\s*)([\s\S]*?)(\s*)$/);
   const translated=match[1]+(translationTables[interfaceLanguage]?.[match[2]] ?? match[2])+match[3];
@@ -233,6 +237,10 @@ function localizeStatic(root=document) {
   document.title=`RikkaHub MoMo · ${t('网页访问')}`;
 }
 function setInterfaceLocale(locale) {
-  const next=['zh-CN','zh-TW','en'].includes(locale?.language) ? locale.language : 'en';
-  const changed=next!==interfaceLanguage;interfaceLanguage=next;if(changed)localizeStatic();return changed;
+  const next=['zh-CN','zh-TW','en'].includes(locale?.language) ? locale.language : interfaceLanguage;
+  const changed=next!==interfaceLanguage;
+  interfaceLanguage=next;
+  try { localStorage.setItem('rikka-web-locale', next); } catch {}
+  if (changed) localizeStatic();
+  return changed;
 }

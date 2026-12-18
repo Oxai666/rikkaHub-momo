@@ -15,7 +15,7 @@ function createReasoningControl({commit, fail}) {
     range.setAttribute('aria-label',title); el('reasoning-options').setAttribute('aria-label',title);
     el('reasoning-button').title = title; el('reasoning-button').setAttribute('aria-label',title);
     el('reasoning-label').textContent = names[snapshot?.reasoning] || english[0];
-    el('reasoning-model').textContent = snapshot?.model || '';
+    el('reasoning-model').textContent = snapshot?.modelName || snapshot?.model || '';
     el('reasoning-hint').textContent = snapshot?.locale?.reasoningHint || '';
     const signature = JSON.stringify(names);
     if (signature !== optionSignature) { optionSignature = signature; el('reasoning-options').replaceChildren(...depths.map((d,i) => {
