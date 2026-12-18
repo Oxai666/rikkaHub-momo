@@ -366,8 +366,8 @@ private fun RootTerminalView(
 
 /**
  * 底部两排按键（跟图里一样：Esc / - Home ↑ End PgUp；Tab Ctrl Alt ← ↓ → PgDn）。
- * Ctrl / Alt 是粘滞修饰键：点一下亮起，用屏幕键盘敲的下一字符自动带上（Ctrl+C 就是点 Ctrl 再敲 c），
- * 敲完自动松开；方向键在 Ctrl 亮着时发 Ctrl-方向键。
+ * Ctrl / Alt 是粘滞修饰键：点一下亮起，屏幕键盘敲的下一字符自动带上
+ * （Ctrl+C 就是点 Ctrl 再敲 c），敲完自动松开；方向键在 Ctrl 亮时发 Ctrl-方向键。
  */
 @Composable
 private fun RootTerminalKeyBar(
