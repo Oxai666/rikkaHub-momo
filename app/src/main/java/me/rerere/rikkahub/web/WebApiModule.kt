@@ -33,6 +33,8 @@ import me.rerere.rikkahub.web.routes.eventsRoutes
 import me.rerere.rikkahub.web.routes.filesRoutes
 import me.rerere.rikkahub.web.routes.folderRoutes
 import me.rerere.rikkahub.web.routes.settingsRoutes
+import me.rerere.rikkahub.web.routes.webAccessPublicRoutes
+import me.rerere.rikkahub.web.routes.webAccessRoutes
 import java.security.MessageDigest
 
 private const val WEB_JWT_ISSUER = "rikkahub-web"
@@ -122,6 +124,15 @@ fun Application.configureWebApi(
         }
     }
 
+    val webAccessBridge = WebAccessBridge(
+        context = context,
+        chatService = chatService,
+        conversationRepo = conversationRepo,
+        folderRepo = folderRepo,
+        settingsStore = settingsStore,
+        filesManager = filesManager,
+    )
+
     routing {
         route("/api") {
             post("/auth/token") {
@@ -151,6 +162,7 @@ fun Application.configureWebApi(
             }
 
             aiIconRoutes(context)
+            webAccessPublicRoutes(webAccessBridge)
 
             if (jwtEnabled) {
                 authenticate(WEB_AUTH_PROVIDER) {
@@ -160,6 +172,7 @@ fun Application.configureWebApi(
                     settingsRoutes(settingsStore)
                     filesRoutes(filesManager, context)
                     assetsRoutes(context)
+                    webAccessRoutes(webAccessBridge)
                 }
             } else {
                 conversationRoutes(chatService, conversationRepo, folderRepo, settingsStore)
@@ -168,6 +181,7 @@ fun Application.configureWebApi(
                 settingsRoutes(settingsStore)
                 filesRoutes(filesManager, context)
                 assetsRoutes(context)
+                webAccessRoutes(webAccessBridge)
             }
         }
     }
