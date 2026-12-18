@@ -8,7 +8,7 @@ function createStateStream({getToken,accept,unauthorized}) {
     const alive=() => { clearTimeout(watchdog);watchdog=setTimeout(()=>controller?.abort(),25_000); };
     try {
       alive();
-      const response=await fetch('/api/events',{headers:{Authorization:`Bearer ${activeToken}`},signal:controller.signal,cache:'no-store'});
+      const response=await fetch('/api/web-events',{headers:{Authorization:`Bearer ${activeToken}`},signal:controller.signal,cache:'no-store'});
       if (response.status===401) { unauthorized((await response.json()).error);stop();return; }
       if (!response.ok || !response.body || !response.headers.get('Content-Type')?.includes('text/event-stream')) throw new Error('Stream unavailable');
       const reader=response.body.getReader(),decoder=new TextDecoder();let buffer='';

@@ -62,7 +62,9 @@ internal fun Route.webAccessRoutes(bridge: WebAccessBridge) {
         call.respondText(bridge.upload(name, mime, bytes).toString(), ContentType.Application.Json)
     }
 
-    sse("/events") {
+    // 注意：不能叫 /events —— 旧的 REST SSE eventsRoutes 已经占了 /api/events（返回设置/列表事件），
+    // 同名路由会先匹配到旧的，网页访问就收不到会话流式更新（发送后一直转圈）
+    sse("/web-events") {
         heartbeat { period = 10.seconds }
         bridge.stateFlow().collect { json ->
             send(data = json.toString(), event = "state")

@@ -9,8 +9,10 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -706,7 +708,17 @@ internal class WebAccessBridge(
             if (id == null) {
                 flowOf<Conversation?>(null)
             } else {
-                chatService.getConversationFlow(id).map<Conversation, Conversation?> { it }
+                flow {
+                    // 拿一个会话引用并加载好，避免空闲回收把 session 清掉后这里还盯着旧的 StateFlow，
+                    // 表现就是发完消息网页一直不更新（App 那边正常回话）
+                    chatService.addConversationReference(id)
+                    try {
+                        runCatching { chatService.initializeConversation(id) }
+                        emitAll(chatService.getConversationFlow(id).map<Conversation, Conversation?> { it })
+                    } finally {
+                        chatService.removeConversationReference(id)
+                    }
+                }
             }
         }
         val meta = combine(

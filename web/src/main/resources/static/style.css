@@ -563,3 +563,11 @@ pre.rich-chart { white-space: normal; background: var(--surface-high); border: 1
 .message.user .message-thinking, .message.user .message-input { display: none; }
 .message .tool-result { margin: 6px 0 0; }
 .message .tool-result pre { margin: 8px 0 0; max-height: 260px; }
+
+.new-chat-top { display: inline-flex; align-items: center; gap: 6px; padding: 7px 11px; font-size: 12px; font-weight: 500; border-radius: 999px; background: var(--accent-bg); color: var(--primary); border-color: transparent; }
+.new-chat-top .icon { width: 17px; height: 17px; }
+@media (max-width: 760px) {
+  .new-chat-top { padding: 6px 9px; font-size: 11px; }
+  .new-chat-top .icon { width: 15px; height: 15px; }
+  .top-actions { gap: 4px; }
+}

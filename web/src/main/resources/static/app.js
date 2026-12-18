@@ -389,6 +389,7 @@ $('login-form').addEventListener('submit', e => { e.preventDefault(); safe(async
 }); });
 $('logout').addEventListener('click', () => { sessionStorage.removeItem('claude-web-token'); token = ''; state = null; showLogin(); });
 $('new-chat').addEventListener('click', () => safe(async () => { await action('new'); selectHistory('normal'); closeSidebar(); }));
+$('new-chat-top').addEventListener('click', () => safe(async () => { await action('new'); selectHistory('normal'); closeSidebar(); }));
 $('history-search').addEventListener('input',renderHistory);
 function selectHistory(next) {
   historyTab = next;
