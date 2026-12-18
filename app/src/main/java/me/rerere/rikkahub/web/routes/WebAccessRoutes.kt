@@ -23,7 +23,7 @@ import kotlin.time.Duration.Companion.seconds
 private const val MAX_WEB_ACCESS_UPLOAD_BYTES = 8 * 1024 * 1024
 
 /** 不需要登录就能拿的：界面语言（登录页也要双语）和媒体文件（img/video 标签带不了 Authorization） */
-fun Route.webAccessPublicRoutes(bridge: WebAccessBridge) {
+internal fun Route.webAccessPublicRoutes(bridge: WebAccessBridge) {
     get("/locale") {
         call.respondText(bridge.locale().toString(), ContentType.Application.Json)
     }
@@ -36,7 +36,7 @@ fun Route.webAccessPublicRoutes(bridge: WebAccessBridge) {
 }
 
 /** 网页访问（移植自 Zai Code 的 web-access 前端）用的一组接口 */
-fun Route.webAccessRoutes(bridge: WebAccessBridge) {
+internal fun Route.webAccessRoutes(bridge: WebAccessBridge) {
     get("/state") {
         call.respondText(bridge.snapshot().toString(), ContentType.Application.Json)
     }

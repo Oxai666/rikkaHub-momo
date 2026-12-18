@@ -321,7 +321,7 @@ internal class WebAccessBridge(
                     .put("status", if (jobs[c.id] != null) "running" else "idle")
                     .put("pinned", c.isPinned)
                     .put("archived", false)
-                    .put("updatedAt", c.updateAt.toEpochMilliseconds())
+                    .put("updatedAt", c.updateAt.toEpochMilli())
             )
         }
         val projectsJson = JSONArray()
@@ -899,7 +899,7 @@ internal class WebAccessBridge(
     private suspend fun toggleTool(args: JSONObject) {
         val name = args.optString("name")
         val enabled = args.optBoolean("enabled")
-        val option = localToolsCatalog(context).firstOrNull { it.second == name }?.first ?: error("未知工具：$name")
+        val option = localToolsCatalog(context).firstOrNull { it.name == name }?.option ?: error("未知工具：$name")
         updateCurrentAssistant { assistant ->
             val tools = if (enabled) {
                 if (option in assistant.localTools) assistant.localTools else assistant.localTools + option
