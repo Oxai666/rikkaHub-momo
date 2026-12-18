@@ -300,32 +300,36 @@ object RpStyleRules {
         bold: Color?,
         italic: Color?,
         strike: Color?,
-    ): List<MarkdownInline> = if (nodes.isEmpty()) nodes else nodes.map { node ->
-        when (node) {
-            is MarkdownInline.Text,
-            is MarkdownInline.Code,
-            is MarkdownInline.Image,
-            is MarkdownInline.Math -> node
-            is MarkdownInline.Link ->
-                node.copy(children = transformInlines(node.children, bold, italic, strike))
-            is MarkdownInline.Styled -> {
-                val style = node.style
-                val isBold = (style.fontWeight?.weight ?: 0) >= FontWeight.Bold.weight
-                val isItalic = style.fontStyle == FontStyle.Italic
-                val isStrike = style.textDecoration?.contains(TextDecoration.LineThrough) == true
-                val color = if (style.color == Color.Unspecified) {
-                    buildList {
-                        if (isStrike) add(strike)
-                        if (isBold) add(bold)
-                        if (isItalic) add(italic)
-                    }.firstOrNull { it != null }
-                } else {
-                    null
+    ): List<MarkdownInline> = if (nodes.isEmpty()) {
+        nodes
+    } else {
+        nodes.map { node ->
+            when (node) {
+                is MarkdownInline.Text,
+                is MarkdownInline.Code,
+                is MarkdownInline.Image,
+                is MarkdownInline.Math -> node
+                is MarkdownInline.Link ->
+                    node.copy(children = transformInlines(node.children, bold, italic, strike))
+                is MarkdownInline.Styled -> {
+                    val style = node.style
+                    val isBold = (style.fontWeight?.weight ?: 0) >= FontWeight.Bold.weight
+                    val isItalic = style.fontStyle == FontStyle.Italic
+                    val isStrike = style.textDecoration?.contains(TextDecoration.LineThrough) == true
+                    val color = if (style.color == Color.Unspecified) {
+                        buildList {
+                            if (isStrike) add(strike)
+                            if (isBold) add(bold)
+                            if (isItalic) add(italic)
+                        }.firstOrNull { it != null }
+                    } else {
+                        null
+                    }
+                    node.copy(
+                        style = if (color != null) style.copy(color = color) else style,
+                        children = transformInlines(node.children, bold, italic, strike),
+                    )
                 }
-                node.copy(
-                    style = if (color != null) style.copy(color = color) else style,
-                    children = transformInlines(node.children, bold, italic, strike),
-                )
             }
         }
     }
