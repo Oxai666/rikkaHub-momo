@@ -211,7 +211,17 @@ internal class WorkspaceTerminalViewClient(
 
     override fun readFnKey(): Boolean = false
 
-    override fun onCodePoint(codePoint: Int, ctrlDown: Boolean, session: TerminalSession): Boolean = false
+    /** 修饰键单次生效：一个字符发出去就松开，回调让页面把 Ctrl/Alt 的选中态清掉 */
+    var onModifierConsumed: (() -> Unit)? = null
+
+    override fun onCodePoint(codePoint: Int, ctrlDown: Boolean, session: TerminalSession): Boolean {
+        if (controlDown || altDown) {
+            controlDown = false
+            altDown = false
+            onModifierConsumed?.invoke()
+        }
+        return false
+    }
 
     override fun onEmulatorSet() = Unit
 

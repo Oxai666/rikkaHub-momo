@@ -9,6 +9,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -55,11 +56,15 @@ import org.koin.compose.koinInject
 
 @Composable
 fun RootTerminalPage() {
+    val context = LocalContext.current
     val registry: RootPtySessionRegistry = koinInject()
     val infos by registry.infos.collectAsStateWithLifecycle()
     val navController = LocalNavController.current
     val scope = rememberCoroutineScope()
     var showCloseConfirm by remember { mutableStateOf(false) }
+    // 屏幕键盘用的胶水修饰键：点一下亮，敲一个字符自动松开
+    var controlDown by remember { mutableStateOf(false) }
+    var altDown by remember { mutableStateOf(false) }
     var selectedId by remember { mutableStateOf<String?>(null) }
     androidx.compose.runtime.LaunchedEffect(infos) {
         if (infos.none { it.id == selectedId }) {
@@ -100,14 +105,6 @@ fun RootTerminalPage() {
         return
     }
 
-    DisposableEffect(info.id) {
-        onDispose {
-            if (registry.info(info.id)?.holder == "USER") {
-                registry.handBackToAi(info.id)
-            }
-        }
-    }
-
     RikkahubTheme(colorMode = ColorMode.DARK) {
         Scaffold { padding ->
             Column(
@@ -143,9 +140,30 @@ fun RootTerminalPage() {
                         },
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 6.dp),
+                        modifier = Modifier.padding(horizontal = 4.dp),
                     )
+                    // 按键区只剩 Esc/方向键那两排，清屏和粘贴挪到标题栏
                     TextButton(
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
+                        onClick = {
+                            val clip = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            val text = clip.primaryClip?.takeIf { it.itemCount > 0 }
+                                ?.getItemAt(0)?.coerceToText(context)?.toString()
+                            if (!text.isNullOrEmpty()) {
+                                val bytes = text.toByteArray()
+                                session.write(bytes, 0, bytes.size)
+                            }
+                        },
+                    ) { Text(stringResource(R.string.root_terminal_paste)) }
+                    TextButton(
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
+                        onClick = {
+                            val bytes = "clear\r".toByteArray()
+                            session.write(bytes, 0, bytes.size)
+                        },
+                    ) { Text(stringResource(R.string.root_terminal_clear)) }
+                    TextButton(
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
                         onClick = {
                             if (info.holder == "USER") registry.handBackToAi(info.id)
                             else registry.takeOver(info.id)
@@ -159,7 +177,10 @@ fun RootTerminalPage() {
                             }
                         )
                     }
-                    TextButton(onClick = { showCloseConfirm = true }) {
+                    TextButton(
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
+                        onClick = { showCloseConfirm = true },
+                    ) {
                         Text(stringResource(R.string.root_terminal_end))
                     }
                 }
@@ -230,10 +251,30 @@ fun RootTerminalPage() {
                     RootTerminalView(
                         session = session,
                         sessionId = info.id,
+                        controlDown = controlDown,
+                        altDown = altDown,
+                        onModifierConsumed = {
+                            controlDown = false
+                            altDown = false
+                        },
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
                 RootTerminalKeyBar(
+                    controlDown = controlDown,
+                    altDown = altDown,
+                    onControlToggle = {
+                        controlDown = !controlDown
+                        if (controlDown) altDown = false
+                    },
+                    onAltToggle = {
+                        altDown = !altDown
+                        if (altDown) controlDown = false
+                    },
+                    onModifierConsumed = {
+                        controlDown = false
+                        altDown = false
+                    },
                     onSend = { text ->
                         val bytes = text.toByteArray()
                         session.write(bytes, 0, bytes.size)
@@ -272,6 +313,9 @@ fun RootTerminalPage() {
 private fun RootTerminalView(
     session: com.termux.terminal.TerminalSession,
     sessionId: String,
+    controlDown: Boolean,
+    altDown: Boolean,
+    onModifierConsumed: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -281,6 +325,9 @@ private fun RootTerminalView(
         ResourcesCompat.getFont(context, R.font.jetbrains_mono) ?: Typeface.MONOSPACE
     }
     val viewClient = remember(sessionId) { WorkspaceTerminalViewClient(context) }
+    viewClient.controlDown = controlDown
+    viewClient.altDown = altDown
+    viewClient.onModifierConsumed = onModifierConsumed
 
     DisposableEffect(sessionId) {
         onDispose {
@@ -317,51 +364,98 @@ private fun RootTerminalView(
     )
 }
 
+/**
+ * 底部两排按键（跟图里一样：Esc / - Home ↑ End PgUp；Tab Ctrl Alt ← ↓ → PgDn）。
+ * Ctrl / Alt 是粘滞修饰键：点一下亮起，用屏幕键盘敲的下一字符自动带上（Ctrl+C 就是点 Ctrl 再敲 c），
+ * 敲完自动松开；方向键在 Ctrl 亮着时发 Ctrl-方向键。
+ */
 @Composable
-private fun RootTerminalKeyBar(onSend: (String) -> Unit) {
-    val context = LocalContext.current
-    Row(
+private fun RootTerminalKeyBar(
+    controlDown: Boolean,
+    altDown: Boolean,
+    onControlToggle: () -> Unit,
+    onAltToggle: () -> Unit,
+    onModifierConsumed: () -> Unit,
+    onSend: (String) -> Unit,
+) {
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.surface)
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 8.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(horizontal = 6.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        RootKey("ESC") { onSend("\u001b") }
-        RootKey("TAB") { onSend("\t") }
-        RootKey("CTRL-C") { onSend("\u0003") }
-        RootKey("↑") { onSend("\u001b[A") }
-        RootKey("↓") { onSend("\u001b[B") }
-        RootKey("←") { onSend("\u001b[D") }
-        RootKey("→") { onSend("\u001b[C") }
-        RootKey("HOME") { onSend("\u001b[H") }
-        RootKey("END") { onSend("\u001b[F") }
-        RootKey(stringResource(R.string.root_terminal_clear)) { onSend("clear\r") }
-        RootKey(stringResource(R.string.root_terminal_paste)) {
-            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            val text = clipboard.primaryClip?.takeIf { it.itemCount > 0 }
-                ?.getItemAt(0)?.coerceToText(context)?.toString()
-            if (!text.isNullOrEmpty()) onSend(text)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            RootKey("Esc", Modifier.weight(1f)) { onSend("\u001B") }
+            RootKey("/", Modifier.weight(1f)) { onSend("/") }
+            RootKey("-", Modifier.weight(1f)) { onSend("-") }
+            RootKey("Home", Modifier.weight(1f)) { onSend("\u001B[H") }
+            RootKey("↑", Modifier.weight(1f)) {
+                onSend(if (controlDown) "\u001B[1;5A" else "\u001B[A")
+                if (controlDown || altDown) onModifierConsumed()
+            }
+            RootKey("End", Modifier.weight(1f)) { onSend("\u001B[F") }
+            RootKey("PgUp", Modifier.weight(1f)) { onSend("\u001B[5~") }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            RootKey("Tab", Modifier.weight(1f)) { onSend("\t") }
+            RootKey("Ctrl", Modifier.weight(1f), selected = controlDown, onClick = onControlToggle)
+            RootKey("Alt", Modifier.weight(1f), selected = altDown, onClick = onAltToggle)
+            RootKey("←", Modifier.weight(1f)) {
+                onSend(if (controlDown) "\u001B[1;5D" else "\u001B[D")
+                if (controlDown || altDown) onModifierConsumed()
+            }
+            RootKey("↓", Modifier.weight(1f)) {
+                onSend(if (controlDown) "\u001B[1;5B" else "\u001B[B")
+                if (controlDown || altDown) onModifierConsumed()
+            }
+            RootKey("→", Modifier.weight(1f)) {
+                onSend(if (controlDown) "\u001B[1;5C" else "\u001B[C")
+                if (controlDown || altDown) onModifierConsumed()
+            }
+            RootKey("PgDn", Modifier.weight(1f)) { onSend("\u001B[6~") }
         }
     }
 }
 
 @Composable
-private fun RootKey(label: String, onClick: () -> Unit) {
-    Text(
-        text = label,
-        modifier = Modifier
+private fun RootKey(
+    label: String,
+    modifier: Modifier = Modifier,
+    selected: Boolean = false,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = modifier
+            .height(40.dp)
             .background(
-                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
-                RoundedCornerShape(6.dp),
+                color = if (selected) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+                },
+                shape = RoundedCornerShape(8.dp),
             )
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        style = MaterialTheme.typography.labelMedium.copy(
-            fontFamily = FontFamily.Monospace,
-        ),
-        color = MaterialTheme.colorScheme.onSurface,
-    )
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontFamily = FontFamily.Monospace,
+            ),
+            color = if (selected) {
+                MaterialTheme.colorScheme.onPrimary
+            } else {
+                MaterialTheme.colorScheme.onSurface
+            },
+            maxLines = 1,
+        )
+    }
 }

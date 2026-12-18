@@ -298,6 +298,10 @@ private fun WorkspaceTerminalTabContent(
     }
     viewClient.controlDown = controlDown
     viewClient.altDown = altDown
+    viewClient.onModifierConsumed = {
+        controlDown = false
+        altDown = false
+    }
 
     DisposableEffect(tab.id, viewClient) {
         onDispose {

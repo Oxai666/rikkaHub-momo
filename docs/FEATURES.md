@@ -225,7 +225,8 @@ mcp__<server>__<tool>
 | `PLAN_MODE.md` | 改掉「Plan 模式调 update_plan 会报错」的过期说法，跟 `PlanModePolicy` 对齐（放行，只许列 pending 提纲） |
 | **提供商信息与余额**（卡片底部显示当前会话所选模型所属的提供商头像、名称；配置里开启额度查询才显示余额） | `[新增]` |
 | **FLIT 聊天细节**（双层胶囊输入栏、内联加号面板、裸图标顶栏、28dp 过程卡 / 代码块 / 方案卡、文件预览 sheet、36dp 分组头像） | `[新增]` |
-| **Root 终端 UI**（全屏 Termux 页面、聊天内 pty 工具卡、用户接管/交还、底部 ESC/TAB/CTRL-C/方向键/粘贴/清屏；顶栏多 PTY 标签横向滚动，显示运行/退出、未读红点和接管状态） | `[新增]` |
+| **Root 终端 UI**（全屏 Termux 页面、聊天内 pty 工具卡、用户接管/交还、**底部两排按键**：`Esc / - Home ↑ End PgUp` + `Tab Ctrl Alt ← ↓ → PgDn`（Ctrl/Alt 为粘滞修饰键，点一下亮起、敲下一字符自动松开并带上 Ctrl/Alt，方向键在 Ctrl 亮时发 Ctrl-方向键）；清屏/粘贴挪到标题栏；顶栏多 PTY 标签横向滚动，显示运行/退出、未读红点和接管状态） | `[新增]` |
+| 接管状态修正 | 退出终端页面不再自动 `handBackToAi`（以前 `DisposableEffect.onDispose` 会把用户的接管撤掉，关掉终端再进来就没了）；接管状态只由「交还」按钮或结束会话改变 | `[修]` |
 | **工作流与节点画布**（列表/新建/编辑/条件/运行历史；FLIT 风格节点画布支持拖动、缩放、连接、自动布局、撤销重做；连线可配 success/error/true/false） | `[新增]` |
 | **保活与诊断页**（specialUse 前台服务、WakeLock、电池优化、OEM 自启动、Phantom Process 限制） | `[新增]` |
 | **Thinking Machines 图标**（模型图标库新增，并修复 Inkling 等模型被误认成百灵图标） | `[上游]` |
