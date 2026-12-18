@@ -280,12 +280,14 @@ internal class WebAccessBridge(
             .filter { it.name == SubAgentDefaults.CONVERSATION_FOLDER_NAME }
             .map { it.id }
             .toSet()
-        val visibleConversations = allConversations.filter { c ->
-            !c.isSubAgentRun && c.folderId !in subAgentFolderIds
-        }
-        val visibleFolders = allFolders.filter { it.id !in subAgentFolderIds }
+        // 子代理的文件夹/会话照常显示，只是默认选中的会话优先普通对话，不选子代理项目里的
+        val visibleConversations = allConversations
+        val visibleFolders = allFolders
         if (activeConversation.value == null) {
-            visibleConversations.firstOrNull()?.let { latest ->
+            val preferred = allConversations.firstOrNull { c ->
+                !c.isSubAgentRun && c.folderId !in subAgentFolderIds
+            } ?: allConversations.firstOrNull()
+            preferred?.let { latest ->
                 activeConversation.value = latest.id
                 sessionRevision.value += 1
             }
@@ -583,8 +585,13 @@ internal class WebAccessBridge(
         val conv = activeConversation.value ?: run {
             val settings = settingsStore.awaitLoaded()
             val latest = runCatching {
+                val assistant = settings.getCurrentAssistant()
+                val subAgentFolders = folderRepo.getFoldersOfAssistant(assistant.id).first()
+                    .filter { it.name == SubAgentDefaults.CONVERSATION_FOLDER_NAME }
+                    .map { it.id }
+                    .toSet()
                 conversationRepo.getConversationsOfAssistant(settings.assistantId).first()
-                    .firstOrNull { !it.isSubAgentRun }
+                    .firstOrNull { !it.isSubAgentRun && it.folderId !in subAgentFolders }
             }.getOrNull()
             (latest?.id ?: Uuid.random()).also {
                 activeConversation.value = it
@@ -923,6 +930,13 @@ internal class WebAccessBridge(
                 require(text.isNotBlank()) { "内容不能为空" }
                 chatService.initializeConversation(conv)
                 chatService.editMessage(conv, message, listOf(UIMessagePart.Text(text)))
+            }
+            "regenerate" -> {
+                val conv = activeConversation.value ?: error("当前没有会话")
+                val message = uuidOf(args.optLong("id"), "m") ?: error("消息不存在")
+                chatService.initializeConversation(conv)
+                chatService.regenerateAtMessage(conv, message)
+                sessionRevision.value += 1
             }
             else -> error("未知操作：$name")
         }

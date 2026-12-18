@@ -564,10 +564,11 @@ pre.rich-chart { white-space: normal; background: var(--surface-high); border: 1
 .message .tool-result { margin: 6px 0 0; }
 .message .tool-result pre { margin: 8px 0 0; max-height: 260px; }
 
-.new-chat-top { display: inline-flex; align-items: center; gap: 6px; padding: 7px 11px; font-size: 12px; font-weight: 500; border-radius: 999px; background: var(--accent-bg); color: var(--primary); border-color: transparent; }
-.new-chat-top .icon { width: 17px; height: 17px; }
-@media (max-width: 760px) {
-  .new-chat-top { padding: 6px 9px; font-size: 11px; }
-  .new-chat-top .icon { width: 15px; height: 15px; }
-  .top-actions { gap: 4px; }
-}
+/* ---- 消息操作按钮统一放消息底部（用户/助手），工具调用行不显示按钮 ---- */
+.message { display: flex; flex-direction: column; }
+.message-meta:empty, .message-footer:empty { display: none; }
+.message-footer { display: flex; justify-content: flex-end; margin: 5px 2px 0; }
+.message-footer .message-controls { opacity: .72; }
+.message:hover .message-footer .message-controls, .message-footer .message-controls:focus-within { opacity: 1; }
+.message.user .message-footer { width: 100%; }
+.message.user .message-meta { display: none; }

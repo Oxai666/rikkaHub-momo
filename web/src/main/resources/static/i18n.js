@@ -147,6 +147,7 @@ const webTranslations = [
   ['已复制','Copied','已複製'],
   ['复制内容','Copy content','複製內容'],
   ['编辑并重新生成','Edit and regenerate','編輯並重新產生'],
+  ['重新生成','Regenerate','重新產生'],
   ['保存并重新生成','Save and regenerate','儲存並重新產生'],
   ['工具列表已同步','Tool list synchronized','工具清單已同步'],
   ['确定删除此配置？','Delete this configuration?','確定刪除此配置？'],

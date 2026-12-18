@@ -389,7 +389,6 @@ $('login-form').addEventListener('submit', e => { e.preventDefault(); safe(async
 }); });
 $('logout').addEventListener('click', () => { sessionStorage.removeItem('claude-web-token'); token = ''; state = null; showLogin(); });
 $('new-chat').addEventListener('click', () => safe(async () => { await action('new'); selectHistory('normal'); closeSidebar(); }));
-$('new-chat-top').addEventListener('click', () => safe(async () => { await action('new'); selectHistory('normal'); closeSidebar(); }));
 $('history-search').addEventListener('input',renderHistory);
 function selectHistory(next) {
   historyTab = next;
@@ -501,6 +500,7 @@ document.addEventListener('click',e => safe(async () => {
   if (d.answer) await action('question',{id:Number(d.answer),options:[...document.querySelectorAll('.question-option:checked')].map(o => o.value),text:$('question-text').value});
   if (d.copy !== undefined) { const content=state.messages[Number(d.copy)].content; try { await navigator.clipboard.writeText(content); message(t("已复制")); } catch { copyContent(content); } }
   if (d.branch) await action('branch',{id:Number(d.branch)});
+  if (d.regenerateMessage) await action('regenerate',{id:Number(d.regenerateMessage)});
   if (d.editMessage) editMessage(d.editMessage);
   if (d.regenerate) { await action('editMessage',{id:Number(d.regenerate),text:$('edit-message-form').elements.text.value}); $('dialog').close(); }
   if (d.rename) { const value=$('rename-value').value; await action(d.project==='true' ? 'projectRename' : 'rename',{id:Number(d.rename),title:value,name:value}); $('dialog').close(); }

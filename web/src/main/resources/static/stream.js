@@ -112,16 +112,27 @@ function createLiveMessages(element,rich) {
       const id=String(message.id || `${message.role}-${index}`);existing.add(id);let row=rows.get(id);
       if(!row) {
         const article=document.createElement('article');article.className=`message ${message.role==='user'?'user':''}`;
-        article.innerHTML='<div class="message-meta"></div><details class="message-thinking"><summary></summary><div class="thinking-body"></div></details><details class="message-input"><summary></summary><pre></pre></details><div class="body"></div>';
+        article.innerHTML='<div class="message-meta"></div><details class="message-thinking"><summary></summary><div class="thinking-body"></div></details><details class="message-input"><summary></summary><pre></pre></details><div class="body"></div><div class="message-footer"></div>';
         row={article,header:'',body:{node:article.querySelector('.body'),render:rich.body,progress:createStreamProgress()},thinking:{node:article.querySelector('.thinking-body'),render:rich.markdown,progress:createStreamProgress()}};
         slots.add(row.body);slots.add(row.thinking);rows.set(id,row);element.append(article);
       }
-      const header=`${interfaceLanguage}:${state.running}:${index}:${message.role}:${message.toolName}:${state.assistantName || ''}`;
+      const header=`${interfaceLanguage}:${state.running}:${index}:${message.role}:${message.toolName || ''}:${message.id || ''}:${state.assistantName || ''}`;
       if(row.header!==header) {
         row.header=header;
         const role=message.role==='tool'?`${t('工具 ·')} ${message.toolName || ''}`:message.role==='assistant'?(state.assistantName || t('助手')):message.role==='user'?'':t('上下文');
-        const controls=`<span class="message-controls"><button type="button" class="quiet message-icon-button" data-copy="${index}" title="${esc(t('复制'))}" aria-label="${esc(t('复制'))}">${icon('copy')}</button>${message.id && !state.running?`<button type="button" class="quiet message-icon-button" data-branch="${message.id}" title="${esc(t('分支'))}" aria-label="${esc(t('分支'))}">${icon('branch')}</button>`:''}${message.id && message.role==='user' && !state.running?`<button type="button" class="quiet message-icon-button" data-edit-message="${message.id}" title="${esc(t('编辑'))}" aria-label="${esc(t('编辑'))}">${icon('edit')}</button>`:''}</span>`;
-        row.article.querySelector('.message-meta').innerHTML=`${role?`<strong>${esc(role)}</strong>`:''}${controls}`;
+        const isTool=message.role==='tool';
+        const buttons=[];
+        if(!isTool) {
+          buttons.push(`<button type="button" class="quiet message-icon-button" data-copy="${index}" title="${esc(t('复制'))}" aria-label="${esc(t('复制'))}">${icon('copy')}</button>`);
+          if(message.id && !state.running) {
+            buttons.push(`<button type="button" class="quiet message-icon-button" data-branch="${message.id}" title="${esc(t('分支'))}" aria-label="${esc(t('分支'))}">${icon('branch')}</button>`);
+            if(message.role==='user') buttons.push(`<button type="button" class="quiet message-icon-button" data-edit-message="${message.id}" title="${esc(t('编辑'))}" aria-label="${esc(t('编辑'))}">${icon('edit')}</button>`);
+            if(message.role==='user' || message.role==='assistant') buttons.push(`<button type="button" class="quiet message-icon-button" data-regenerate-message="${message.id}" title="${esc(t('重新生成'))}" aria-label="${esc(t('重新生成'))}">${icon('refresh')}</button>`);
+          }
+        }
+        const controls=buttons.length?`<span class="message-controls">${buttons.join('')}</span>`:'';
+        row.article.querySelector('.message-meta').innerHTML=role?`<strong>${esc(role)}</strong>`:'';
+        row.article.querySelector('.message-footer').innerHTML=controls;
         row.article.querySelector('.message-thinking>summary').textContent=t('推理过程');
         row.article.querySelector('.message-input>summary').textContent=`${message.toolName || ''} · ${t('参数')}`;
       }
