@@ -104,26 +104,44 @@ function renderModelButton() {
   if (node.textContent !== label) node.textContent = label;
   $('model-button').title = currentModelInfo().name || t('点击选择模型');
 }
+function allModelEntries() {
+  const flat = Array.isArray(state?.models) ? state.models : [];
+  if (flat.length) {
+    return flat.map(m => ({providerId: m.providerId || '', providerName: m.providerName || '', id: modelIdOf(m), name: modelNameOf(m)}));
+  }
+  const entries = [];
+  for (const profile of (state?.profiles || [])) {
+    for (const m of (profile.models || [])) {
+      entries.push({providerId: profile.id, providerName: profile.name, id: modelIdOf(m), name: modelNameOf(m)});
+    }
+  }
+  return entries;
+}
 function renderModelList() {
   const list = $('model-list');
   if (!list) return;
   const query = ($('model-search').value || '').trim().toLowerCase();
-  const groups = (state?.profiles || []).map(profile => ({
-    profile,
-    models: (profile.models || [])
-      .map(m => ({id: modelIdOf(m), name: modelNameOf(m)}))
-      .filter(m => !query || `${m.name} ${m.id}`.toLowerCase().includes(query)),
-  })).filter(group => group.models.length);
-  if (!groups.length) {
-    list.innerHTML = `<p class="history-empty">${esc(t('暂无模型'))}</p>`;
-    return;
+  const entries = allModelEntries().filter(m => !query || `${m.name} ${m.providerName} ${m.id}`.toLowerCase().includes(query));
+  const groups = [];
+  for (const m of entries) {
+    let group = groups.find(g => g.providerId === m.providerId && g.providerName === m.providerName);
+    if (!group) { group = {providerId: m.providerId, providerName: m.providerName || t('模型'), models: []}; groups.push(group); }
+    group.models.push(m);
   }
-  list.innerHTML = groups.map(({profile, models}) => {
-    const rows = models.map(m => {
-      const active = profile.id === state.profileId && m.id === state.model;
-      return `<button type="button" role="option" aria-selected="${active}" class="model-option${active ? ' active' : ''}" data-model-profile="${esc(profile.id)}" data-model-id="${esc(m.id)}"><span class="model-option-name">${esc(m.name)}</span>${active ? '<span class="model-option-check" aria-hidden="true">✓</span>' : ''}</button>`;
+  if (!groups.length) {
+    const current = (state?.model && (state.modelName || state.model)) ? [{providerId: state.profileId || '', providerName: t('当前模型'), id: state.model, name: state.modelName || state.model}] : [];
+    if (!current.length) {
+      list.innerHTML = `<p class="history-empty">${esc(t('暂无模型'))}</p>`;
+      return;
+    }
+    groups.push({providerId: current[0].providerId, providerName: current[0].providerName, models: current});
+  }
+  list.innerHTML = groups.map(group => {
+    const rows = group.models.map(m => {
+      const active = m.id === state.model && (!state.profileId || !m.providerId || m.providerId === state.profileId);
+      return `<button type="button" role="option" aria-selected="${active}" class="model-option${active ? ' active' : ''}" data-model-profile="${esc(m.providerId)}" data-model-id="${esc(m.id)}"><span class="model-option-name">${esc(m.name)}</span>${active ? '<span class="model-option-check" aria-hidden="true">✓</span>' : ''}</button>`;
     }).join('');
-    return `<section class="model-group"><div class="model-group-title">${esc(profile.name)}</div>${rows}</section>`;
+    return `<section class="model-group"><div class="model-group-title">${esc(group.providerName)}</div>${rows}</section>`;
   }).join('');
 }
 function openModelDialog() {
@@ -131,6 +149,8 @@ function openModelDialog() {
   $('model-search').value = '';
   renderModelList();
   if (!$('model-dialog').open) $('model-dialog').showModal();
+  // 打开时顺手拉一次最新状态：模型列表可能是上次快照里的旧数据
+  safe(async () => { await sync(); renderModelList(); });
 }
 const PROMPT_VARIABLES = ['{{cur_date}}','{{model_id}}','{{model_name}}','{{locale}}','{{timezone}}','{{system_version}}','{{device_info}}','{{battery_level}}','{{nickname}}','{{char}}','{{user}}'];
 function goalStatusText(goal) {
@@ -206,7 +226,7 @@ function render() {
   if ($('model-dialog').open) renderModelList();
   if ($('goal-dialog').open && !$('goal-body').contains(document.activeElement)) renderGoalDialog();
   reasoningControl.sync(state);
-  $('auto-approval').checked = state.autoApproval; $('approval-label').textContent = state.autoApproval ? t("无审批模式") : t("逐次审批");
+  applyApprovalUi(approvalPending ?? state.autoApproval);
   const deliveryEnabled = !!state.composerDelivery?.enabled;
   $('run-state').textContent = state.compressing ? t("正在压缩…") : state.running ? t("正在运行…") : '';
   if (deliveryEnabled && state.composerDelivery?.queued > 0) $('run-state').textContent += t(" · {count} 条排队", {count: state.composerDelivery.queued});
@@ -409,7 +429,20 @@ $('model-list').addEventListener('click', e => {
   const profileId = option.dataset.modelProfile, model = option.dataset.modelId;
   safe(async () => { await action('model', {profileId, model}); $('model-dialog').close(); });
 });
-$('auto-approval').addEventListener('change', e => safe(() => action('autoApproval',{enabled:e.target.checked})));
+let approvalPending = null;
+function applyApprovalUi(enabled) {
+  $('auto-approval').checked = !!enabled;
+  $('approval-label').textContent = enabled ? t('无审批模式') : t('逐次审批');
+}
+$('auto-approval').addEventListener('change', e => {
+  const enabled = e.target.checked;
+  approvalPending = enabled;
+  applyApprovalUi(enabled);
+  safe(async () => {
+    try { await action('autoApproval', {enabled}); }
+    finally { approvalPending = null; if (state) render(); }
+  });
+});
 function resizeInput() { $('input').style.height = 'auto'; $('input').style.height = `${Math.min(160,Math.max(44,$('input').scrollHeight))}px`; }
 $('input').addEventListener('input', () => { resizeInput(); if (state) render(); });
 $('input').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } });

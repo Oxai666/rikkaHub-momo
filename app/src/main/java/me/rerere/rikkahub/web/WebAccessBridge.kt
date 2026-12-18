@@ -3,6 +3,9 @@ package me.rerere.rikkahub.web
 import android.content.Context
 import android.content.res.Configuration
 import androidx.compose.ui.graphics.toArgb
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
@@ -10,6 +13,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import me.rerere.ai.core.MessageRole
 import me.rerere.ai.core.ReasoningLevel
 import me.rerere.ai.provider.Model
@@ -102,6 +106,8 @@ internal class WebAccessBridge(
     private val tick = MutableStateFlow(0L)
     private val uploads = MutableStateFlow<List<WebAccessUpload>>(emptyList())
     private val version = AtomicLong(0)
+    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val yoloState = MutableStateFlow<Boolean?>(null)
 
     private val idCounter = AtomicLong(1)
     private val idForward = ConcurrentHashMap<String, Long>()
@@ -375,6 +381,18 @@ internal class WebAccessBridge(
         val activeProviderId = providers.firstOrNull { provider ->
             model != null && provider.models.any { it.id == model.id }
         }?.id?.toString() ?: ""
+        val modelsJson = JSONArray()
+        providers.forEach { provider ->
+            provider.models.filter { it.type == ModelType.CHAT }.forEach { m ->
+                modelsJson.put(
+                    JSONObject()
+                        .put("id", m.id.toString())
+                        .put("name", m.displayName.ifBlank { m.modelId })
+                        .put("providerId", provider.id.toString())
+                        .put("providerName", provider.name.ifBlank { "Provider" }),
+                )
+            }
+        }
 
         val promptsJson = JSONArray()
         settings.assistants.forEach { a ->
@@ -485,7 +503,13 @@ internal class WebAccessBridge(
             .put("messages", messagesJson(conversation))
             .put("uploads", uploadsJson)
             .put("profiles", profilesJson)
-            .put("autoApproval", runCatching { toolApprovalPreferences.currentYolo() }.getOrDefault(false))
+            .put("models", modelsJson)
+            .put(
+                "autoApproval",
+                yoloState.value ?: runCatching { toolApprovalPreferences.currentYolo() }.getOrNull()?.also {
+                    yoloState.value = it
+                } ?: false
+            )
             .put("reasoning", (conversation?.config?.reasoningLevel ?: assistant.reasoningLevel).serial())
             .put("reasoningOptions", JSONArray(ReasoningLevel.entries.map { it.serial() }))
             .put("promptId", assistant.id.toString())
@@ -717,7 +741,11 @@ internal class WebAccessBridge(
                 chatService.updateWorkspaceOverride(conv, workspaceId)
             }
             "browseWorkspace" -> return browseWorkspace()
-            "autoApproval" -> toolApprovalPreferences.setYolo(args.optBoolean("enabled"))
+            "autoApproval" -> {
+                val enabled = args.optBoolean("enabled")
+                yoloState.value = enabled
+                ioScope.launch { runCatching { toolApprovalPreferences.setYolo(enabled) } }
+            }
             "model" -> applyModel(args)
             "reasoning" -> applyReasoning(args)
             "approval" -> approve(args)
