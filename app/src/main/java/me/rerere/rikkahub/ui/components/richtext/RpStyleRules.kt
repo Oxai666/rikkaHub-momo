@@ -11,8 +11,8 @@ import me.rerere.bettertext.markdown.MarkdownInline
 import me.rerere.rikkahub.data.datastore.RpStyleRule
 
 /**
- * RP 优化：把 `*动作*` / `**粗体**` / `~~删除~~` 这类 Markdown 原生强调，以及 `%强调%`、`||剧透||`
- * 这种自定义包裹的文字，按规则里的颜色染色。
+ * RP 优化：把 `*动作*` / `**粗体**` / `~~删除~~` 这类 Markdown 原生强调，
+ * 以及 `%强调%`、`||剧透||` 这种自定义包裹的文字，按规则里的颜色染色。
  *
  * 分工（BetterText 0.1.6 的公开 API，不改依赖）：
  *  - 自定义包裹（不在原生标记里）：渲染前做文本扫描，换成
@@ -47,8 +47,10 @@ object RpStyleRules {
     fun parseColorHex(hex: String): Int? {
         val text = hex.trim().removePrefix("#")
         if (text.isEmpty() || !text.all { it.isDigit() || it.lowercaseChar() in 'a'..'f' }) return null
+        val expanded = text.map { "$it$it" }.joinToString("")
         val full = when (text.length) {
-            3, 4 -> text.map { "$it$it" }.joinToString("")
+            3 -> "FF$expanded"
+            4 -> expanded
             6 -> "FF$text"
             8 -> text
             else -> return null
@@ -171,15 +173,16 @@ object RpStyleRules {
                     }
                 }
             }
-            // HTML 标签 <span ...>：原样保留，别把标签里的颜色串染了
+            // HTML 标签：原样保留；成对标签连同内容整段跳过，别把标签里的 %x% 也染了
             if (c == '<') {
                 val close = line.indexOf('>', i + 1)
                 if (close > i + 1) {
                     val inner = line.substring(i + 1, close)
                     val first = inner.firstOrNull()
                     if (first == '/' || first == '!' || first == '?' || first?.isLetter() == true) {
-                        out.append(line, i, close + 1)
-                        i = close + 1
+                        val tagEnd = skipHtmlElement(line, i, close + 1)
+                        out.append(line, i, tagEnd)
+                        i = tagEnd
                         continue
                     }
                 }
@@ -218,6 +221,17 @@ object RpStyleRules {
             i++
         }
         return out.toString()
+    }
+
+    /** 从 `<tag ...>` 开头跳到对应 `</tag>` 之后；自闭合/没有闭合标签就只跳过标签本身 */
+    private fun skipHtmlElement(line: String, start: Int, tagEnd: Int): Int {
+        val inner = line.substring(start + 1, tagEnd - 1)
+        if (inner.endsWith("/")) return tagEnd
+        val name = inner.takeWhile { it.isLetterOrDigit() || it == '-' }
+        if (name.isEmpty()) return tagEnd
+        val closeTag = "</$name>"
+        val close = line.indexOf(closeTag, tagEnd).takeIf { it >= 0 } ?: return tagEnd
+        return close + closeTag.length
     }
 
     private fun escapeHtml(text: String): String = buildString(text.length) {
