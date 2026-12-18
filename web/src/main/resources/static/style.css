@@ -471,7 +471,7 @@ pre.rich-chart { white-space: normal; background: var(--surface-high); border: 1
 .context-chip { min-height: 32px; padding: 5px 9px; font-size: 12px; gap: 6px; }
 .context-chip .icon { width: 18px; height: 18px; }
 .context-chip .chevron { width: 14px; height: 14px; }
-#goal-button.active { color: var(--primary); background: var(--accent-bg); }
+#goal-button.active, #plan-button.active { color: var(--primary); background: var(--accent-bg); }
 
 /* ---- 消息操作：图标按钮；用户消息去掉「你」 ---- */
 .message-meta { margin-bottom: 6px; }

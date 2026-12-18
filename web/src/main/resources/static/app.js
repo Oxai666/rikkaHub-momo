@@ -1,7 +1,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let token = sessionStorage.getItem('claude-web-token') || '', state = null, tab = 'prompts', historyTab = 'project', polling = false, busy = false, uploading = false, connected = false;
+let token = sessionStorage.getItem('claude-web-token') || '', state = null, tab = 'prompts', historyTab = 'normal', polling = false, busy = false, uploading = false, connected = false;
 let lastMessages = '', lastHistory = '', lastInteraction = '', settingsFingerprint = '', toastTimer, workspaces = [], workspaceStack = [], needsStoragePermission = false;
 let lastStateRequest = 0, stateRenderFrame = 0;
 const drafts = new Map();
@@ -137,6 +137,13 @@ function goalStatusText(goal) {
   if (!goal) return '';
   return {active:t('进行中'),paused:t('已暂停'),blocked:t('受阻'),usage_limited:t('额度用尽'),budget_limited:t('预算用尽'),complete:t('已完成')}[goal.status] || goal.displayName || goal.status || '';
 }
+function renderPlanButton() {
+  const button = $('plan-button');
+  if (!button) return;
+  button.classList.toggle('active', !!state?.planMode);
+  button.setAttribute('aria-pressed', String(!!state?.planMode));
+  button.title = state?.planMode ? t('计划模式（已开启）') : t('计划模式');
+}
 function renderGoal() {
   const goal = state?.goal;
   const label = $('goal-label');
@@ -194,6 +201,7 @@ function render() {
   $('workspace').title = state.workspace.path || state.workspace.uri;
   $('prompt-label').textContent = state.prompts.find(p => p.id === state.promptId)?.name || t("原生提示词");
   renderModelButton();
+  renderPlanButton();
   renderGoal();
   if ($('model-dialog').open) renderModelList();
   if ($('goal-dialog').open && !$('goal-body').contains(document.activeElement)) renderGoalDialog();
@@ -390,6 +398,7 @@ $('context-button').addEventListener('click',() => { openSettings('compression')
 $('close-dialog').addEventListener('click',() => $('dialog').close());
 $('workspace').addEventListener('click',() => { workspaceStack=[]; safe(() => browseWorkspace()); });
 $('model-button').addEventListener('click', openModelDialog);
+$('plan-button').addEventListener('click', () => safe(() => action('planMode',{enabled:!state?.planMode})));
 $('goal-button').addEventListener('click', openGoalDialog);
 $('close-goal').addEventListener('click', () => $('goal-dialog').close());
 $('close-model').addEventListener('click', () => $('model-dialog').close());

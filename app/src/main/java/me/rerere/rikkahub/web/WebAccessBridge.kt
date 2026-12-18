@@ -40,6 +40,7 @@ import me.rerere.rikkahub.data.repository.ConversationRepository
 import me.rerere.rikkahub.data.repository.FolderRepository
 import me.rerere.rikkahub.data.repository.WorkspaceRepository
 import me.rerere.rikkahub.service.ChatService
+import me.rerere.rikkahub.subagent.SubAgentDefaults
 import me.rerere.rikkahub.subagent.SubAgentPresets
 import me.rerere.rikkahub.subagent.SubAgentProfile
 import me.rerere.rikkahub.ui.components.ai.buildContextUsage
@@ -261,6 +262,26 @@ internal class WebAccessBridge(
 
     suspend fun snapshot(): JSONObject {
         val settings = settingsStore.awaitLoaded()
+        val allConversations = runCatching {
+            conversationRepo.getConversationsOfAssistant(settings.assistantId).first()
+        }.getOrDefault(emptyList())
+        val allFolders = runCatching {
+            folderRepo.getFoldersOfAssistant(settings.getCurrentAssistant().id).first()
+        }.getOrDefault(emptyList())
+        val subAgentFolderIds = allFolders
+            .filter { it.name == SubAgentDefaults.CONVERSATION_FOLDER_NAME }
+            .map { it.id }
+            .toSet()
+        val visibleConversations = allConversations.filter { c ->
+            !c.isSubAgentRun && c.folderId !in subAgentFolderIds
+        }
+        val visibleFolders = allFolders.filter { it.id !in subAgentFolderIds }
+        if (activeConversation.value == null) {
+            visibleConversations.firstOrNull()?.let { latest ->
+                activeConversation.value = latest.id
+                sessionRevision.value += 1
+            }
+        }
         val conversation = activeConversation.value?.let { id ->
             runCatching { chatService.getConversation(id) }.getOrNull()
         }
@@ -271,12 +292,8 @@ internal class WebAccessBridge(
         val jobs = runCatching { chatService.getConversationJobs().first() }.getOrDefault(emptyMap())
         val activeId = activeConversation.value ?: conversation?.id
         val running = activeId != null && jobs[activeId] != null
-        val conversations = runCatching {
-            conversationRepo.getConversationsOfAssistant(settings.assistantId).first()
-        }.getOrDefault(emptyList())
-        val folders = runCatching {
-            folderRepo.getFoldersOfAssistant(assistant.id).first()
-        }.getOrDefault(emptyList())
+        val conversations = visibleConversations
+        val folders = visibleFolders
         val workspaces = runCatching { workspaceRepository.listFlow().first() }.getOrDefault(emptyList())
 
         val workspaceId = conversation?.workspaceIdOverride ?: assistant.workspaceId
@@ -502,6 +519,7 @@ internal class WebAccessBridge(
             .put("approval", pendingApproval)
             .put("question", JSONObject.NULL)
             .put("assistantName", assistant.name.ifBlank { "Assistant" })
+            .put("planMode", assistant.collaborationMode == "plan")
             .put("goal", goalJson(activeId?.toString() ?: settings.assistantId.toString()))
     }
 
@@ -535,9 +553,16 @@ internal class WebAccessBridge(
         activeConversation.value?.toString() ?: settingsStore.settingsFlow.value.assistantId.toString()
 
     private suspend fun ensureActiveConversation(): Uuid {
-        val conv = activeConversation.value ?: Uuid.random().also {
-            activeConversation.value = it
-            sessionRevision.value += 1
+        val conv = activeConversation.value ?: run {
+            val settings = settingsStore.awaitLoaded()
+            val latest = runCatching {
+                conversationRepo.getConversationsOfAssistant(settings.assistantId).first()
+                    .firstOrNull { !it.isSubAgentRun }
+            }.getOrNull()
+            (latest?.id ?: Uuid.random()).also {
+                activeConversation.value = it
+                sessionRevision.value += 1
+            }
         }
         if (runCatching { chatService.getConversation(conv) }.getOrNull() == null) {
             chatService.initializeConversation(conv)
@@ -688,11 +713,7 @@ internal class WebAccessBridge(
             "workspace" -> {
                 val ws = args.optString("uri").removePrefix("workspace:")
                 val workspaceId = runCatching { Uuid.parse(ws) }.getOrNull()
-                val conv = activeConversation.value ?: Uuid.random().also {
-                    activeConversation.value = it
-                    sessionRevision.value += 1
-                }
-                if (chatService.getConversation(conv) == null) chatService.initializeConversation(conv)
+                val conv = ensureActiveConversation()
                 chatService.updateWorkspaceOverride(conv, workspaceId)
             }
             "browseWorkspace" -> return browseWorkspace()
@@ -704,6 +725,12 @@ internal class WebAccessBridge(
             "removeUpload" -> {
                 val uri = args.optString("uri")
                 uploads.value = uploads.value.filterNot { it.uri == uri }
+            }
+            "planMode" -> {
+                val enabled = args.optBoolean("enabled")
+                updateCurrentAssistant { assistant ->
+                    assistant.copy(collaborationMode = if (enabled) "plan" else "default")
+                }
             }
             "promptSelect" -> {
                 val id = runCatching { Uuid.parse(args.optString("id")) }.getOrNull() ?: error("助手不存在")
@@ -803,10 +830,7 @@ internal class WebAccessBridge(
             "goalCreate" -> {
                 val objective = args.optString("objective").trim()
                 require(objective.isNotEmpty()) { "目标不能为空" }
-                val conv = activeConversation.value ?: Uuid.random().also {
-                    activeConversation.value = it
-                    sessionRevision.value += 1
-                }
+                val conv = ensureActiveConversation()
                 val key = conv.toString()
                 GoalStore.set(key, Goal(objective = objective))
                 GoalStore.clearBlocked(key)

@@ -219,6 +219,8 @@ const webTranslations = [
   ['目录不可访问','Directory is inaccessible','目錄無法存取'],
   ['目录尚未在手机端授权','Directory has not been authorized on your phone','目錄尚未在手機端授權'],
   ['关闭自动压缩','Off','關閉'],
+  ['计划模式','Plan mode','計畫模式'],
+  ['计划模式（已开启）','Plan mode (on)','計畫模式（已開啟）'],
   ['目标','Goal','目標'],
   ['进行中','Active','進行中'],
   ['已暂停','Paused','已暫停'],
