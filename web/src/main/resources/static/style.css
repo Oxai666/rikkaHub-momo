@@ -452,3 +452,105 @@ pre.rich-chart { white-space: normal; background: var(--surface-high); border: 1
   #dialog-content { padding: 12px 20px 24px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before { transition: none !important; scroll-behavior: auto !important; } }
+
+/* ---- 主页面输入框紧凑布局：一行里放 + / 附件 / 审批 / 模型 / 推理 / 发送 ---- */
+.composer { border-radius: 22px; padding: 6px 10px 6px; }
+.composer textarea { min-height: 44px; max-height: 160px; padding: 8px 6px 4px; line-height: 1.5; font-size: 15px; }
+.composer-actions { gap: 4px; flex-wrap: nowrap; }
+.composer-left { gap: 1px; }
+.composer-right { gap: 1px; }
+.composer-actions .icon-button { width: 34px; height: 34px; min-height: 34px; padding: 6px; }
+.composer-menu-anchor .icon-button { width: 34px; height: 34px; min-height: 34px; }
+.approval-control { padding: 6px 8px; min-height: 32px; gap: 5px; font-size: 11px; }
+.approval-control .icon { width: 17px; height: 17px; }
+.model-button { padding: 7px 8px; font-size: 12px; }
+.reasoning-control { padding: 7px 8px; font-size: 11px; }
+.continue-button { padding: 5px 8px; min-height: 30px; }
+#upload-status { max-width: 90px; }
+.composer-context { gap: 4px; padding: 0 4px 6px; }
+.context-chip { min-height: 32px; padding: 5px 9px; font-size: 12px; gap: 6px; }
+.context-chip .icon { width: 18px; height: 18px; }
+.context-chip .chevron { width: 14px; height: 14px; }
+#goal-button.active { color: var(--primary); background: var(--accent-bg); }
+
+/* ---- 消息操作：图标按钮；用户消息去掉「你」 ---- */
+.message-meta { margin-bottom: 6px; }
+.message-controls { display: flex; gap: 2px; opacity: .72; transition: opacity .16s; }
+.message:hover .message-controls, .message-controls:focus-within { opacity: 1; }
+.message-icon-button { width: 30px; height: 30px; min-height: 30px; padding: 6px; border: 0; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; color: var(--muted); }
+.message-icon-button .icon { width: 16px; height: 16px; }
+.message.user .message-meta { justify-content: flex-end; margin-bottom: 4px; }
+.message.user .message-meta strong { display: none; }
+.message.user { padding: 12px 18px; }
+
+/* ---- 方案卡 ---- */
+.plan-card { margin: 12px 0; padding: 16px 18px; border-radius: 22px; background: color-mix(in srgb, var(--primary) 12%, var(--surface-high)); border: 1px solid color-mix(in srgb, var(--primary) 18%, transparent); position: relative; overflow: hidden; }
+.plan-card::before { content: ""; position: absolute; right: -70px; top: -90px; width: 220px; height: 220px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--primary) 28%, transparent), transparent 68%); pointer-events: none; }
+.plan-header { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; position: relative; }
+.plan-header .icon { width: 18px; height: 18px; color: var(--primary); flex-shrink: 0; }
+.plan-badge { color: var(--primary); font-size: 13px; font-weight: 700; flex-shrink: 0; }
+.plan-title { font-size: 16px; font-weight: 600; color: var(--on-surface); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plan-count { margin-left: auto; font-size: 11px; color: var(--muted); white-space: nowrap; flex-shrink: 0; }
+.plan-body { position: relative; }
+.plan-body > :first-child { margin-top: 0; }
+.plan-body > :last-child { margin-bottom: 0; }
+.plan-body h2, .plan-body h3 { font-size: 14px; font-weight: 600; color: var(--primary); margin: 14px 0 8px; }
+.plan-body ol { list-style: none; padding: 0; margin: 0 0 10px; counter-reset: planstep; display: flex; flex-direction: column; gap: 10px; }
+.plan-body ol > li { counter-increment: planstep; position: relative; padding-left: 32px; line-height: 1.65; }
+.plan-body ol > li::before { content: counter(planstep, decimal-leading-zero); position: absolute; left: 0; top: 2px; width: 24px; font-family: "Cascadia Code", Consolas, monospace; font-size: 12px; font-weight: 700; color: color-mix(in srgb, var(--primary) 72%, transparent); }
+.plan-body p { margin-bottom: 8px; }
+.plan-body ul { padding-left: 20px; }
+.plan-skeleton { display: flex; flex-direction: column; gap: 8px; }
+.plan-skeleton i { display: block; height: 12px; border-radius: 6px; background: color-mix(in srgb, var(--on-surface) 10%, transparent); animation: plan-pulse 1.1s ease-in-out infinite alternate; }
+.plan-skeleton i:nth-child(2) { width: 82%; animation-delay: .15s; }
+.plan-skeleton i:nth-child(3) { width: 64%; animation-delay: .3s; }
+@keyframes plan-pulse { from { opacity: .45; } to { opacity: .9; } }
+.plan-actions { display: flex; align-items: center; gap: 8px; margin-top: 14px; position: relative; }
+.plan-action { min-height: 34px; padding: 6px 14px; font-size: 12px; border-radius: 999px; }
+.plan-copy { margin-left: auto; }
+.plan-copy .icon { width: 17px; height: 17px; }
+
+/* ---- 目标弹窗 ---- */
+.goal-dialog { width: min(440px, calc(100vw - 24px)); max-height: min(80dvh, 660px); }
+.goal-dialog[open] { display: flex; flex-direction: column; }
+.goal-dialog > header { flex-shrink: 0; padding: 20px 20px 8px; }
+.goal-body { padding: 8px 20px 20px; overflow-y: auto; min-height: 0; display: flex; flex-direction: column; gap: 14px; }
+.goal-objective { margin: 0; font-size: 15px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
+.goal-note span { display: block; font-size: 11px; color: var(--muted); margin-bottom: 3px; }
+.goal-note p { margin: 0; font-size: 13px; line-height: 1.6; white-space: pre-wrap; }
+.goal-metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.goal-metrics > div { background: var(--surface-high); border-radius: 16px; padding: 14px 10px; text-align: center; }
+.goal-metrics strong { display: block; font-size: 13px; font-weight: 600; margin-bottom: 4px; color: var(--primary); overflow-wrap: anywhere; }
+.goal-metrics small { font-size: 11px; color: var(--muted); }
+.goal-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.goal-actions button { min-height: 34px; padding: 6px 14px; font-size: 12px; }
+.goal-edit-form textarea { min-height: 84px; }
+
+/* ---- 提示词变量 ---- */
+.variable-hints { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--muted); }
+.variable-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.var-chip { min-height: 26px; padding: 3px 8px; font-size: 11px; font-family: "Cascadia Code", Consolas, monospace; border-radius: 8px; background: var(--surface-high); border-color: transparent; }
+
+/* ---- 移动端：一行装下全部控件 ---- */
+@media (max-width: 760px) {
+  .composer-area { padding: 8px 10px 12px; }
+  .composer { padding: 4px 6px 4px; }
+  .composer textarea { min-height: 40px; padding: 6px 4px 2px; }
+  .composer-actions { gap: 2px; flex-wrap: nowrap !important; }
+  .composer-left, .composer-right { gap: 0; }
+  .composer-actions .icon-button { width: 32px; height: 32px; min-height: 32px; padding: 6px; }
+  .approval-control { padding: 5px 6px; min-height: 30px; }
+  #approval-label { display: none; }
+  .model-button { max-width: 30vw; padding: 6px 4px; font-size: 11px; }
+  .model-button .chevron { width: 12px; height: 12px; }
+  .reasoning-control { padding: 5px 4px; font-size: 10px; gap: 3px; }
+  .reasoning-control .icon { width: 16px; height: 16px; }
+  .continue-button { padding: 4px 6px; min-width: 0; font-size: 10px; }
+  .send-button { width: 34px; height: 34px; min-height: 34px; }
+  .composer-context { padding: 0 2px 4px; gap: 2px; }
+  .context-chip { padding: 4px 6px; font-size: 11px; min-height: 30px; }
+  .context-chip .icon { width: 16px; height: 16px; }
+  .plan-card { padding: 14px 14px; border-radius: 20px; }
+  .plan-title { font-size: 15px; }
+  .goal-dialog { width: calc(100vw - 16px); }
+}

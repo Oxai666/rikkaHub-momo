@@ -79,7 +79,7 @@ function createLiveMessages(element,rich) {
     const text=slot.progress.shown,streaming=slot.streaming || slot.progress.pending;
     if(slot.painted===text && slot.richStreaming===streaming)return;
     slot.painted=text;slot.richStreaming=streaming;
-    patch(slot.node,slot.render(text),streaming);
+    patch(slot.node,slot.render(text,streaming),streaming);
     slot.node.classList.toggle('stream-fade',streaming && slot.mode==='fade');
     if(!streaming)rich.hydrate(slot.node,{streaming:false,onResize:scroll});
   }
@@ -116,10 +116,12 @@ function createLiveMessages(element,rich) {
         row={article,header:'',body:{node:article.querySelector('.body'),render:rich.body,progress:createStreamProgress()},thinking:{node:article.querySelector('.thinking-body'),render:rich.markdown,progress:createStreamProgress()}};
         slots.add(row.body);slots.add(row.thinking);rows.set(id,row);element.append(article);
       }
-      const header=`${interfaceLanguage}:${state.running}:${index}:${message.role}:${message.toolName}`;
+      const header=`${interfaceLanguage}:${state.running}:${index}:${message.role}:${message.toolName}:${state.assistantName || ''}`;
       if(row.header!==header) {
-        row.header=header;const role=message.role==='user'?t('你'):message.role==='tool'?`${t('工具 ·')} ${message.toolName || ''}`:message.role==='assistant'?'Claude':t('上下文');
-        row.article.querySelector('.message-meta').innerHTML=`<strong>${esc(role)}</strong><span class="message-controls"><button data-copy="${index}" class="quiet">${esc(t('复制'))}</button>${message.id && !state.running?`<button data-branch="${message.id}" class="quiet">${esc(t('分支'))}</button>`:''}${message.id && message.role==='user' && !state.running?`<button data-edit-message="${message.id}" class="quiet">${esc(t('编辑'))}</button>`:''}</span>`;
+        row.header=header;
+        const role=message.role==='tool'?`${t('工具 ·')} ${message.toolName || ''}`:message.role==='assistant'?(state.assistantName || t('助手')):message.role==='user'?'':t('上下文');
+        const controls=`<span class="message-controls"><button type="button" class="quiet message-icon-button" data-copy="${index}" title="${esc(t('复制'))}" aria-label="${esc(t('复制'))}">${icon('copy')}</button>${message.id && !state.running?`<button type="button" class="quiet message-icon-button" data-branch="${message.id}" title="${esc(t('分支'))}" aria-label="${esc(t('分支'))}">${icon('branch')}</button>`:''}${message.id && message.role==='user' && !state.running?`<button type="button" class="quiet message-icon-button" data-edit-message="${message.id}" title="${esc(t('编辑'))}" aria-label="${esc(t('编辑'))}">${icon('edit')}</button>`:''}</span>`;
+        row.article.querySelector('.message-meta').innerHTML=`${role?`<strong>${esc(role)}</strong>`:''}${controls}`;
         row.article.querySelector('.message-thinking>summary').textContent=t('推理过程');
         row.article.querySelector('.message-input>summary').textContent=`${message.toolName || ''} · ${t('参数')}`;
       }

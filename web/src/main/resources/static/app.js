@@ -132,6 +132,57 @@ function openModelDialog() {
   renderModelList();
   if (!$('model-dialog').open) $('model-dialog').showModal();
 }
+const PROMPT_VARIABLES = ['{{cur_date}}','{{model_id}}','{{model_name}}','{{locale}}','{{timezone}}','{{system_version}}','{{device_info}}','{{battery_level}}','{{nickname}}','{{char}}','{{user}}'];
+function goalStatusText(goal) {
+  if (!goal) return '';
+  return {active:t('进行中'),paused:t('已暂停'),blocked:t('受阻'),usage_limited:t('额度用尽'),budget_limited:t('预算用尽'),complete:t('已完成')}[goal.status] || goal.displayName || goal.status || '';
+}
+function renderGoal() {
+  const goal = state?.goal;
+  const label = $('goal-label');
+  if (!label) return;
+  const text = goal ? `${t('目标')} · ${goalStatusText(goal)}` : t('目标');
+  if (label.textContent !== text) label.textContent = text;
+  $('goal-button').classList.toggle('active', !!goal && ['active','paused','blocked'].includes(goal.status));
+  $('goal-button').title = goal?.objective || t('目标');
+}
+function renderGoalDialog() {
+  const body = $('goal-body');
+  if (!body) return;
+  const goal = state?.goal;
+  if (!goal) {
+    body.innerHTML = `<p class="settings-intro">${esc(t('还没有目标。立一个之后，助手会围着它跨轮推进，而不是每轮重新开始。'))}</p><form id="goal-create-form" class="form"><label>${esc(t('要达成什么'))}<textarea name="objective" rows="3" placeholder="${esc(t('描述你的目标，定义可衡量的效果，以获得最佳效果'))}" required></textarea></label><button class="primary" type="submit">${esc(t('开始'))}</button></form>`;
+    return;
+  }
+  const seconds = Math.max(0, Number(goal.seconds) || 0);
+  const duration = seconds >= 3600 ? `${Math.floor(seconds/3600)}h ${Math.floor(seconds%3600/60)}m` : seconds >= 60 ? `${Math.floor(seconds/60)}m ${seconds%60}s` : `${seconds}s`;
+  const canEdit = goal.status === 'active' || goal.status === 'paused';
+  const actions = [];
+  if (goal.status === 'active') actions.push(`<button type="button" data-goal-pause>${esc(t('暂停'))}</button>`);
+  if (goal.status === 'paused') actions.push(`<button type="button" class="primary" data-goal-resume>${esc(t('继续'))}</button>`);
+  if (goal.status === 'blocked') actions.push(`<button type="button" class="primary" data-goal-resume>${esc(t('再试一次'))}</button>`);
+  if (['complete','usage_limited','budget_limited'].includes(goal.status)) actions.push(`<button type="button" data-goal-clear>${esc(t('结束目标'))}</button>`);
+  if (['active','paused'].includes(goal.status)) actions.push(`<button type="button" class="danger" data-goal-clear>${esc(t('放弃目标'))}</button>`);
+  let extra = '';
+  if (goal.note) extra += `<div class="goal-note"><span>${esc(t('说明'))}</span><p>${esc(goal.note)}</p></div>`;
+  if (goal.continuedRounds > 0) extra += `<p class="settings-intro">${esc(t('已自动继续 {count} 轮',{count:goal.continuedRounds}))}</p>`;
+  if (goal.status === 'blocked') extra += `<p class="settings-intro">${esc(t('连续三轮没进展，已经停下。点「再试一次」会从零开始数阻塞次数。'))}</p>`;
+  if (goal.status === 'complete') extra += `<p class="settings-intro">${esc(t('目标已达成。点「结束目标」把它从列表里清掉，再立新的。'))}</p>`;
+  body.innerHTML = `<p class="goal-objective">${esc(goal.objective)}</p>${extra}<div class="goal-metrics"><div><strong>${esc(goalStatusText(goal))}</strong><small>${esc(t('状态'))}</small></div><div><strong>${goal.tokensUsed > 0 ? Number(goal.tokensUsed).toLocaleString() : '—'}</strong><small>${esc(t('消耗'))}</small></div><div><strong>${esc(duration)}</strong><small>${esc(t('耗时'))}</small></div></div>` +
+    (canEdit ? `<form id="goal-edit-form" class="form goal-edit-form"><label>${esc(t('编辑目标'))}<textarea name="objective" rows="3" required>${esc(goal.objective)}</textarea></label><button type="submit">${esc(t('保存'))}</button></form>` : '') +
+    `<div class="goal-actions">${actions.join('')}</div>`;
+}
+function openGoalDialog() {
+  renderGoalDialog();
+  if (!$('goal-dialog').open) $('goal-dialog').showModal();
+}
+function fillComposer(text) {
+  const input = $('input');
+  input.value = text;
+  resizeInput();
+  input.focus();
+  render();
+}
 function setSelect(id, html, value) { const el = $(id); if (document.activeElement !== el && el.innerHTML !== html) el.innerHTML = html; if (document.activeElement !== el) el.value = value; }
 function render() {
   cancelAnimationFrame(stateRenderFrame);stateRenderFrame=0;
@@ -143,7 +194,9 @@ function render() {
   $('workspace').title = state.workspace.path || state.workspace.uri;
   $('prompt-label').textContent = state.prompts.find(p => p.id === state.promptId)?.name || t("原生提示词");
   renderModelButton();
+  renderGoal();
   if ($('model-dialog').open) renderModelList();
+  if ($('goal-dialog').open && !$('goal-body').contains(document.activeElement)) renderGoalDialog();
   reasoningControl.sync(state);
   $('auto-approval').checked = state.autoApproval; $('approval-label').textContent = state.autoApproval ? t("无审批模式") : t("逐次审批");
   const deliveryEnabled = !!state.composerDelivery?.enabled;
@@ -241,7 +294,11 @@ function updateToolStates() {
 }
 function updateMetrics() { if ($('metric-tokens')) { $('metric-tokens').textContent = state.context.tokens.toLocaleString(); $('metric-turns').textContent = state.context.turns; $('metric-details').textContent = t("{count} 条上下文消息{summary}。用量为估算值。",{count:state.context.messages,summary:state.context.compressed ? t(" · 已包含压缩摘要") : ''}); $('compress-now').disabled = state.running || !state.conversationId; } }
 function openSettings(nextTab) { tab = nextTab || tab; settingsFingerprint = ''; $('settings').hidden = false; try { renderSettings(); } catch (e) { $('settings-content').innerHTML = `<p class="rich-error">${esc(e.message || String(e))}</p>`; } if (!$('settings').open) $('settings').showModal(); }
-function editPrompt(id) { const p = state.prompts.find(x => x.id === id) || {id:'',name:'',prompt:'',exampleConversation:''}; dialog(id ? t("编辑提示词") : t("新建提示词"), `<form id="prompt-form" class="form"><input name="id" value="${esc(p.id)}" type="hidden"><label>${esc(t("名称"))}<input name="name" value="${esc(p.name)}" required></label><label>${esc(t("提示词"))}<textarea name="prompt">${esc(p.prompt)}</textarea></label><label>${esc(t("示例对话"))}<textarea name="exampleConversation">${esc(p.exampleConversation)}</textarea></label><button class="primary">${esc(t("保存"))}</button></form>`, () => editPrompt(id)); }
+function editPrompt(id) {
+  const p = (state.prompts || []).find(x => x.id === id) || {id:'',name:'',prompt:'',exampleConversation:'',messageTemplate:'{{ message }}'};
+  const chips = PROMPT_VARIABLES.map(v => `<button type="button" class="var-chip" data-insert-var="${esc(v)}">${esc(v)}</button>`).join('');
+  dialog(id ? t('编辑提示词') : t('新建提示词'), `<form id="prompt-form" class="form"><input name="id" value="${esc(p.id)}" type="hidden"><label>${esc(t('名称'))}<input name="name" value="${esc(p.name)}" required></label><label>${esc(t('提示词'))}<textarea name="prompt">${esc(p.prompt)}</textarea></label><div class="variable-hints"><span>${esc(t('可用变量'))}</span><div class="variable-chips">${chips}</div></div><label>${esc(t('消息模板'))}<input name="messageTemplate" value="${esc(p.messageTemplate || '{{ message }}')}" placeholder="{{ message }}" required></label><label>${esc(t('示例对话'))}<textarea name="exampleConversation">${esc(p.exampleConversation)}</textarea></label><button class="primary">${esc(t('保存'))}</button></form>`, () => editPrompt(id));
+}
 function editAgent(id) { const a = (state.subAgents || []).find(x => x.id === id) || {id:'',name:'',profileId:state.profileId,model:state.model,description:'',enabled:true}; dialog(id ? t("编辑子代理") : t("新建子代理"), `<form id="agent-form" class="form"><input name="id" value="${esc(a.id)}" type="hidden"><label>${esc(t("名称"))}<input name="name" value="${esc(a.name)}" required></label><label>${esc(t("服务商"))}<select name="profileId">${profileOptions(a.profileId)}</select></label><label>${esc(t("模型"))}<input name="model" value="${esc(a.model)}" required></label><label>${esc(t("职责描述"))}<textarea name="description">${esc(a.description)}</textarea></label><label class="check"><input name="enabled" type="checkbox" ${a.enabled ? 'checked' : ''}>${esc(t("启用"))}</label><button class="primary">${esc(t("保存"))}</button></form>`, () => editAgent(id)); }
 function editMcp(id) { const s = state.mcpServers.find(x => x.id === id) || {id:'',name:'',rawJson:'{\n  "url": "https://example.com/mcp",\n  "type": "streamableHttp"\n}',timeoutSeconds:60,enabled:true}; dialog(id ? t("编辑 MCP 服务器") : t("添加 MCP 服务器"), `<form id="mcp-form" class="form"><input name="id" value="${esc(s.id)}" type="hidden"><label>${esc(t("名称"))}<input name="name" value="${esc(s.name)}" required></label><label>${esc(t("连接配置 JSON"))}<textarea name="rawJson" rows="10" required spellcheck="false">${esc(s.rawJson)}</textarea></label><label>${esc(t("超时（秒）"))}<input name="timeoutSeconds" type="number" min="5" max="600" value="${s.timeoutSeconds}" required></label><label class="check"><input name="enabled" type="checkbox" ${s.enabled ? 'checked' : ''}>${esc(t("启用"))}</label><button class="primary">${esc(t("保存"))}</button></form>`, () => editMcp(id)); }
 async function browseWorkspace(uri = '', createProject = false, back = false) {
@@ -316,7 +373,7 @@ $('settings-button').addEventListener('click',() => { closeSidebar(); openSettin
 $('prompt-button').addEventListener('click',() => openSettings('prompts'));
 $('close-settings').addEventListener('click',() => $('settings').close());
 $('settings').addEventListener('close',() => $('settings').hidden = true);
-for (const id of ['settings','dialog','reasoning-dialog','model-dialog']) $(id).addEventListener('click', e => {
+for (const id of ['settings','dialog','reasoning-dialog','model-dialog','goal-dialog']) $(id).addEventListener('click', e => {
   if (e.target !== $(id)) return;
   const rect = $(id).getBoundingClientRect();
   if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) $(id).close();
@@ -333,6 +390,8 @@ $('context-button').addEventListener('click',() => { openSettings('compression')
 $('close-dialog').addEventListener('click',() => $('dialog').close());
 $('workspace').addEventListener('click',() => { workspaceStack=[]; safe(() => browseWorkspace()); });
 $('model-button').addEventListener('click', openModelDialog);
+$('goal-button').addEventListener('click', openGoalDialog);
+$('close-goal').addEventListener('click', () => $('goal-dialog').close());
 $('close-model').addEventListener('click', () => $('model-dialog').close());
 $('model-search').addEventListener('input', renderModelList);
 $('model-list').addEventListener('click', e => {
@@ -342,7 +401,7 @@ $('model-list').addEventListener('click', e => {
   safe(async () => { await action('model', {profileId, model}); $('model-dialog').close(); });
 });
 $('auto-approval').addEventListener('change', e => safe(() => action('autoApproval',{enabled:e.target.checked})));
-function resizeInput() { $('input').style.height = 'auto'; $('input').style.height = `${Math.min(250,Math.max(104,$('input').scrollHeight))}px`; }
+function resizeInput() { $('input').style.height = 'auto'; $('input').style.height = `${Math.min(160,Math.max(44,$('input').scrollHeight))}px`; }
 $('input').addEventListener('input', () => { resizeInput(); if (state) render(); });
 $('input').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } });
 $('send').addEventListener('click',send); $('stop').addEventListener('click',() => safe(() => action('stop'))); $('continue').addEventListener('click',() => safe(() => action('continue')));
@@ -373,6 +432,8 @@ document.addEventListener('submit',e => {
       if (formId === 'mcp-form') { JSON.parse(args.rawJson); await action('mcpSave',{...args,enabled:form.elements.enabled.checked,timeoutSeconds:Number(args.timeoutSeconds)}); }
       if (formId === 'compression-form') await action('compression',{...args,turns:Number(args.turns),tokens:Number(args.tokens),chunks:Number(args.chunks)});
       if (formId === 'compress-form') await action('compress',args);
+      if (formId === 'goal-create-form') await action('goalCreate',{objective:args.objective});
+      if (formId === 'goal-edit-form') await action('goalEdit',{objective:args.objective});
       if (['prompt-form','agent-form','mcp-form'].includes(formId)) $('dialog').close();
       message(formId === 'compress-form' ? t("已开始压缩历史") : t("已同步到手机")); settingsFingerprint=''; renderSettings();
     } finally { if (button) button.disabled = false; }
@@ -407,6 +468,22 @@ document.addEventListener('click',e => safe(async () => {
   if ('addMcp' in d) editMcp(); if (d.editMcp) editMcp(d.editMcp);
   if ('refreshContext' in d) await action('refreshContext');
   if (d.refreshMcp) { el.disabled=true; try { await action('mcpRefresh',{id:d.refreshMcp}); message(t("工具列表已同步")); } finally { el.disabled=false; } }
+  if (d.planExecute !== undefined) fillComposer(t('按这个方案开始执行。'));
+  if (d.planAdjust !== undefined) fillComposer(t('请调整上面的方案：'));
+  if (d.planCopy !== undefined) { const text = decodeURIComponent(d.planCopy); try { await navigator.clipboard.writeText(text); message(t('已复制')); } catch { copyContent(text); } }
+  if ('goalPause' in d) await action('goalPause');
+  if ('goalResume' in d) await action('goalResume');
+  if ('goalClear' in d) await action('goalClear');
+  if (d.insertVar) {
+    const form = el.closest('form');
+    const ta = form && form.querySelector('textarea[name=prompt]');
+    if (ta) {
+      const start = ta.selectionStart ?? ta.value.length, end = ta.selectionEnd ?? start;
+      ta.value = ta.value.slice(0, start) + d.insertVar + ta.value.slice(end);
+      ta.focus();
+      ta.selectionStart = ta.selectionEnd = start + d.insertVar.length;
+    }
+  }
   const deletion = d.deletePrompt ? ['promptDelete',d.deletePrompt] : d.deleteAgent ? ['subAgentDelete',d.deleteAgent] : d.deleteMcp ? ['mcpDelete',d.deleteMcp] : null;
   if (deletion && confirm(t("确定删除此配置？"))) await action(deletion[0],{id:deletion[1]});
 }));

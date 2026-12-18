@@ -26,6 +26,9 @@ import me.rerere.rikkahub.data.datastore.findModelById
 import me.rerere.rikkahub.data.datastore.getCurrentAssistant
 import me.rerere.rikkahub.data.files.FilesManager
 import me.rerere.rikkahub.data.files.saveUploadFromBytes
+import me.rerere.rikkahub.data.goal.Goal
+import me.rerere.rikkahub.data.goal.GoalStatus
+import me.rerere.rikkahub.data.goal.GoalStore
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.model.Conversation
 import me.rerere.rikkahub.data.model.Folder
@@ -363,6 +366,7 @@ internal class WebAccessBridge(
                     .put("id", a.id.toString())
                     .put("name", a.name.ifBlank { "Assistant" })
                     .put("prompt", a.systemPrompt)
+                    .put("messageTemplate", a.messageTemplate)
                     .put("exampleConversation", "")
                     .put("builtIn", false)
             )
@@ -497,6 +501,64 @@ internal class WebAccessBridge(
             )
             .put("approval", pendingApproval)
             .put("question", JSONObject.NULL)
+            .put("assistantName", assistant.name.ifBlank { "Assistant" })
+            .put("goal", goalJson(activeId?.toString() ?: settings.assistantId.toString()))
+    }
+
+    private fun isChinese(): Boolean = java.util.Locale.getDefault().language.startsWith("zh")
+
+    private fun goalStatusLabel(status: GoalStatus, chinese: Boolean): String = when (status) {
+        GoalStatus.ACTIVE -> if (chinese) "进行中" else "Active"
+        GoalStatus.PAUSED -> if (chinese) "已暂停" else "Paused"
+        GoalStatus.BLOCKED -> if (chinese) "受阻" else "Blocked"
+        GoalStatus.USAGE_LIMITED -> if (chinese) "额度用尽" else "Usage limited"
+        GoalStatus.BUDGET_LIMITED -> if (chinese) "预算用尽" else "Budget limited"
+        GoalStatus.COMPLETE -> if (chinese) "已完成" else "Completed"
+    }
+
+    private fun goalJson(key: String): Any {
+        val g = GoalStore.get(key) ?: return JSONObject.NULL
+        val chinese = isChinese()
+        val endMs = if (g.status.isLive) System.currentTimeMillis() else g.updatedAtMs
+        return JSONObject()
+            .put("objective", g.objective)
+            .put("status", g.status.name.lowercase())
+            .put("displayName", goalStatusLabel(g.status, chinese))
+            .put("note", g.note)
+            .put("tokensUsed", g.tokensUsed)
+            .put("seconds", ((endMs - g.createdAtMs) / 1000).coerceAtLeast(0))
+            .put("revision", g.revision)
+            .put("continuedRounds", GoalStore.continuationCountOf(key))
+    }
+
+    private fun goalKey(): String =
+        activeConversation.value?.toString() ?: settingsStore.settingsFlow.value.assistantId.toString()
+
+    private suspend fun ensureActiveConversation(): Uuid {
+        val conv = activeConversation.value ?: Uuid.random().also {
+            activeConversation.value = it
+            sessionRevision.value += 1
+        }
+        if (runCatching { chatService.getConversation(conv) }.getOrNull() == null) {
+            chatService.initializeConversation(conv)
+        }
+        return conv
+    }
+
+    private suspend fun resumeGoal() {
+        val key = goalKey()
+        val goal = GoalStore.get(key) ?: error("还没有目标")
+        GoalStore.set(
+            key,
+            goal.copy(status = GoalStatus.ACTIVE, updatedAtMs = System.currentTimeMillis()),
+        )
+        GoalStore.resetCounters(key)
+        val conv = ensureActiveConversation()
+        chatService.sendMessage(
+            conv,
+            listOf(UIMessagePart.Text(context.getString(R.string.goal_resume_prompt))),
+            answer = true,
+        )
     }
 
     private fun messagesJson(conversation: Conversation?): JSONArray {
@@ -738,6 +800,33 @@ internal class WebAccessBridge(
                 activeConversation.value = fork.id
                 sessionRevision.value += 1
             }
+            "goalCreate" -> {
+                val objective = args.optString("objective").trim()
+                require(objective.isNotEmpty()) { "目标不能为空" }
+                val conv = activeConversation.value ?: Uuid.random().also {
+                    activeConversation.value = it
+                    sessionRevision.value += 1
+                }
+                val key = conv.toString()
+                GoalStore.set(key, Goal(objective = objective))
+                GoalStore.clearBlocked(key)
+                GoalStore.resetContinuation(key)
+            }
+            "goalEdit" -> {
+                val objective = args.optString("objective").trim()
+                require(objective.isNotEmpty()) { "目标不能为空" }
+                GoalStore.editObjective(goalKey(), objective) ?: error("还没有目标")
+            }
+            "goalPause" -> {
+                val key = goalKey()
+                val goal = GoalStore.get(key) ?: error("还没有目标")
+                GoalStore.set(
+                    key,
+                    goal.copy(status = GoalStatus.PAUSED, updatedAtMs = System.currentTimeMillis()),
+                )
+            }
+            "goalResume" -> resumeGoal()
+            "goalClear" -> GoalStore.clear(goalKey())
             "editMessage" -> {
                 val conv = activeConversation.value ?: error("当前没有会话")
                 val message = uuidOf(args.optLong("id"), "m") ?: error("消息不存在")
@@ -839,6 +928,8 @@ internal class WebAccessBridge(
         val name = args.optString("name").trim()
         require(name.isNotEmpty()) { "名称不能为空" }
         val prompt = args.optString("prompt")
+        val template = args.optString("messageTemplate").trim()
+            .takeIf { "{{ message }}" in it }
         val rawId = args.optString("id").trim()
         val settings = settingsStore.awaitLoaded()
         if (rawId.isEmpty()) {
@@ -848,6 +939,7 @@ internal class WebAccessBridge(
                 id = id,
                 name = name,
                 systemPrompt = prompt,
+                messageTemplate = template ?: "{{ message }}",
                 chatModelId = base.chatModelId,
             )
             settingsStore.update { s -> s.copy(assistants = s.assistants + newAssistant) }
@@ -855,7 +947,15 @@ internal class WebAccessBridge(
             val id = runCatching { Uuid.parse(rawId) }.getOrNull() ?: error("助手不存在")
             settingsStore.update { s ->
                 s.copy(assistants = s.assistants.map { a ->
-                    if (a.id == id) a.copy(name = name, systemPrompt = prompt) else a
+                    if (a.id == id) {
+                        a.copy(
+                            name = name,
+                            systemPrompt = prompt,
+                            messageTemplate = template ?: a.messageTemplate,
+                        )
+                    } else {
+                        a
+                    }
                 })
             }
         }

@@ -34,11 +34,59 @@ function createRichContent() {
     const type=kind(source,mime),tag=type==='image'?'img':type;
     return `<figure class="media-card" data-media="${encodeURIComponent(source)}"><div class="media-preview">${type==='file'?'':type==='image'?`<img data-source="${encodeURIComponent(source)}" alt="${esc(name)}" loading="lazy" referrerpolicy="no-referrer">`:`<${tag} data-source="${encodeURIComponent(source)}" controls preload="metadata"></${tag}>`}</div><figcaption><span>${esc(name)}${size?` · ${(size/1024).toFixed(1)} KB`:''}</span><a data-media-link="${encodeURIComponent(source)}" download="${esc(name)}">${esc(t('下载文件'))}</a>${type==='file'?'':`<button class="quiet" data-visual>${esc(t('放大预览'))}</button>`}</figcaption><small class="media-error" hidden></small></figure>`;
   }
-  function body(text) {
+  const PLAN_OPEN='<proposed_plan>', PLAN_CLOSE='</proposed_plan>';
+  function trailingPartial(text, tag) {
+    const max=Math.min(tag.length-1,text.length);
+    for(let n=max;n>0;n--) if(text.endsWith(tag.slice(0,n))) return text.length-n;
+    return -1;
+  }
+  function bodyPlain(text) {
     const attachments=[];
     const clean=text.replace(/<claude_attachment_v1>([\s\S]*?)<\/claude_attachment_v1>/g,(_,raw)=>{try{attachments.push(JSON.parse(raw));}catch{}return '';})
       .replace(/<claude_(?:workspace_refs|editor_context)_v1>[\s\S]*?<\/claude_(?:workspace_refs|editor_context)_v1>/g,'');
     return markdown(clean)+attachments.map(file=>mediaCard(file.uri || file.data_url || '',file.name || t('媒体文件'),file.mime_type || '',Number(file.size))).join('');
+  }
+  function planHtml(raw, closed, streaming) {
+    let body=raw.trim(), title='';
+    const lines=body.split(/\r?\n/);
+    const titleIndex=lines.findIndex(line=>line.trim().startsWith('# '));
+    if(titleIndex>=0){ title=lines[titleIndex].trim().slice(2).trim(); lines.splice(titleIndex,1); body=lines.join('\n').trim(); }
+    const stepCount=(body.match(/^\s*\d+[.、)]\s+/gm) || []).length;
+    const header=`<div class="plan-header">${icon('map')}<span class="plan-badge">${esc(t('方案'))}</span>${title?`<span class="plan-title">${esc(title)}</span>`:''}${stepCount?`<span class="plan-count">${esc(t('共 {count} 步',{count:stepCount}))}</span>`:''}</div>`;
+    const content=body
+      ? `<div class="plan-body">${markdown(body)}</div>`
+      : (streaming?`<div class="plan-body plan-skeleton" aria-hidden="true"><i></i><i></i><i></i></div>`:'');
+    const actions=closed
+      ? `<div class="plan-actions"><button type="button" class="primary plan-action" data-plan-execute>${esc(t('执行方案'))}</button><button type="button" class="tonal plan-action" data-plan-adjust>${esc(t('改一下'))}</button><button type="button" class="quiet icon-button plan-copy" data-plan-copy="${esc(encodeURIComponent(raw.trim()))}" title="${esc(t('复制'))}" aria-label="${esc(t('复制'))}">${icon('copy')}</button></div>`
+      : '';
+    return `<section class="plan-card${streaming?' streaming':''}">${header}${content}${actions}</section>`;
+  }
+  function body(text, streaming=false) {
+    const raw=String(text ?? '');
+    const open=raw.indexOf(PLAN_OPEN);
+    let beforeText=raw, plan=null, afterText='';
+    if(open>=0){
+      beforeText=raw.slice(0,open);
+      const bodyStart=open+PLAN_OPEN.length;
+      const close=raw.indexOf(PLAN_CLOSE, bodyStart);
+      if(close>=0){
+        plan={raw:raw.slice(bodyStart,close), closed:true};
+        afterText=raw.slice(close+PLAN_CLOSE.length);
+      } else {
+        let inner=raw.slice(bodyStart);
+        const partial=trailingPartial(inner, PLAN_CLOSE);
+        if(partial>=0) inner=inner.slice(0,partial);
+        plan={raw:inner, closed:false};
+      }
+    } else if(streaming){
+      const partial=trailingPartial(raw, PLAN_OPEN);
+      if(partial>=0){ beforeText=raw.slice(0,partial); plan={raw:'', closed:false}; }
+    }
+    const parts=[];
+    if(beforeText.trim()) parts.push(bodyPlain(beforeText));
+    if(plan) parts.push(planHtml(plan.raw, plan.closed, streaming));
+    if(afterText.trim()) parts.push(bodyPlain(afterText));
+    return parts.join('');
   }
   function descendants(root,selector) { return [...(root.matches?.(selector)?[root]:[]),...root.querySelectorAll(selector)]; }
   function hydrate(root,{streaming=false,onResize=()=>{}}={}) {
