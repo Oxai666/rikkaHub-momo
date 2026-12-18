@@ -133,7 +133,7 @@ function createLiveMessages(element,rich) {
       // Reasoning finishes before the first body chunk; do not animate both phases together.
       updateSlot(row.thinking,message.thinking || '',streaming && !message.content,state.streamingAnimationMode,!!message.content);
       if(message.role==='tool') {
-        row.body.render=text=>`<details><summary>${esc(t('工具结果'))}</summary><pre>${esc(text)}</pre></details>`;
+        row.body.render=text=>text?`<details class="tool-result" open><summary>${esc(t('工具结果'))}</summary><pre>${esc(text)}</pre></details>`:'';
       }
       updateSlot(row.body,message.content || '',streaming,state.streamingAnimationMode);
       if(element.children[index]!==row.article)element.insertBefore(row.article,element.children[index] || null);

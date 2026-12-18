@@ -467,6 +467,7 @@ internal class WebAccessBridge(
             )
         }
 
+        val messagesArray = messagesJson(conversation)
         val mediaJson = JSONArray()
         mediaBySource.forEach { (source, id) ->
             mediaJson.put(JSONObject().put("source", source).put("id", id))
@@ -500,7 +501,7 @@ internal class WebAccessBridge(
             .put("workspace", workspaceJson)
             .put("conversations", conversationsJson)
             .put("projects", projectsJson)
-            .put("messages", messagesJson(conversation))
+            .put("messages", messagesArray)
             .put("uploads", uploadsJson)
             .put("profiles", profilesJson)
             .put("models", modelsJson)
@@ -638,11 +639,35 @@ internal class WebAccessBridge(
                     is UIMessagePart.Video -> texts += attachmentTag("video", part.url, "video/*", 0L)
                     is UIMessagePart.Audio -> texts += attachmentTag("audio", part.url, "audio/*", 0L)
                     is UIMessagePart.Tool -> if (part.toolName.isNotBlank()) {
+                        val outputs = part.output.mapNotNull { output ->
+                            when (output) {
+                                is UIMessagePart.Text -> output.text
+                                is UIMessagePart.Image -> {
+                                    val mediaId = registerMedia(output.url)
+                                    val media = mediaId?.let { mediaById[it] }
+                                    attachmentTag(
+                                        name = media?.name ?: "image",
+                                        uri = output.url,
+                                        mime = media?.mime ?: "image/*",
+                                        size = media?.file?.length() ?: 0L,
+                                    )
+                                }
+                                is UIMessagePart.Document -> attachmentTag(
+                                    name = output.fileName,
+                                    uri = output.url,
+                                    mime = output.mime,
+                                    size = 0L
+                                )
+                                is UIMessagePart.Video -> attachmentTag("video", output.url, "video/*", 0L)
+                                is UIMessagePart.Audio -> attachmentTag("audio", output.url, "audio/*", 0L)
+                                else -> null
+                            }
+                        }.joinToString("\n\n")
                         arr.put(
                             JSONObject()
                                 .put("id", idOf("tool:${part.toolCallId}"))
                                 .put("role", "tool")
-                                .put("content", "")
+                                .put("content", outputs)
                                 .put("thinking", "")
                                 .put("toolName", part.toolName)
                                 .put("toolInput", part.input)
