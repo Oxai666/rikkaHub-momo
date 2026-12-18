@@ -147,7 +147,7 @@ internal class WebAccessBridge(
 
     private fun attachmentTag(name: String, uri: String, mime: String, size: Long): String {
         val meta = JSONObject().put("name", name).put("uri", uri).put("mime_type", mime).put("size", size)
-        return "<claude_attachment_v1>${meta}</claude_attachment_v1>"
+        return "<claude_attachment_v1>$meta</claude_attachment_v1>"
     }
 
     // ---------- 媒体 ----------
@@ -513,7 +513,10 @@ internal class WebAccessBridge(
                         )
                     }
                     is UIMessagePart.Document -> texts += attachmentTag(
-                        name = part.fileName, uri = part.url, mime = part.mime, size = 0L
+                        name = part.fileName,
+                        uri = part.url,
+                        mime = part.mime,
+                        size = 0L
                     )
                     is UIMessagePart.Video -> texts += attachmentTag("video", part.url, "video/*", 0L)
                     is UIMessagePart.Audio -> texts += attachmentTag("audio", part.url, "audio/*", 0L)
@@ -558,8 +561,11 @@ internal class WebAccessBridge(
 
     fun stateFlow(): Flow<JSONObject> {
         val conversationFlow = activeConversation.flatMapLatest { id ->
-            if (id == null) flowOf<Conversation?>(null)
-            else chatService.getConversationFlow(id).map<Conversation, Conversation?> { it }
+            if (id == null) {
+                flowOf<Conversation?>(null)
+            } else {
+                chatService.getConversationFlow(id).map<Conversation, Conversation?> { it }
+            }
         }
         val meta = combine(
             settingsStore.settingsFlow,
@@ -646,15 +652,25 @@ internal class WebAccessBridge(
                 val settings = settingsStore.awaitLoaded()
                 val current = settings.getCurrentAssistant()
                 settingsStore.update { s ->
-                    s.copy(assistants = s.assistants.map { if (it.id == current.id) it.copy(pureMode = enabled) else it })
+                    s.copy(assistants = s.assistants.map {
+                        if (it.id ==
+                            current.id) {
+                            it.copy(pureMode = enabled)
+                        } else {
+                            it
+                        }
+                    })
                 }
             }
             "promptSave" -> savePrompt(args)
             "promptDelete" -> deletePrompt(args)
             "subAgentsEnabled" -> updateCurrentAssistant { assistant ->
                 val tools = if (args.optBoolean("enabled")) {
-                    if (LocalToolOption.SubAgents in assistant.localTools) assistant.localTools
-                    else assistant.localTools + LocalToolOption.SubAgents
+                    if (LocalToolOption.SubAgents in assistant.localTools) {
+                        assistant.localTools
+                    } else {
+                        assistant.localTools + LocalToolOption.SubAgents
+                    }
                 } else {
                     assistant.localTools - LocalToolOption.SubAgents
                 }
@@ -945,27 +961,132 @@ internal class WebAccessBridge(
     private fun localToolsCatalog(context: Context): List<ToolEntry> {
         data class Spec(val option: LocalToolOption, val name: String, val title: Int, val desc: Int)
         val specs = listOf(
-            Spec(LocalToolOption.JavascriptEngine, "javascript_engine", R.string.assistant_page_local_tools_javascript_engine_title, R.string.assistant_page_local_tools_javascript_engine_desc),
-            Spec(LocalToolOption.TimeInfo, "time_info", R.string.assistant_page_local_tools_time_info_title, R.string.assistant_page_local_tools_time_info_desc),
-            Spec(LocalToolOption.Clipboard, "clipboard", R.string.assistant_page_local_tools_clipboard_title, R.string.assistant_page_local_tools_clipboard_desc),
-            Spec(LocalToolOption.Tts, "tts", R.string.assistant_page_local_tools_tts_title, R.string.assistant_page_local_tools_tts_desc),
-            Spec(LocalToolOption.AskUser, "ask_user", R.string.assistant_page_local_tools_ask_user_title, R.string.assistant_page_local_tools_ask_user_desc),
-            Spec(LocalToolOption.ScreenTime, "screen_time", R.string.assistant_page_local_tools_screen_time_title, R.string.assistant_page_local_tools_screen_time_desc),
-            Spec(LocalToolOption.Calendar, "calendar", R.string.assistant_page_local_tools_calendar_title, R.string.assistant_page_local_tools_calendar_desc),
-            Spec(LocalToolOption.ChartDisplay, "chart_display", R.string.assistant_page_local_tools_chart_display_title, R.string.assistant_page_local_tools_chart_display_desc),
-            Spec(LocalToolOption.Root, "root", R.string.assistant_page_local_tools_root_shell_title, R.string.assistant_page_local_tools_root_shell_desc),
-            Spec(LocalToolOption.RootPty, "root_pty", R.string.assistant_page_local_tools_root_pty_title, R.string.assistant_page_local_tools_root_pty_desc),
-            Spec(LocalToolOption.Shizuku, "shizuku", R.string.assistant_page_local_tools_shizuku_title, R.string.assistant_page_local_tools_shizuku_desc),
-            Spec(LocalToolOption.Termux, "termux", R.string.assistant_page_local_tools_termux_title, R.string.assistant_page_local_tools_termux_desc),
-            Spec(LocalToolOption.Workflows, "workflows", R.string.assistant_page_local_tools_workflows_title, R.string.assistant_page_local_tools_workflows_desc),
-            Spec(LocalToolOption.SubAgents, "sub_agents", R.string.assistant_page_local_tools_sub_agents_title, R.string.assistant_page_local_tools_sub_agents_desc),
-            Spec(LocalToolOption.HistorySearch, "history_search", R.string.assistant_page_local_tools_history_search_title, R.string.assistant_page_local_tools_history_search_desc),
-            Spec(LocalToolOption.WebFetch, "web_fetch", R.string.assistant_page_local_tools_web_fetch_title, R.string.assistant_page_local_tools_web_fetch_desc),
-            Spec(LocalToolOption.Browser, "browser", R.string.assistant_page_local_tools_browser_title, R.string.assistant_page_local_tools_browser_desc),
-            Spec(LocalToolOption.Files, "files", R.string.assistant_page_local_tools_files_title, R.string.assistant_page_local_tools_files_desc),
-            Spec(LocalToolOption.VirtualScreen, "virtual_screen", R.string.assistant_page_local_tools_virtual_screen_title, R.string.assistant_page_local_tools_virtual_screen_desc),
-            Spec(LocalToolOption.SkillAuthoring, "skill_authoring", R.string.assistant_page_local_tools_skill_authoring_title, R.string.assistant_page_local_tools_skill_authoring_desc),
-            Spec(LocalToolOption.PhoneUse, "phone_use", R.string.assistant_page_local_tools_phone_use_title, R.string.assistant_page_local_tools_phone_use_desc),
+            Spec(
+                LocalToolOption.JavascriptEngine,
+                "javascript_engine",
+                R.string.assistant_page_local_tools_javascript_engine_title,
+                R.string.assistant_page_local_tools_javascript_engine_desc
+            ),
+            Spec(
+                LocalToolOption.TimeInfo,
+                "time_info",
+                R.string.assistant_page_local_tools_time_info_title,
+                R.string.assistant_page_local_tools_time_info_desc
+            ),
+            Spec(
+                LocalToolOption.Clipboard,
+                "clipboard",
+                R.string.assistant_page_local_tools_clipboard_title,
+                R.string.assistant_page_local_tools_clipboard_desc
+            ),
+            Spec(
+                LocalToolOption.Tts,
+                "tts",
+                R.string.assistant_page_local_tools_tts_title,
+                R.string.assistant_page_local_tools_tts_desc
+            ),
+            Spec(
+                LocalToolOption.AskUser,
+                "ask_user",
+                R.string.assistant_page_local_tools_ask_user_title,
+                R.string.assistant_page_local_tools_ask_user_desc
+            ),
+            Spec(
+                LocalToolOption.ScreenTime,
+                "screen_time",
+                R.string.assistant_page_local_tools_screen_time_title,
+                R.string.assistant_page_local_tools_screen_time_desc
+            ),
+            Spec(
+                LocalToolOption.Calendar,
+                "calendar",
+                R.string.assistant_page_local_tools_calendar_title,
+                R.string.assistant_page_local_tools_calendar_desc
+            ),
+            Spec(
+                LocalToolOption.ChartDisplay,
+                "chart_display",
+                R.string.assistant_page_local_tools_chart_display_title,
+                R.string.assistant_page_local_tools_chart_display_desc
+            ),
+            Spec(
+                LocalToolOption.Root,
+                "root",
+                R.string.assistant_page_local_tools_root_shell_title,
+                R.string.assistant_page_local_tools_root_shell_desc
+            ),
+            Spec(
+                LocalToolOption.RootPty,
+                "root_pty",
+                R.string.assistant_page_local_tools_root_pty_title,
+                R.string.assistant_page_local_tools_root_pty_desc
+            ),
+            Spec(
+                LocalToolOption.Shizuku,
+                "shizuku",
+                R.string.assistant_page_local_tools_shizuku_title,
+                R.string.assistant_page_local_tools_shizuku_desc
+            ),
+            Spec(
+                LocalToolOption.Termux,
+                "termux",
+                R.string.assistant_page_local_tools_termux_title,
+                R.string.assistant_page_local_tools_termux_desc
+            ),
+            Spec(
+                LocalToolOption.Workflows,
+                "workflows",
+                R.string.assistant_page_local_tools_workflows_title,
+                R.string.assistant_page_local_tools_workflows_desc
+            ),
+            Spec(
+                LocalToolOption.SubAgents,
+                "sub_agents",
+                R.string.assistant_page_local_tools_sub_agents_title,
+                R.string.assistant_page_local_tools_sub_agents_desc
+            ),
+            Spec(
+                LocalToolOption.HistorySearch,
+                "history_search",
+                R.string.assistant_page_local_tools_history_search_title,
+                R.string.assistant_page_local_tools_history_search_desc
+            ),
+            Spec(
+                LocalToolOption.WebFetch,
+                "web_fetch",
+                R.string.assistant_page_local_tools_web_fetch_title,
+                R.string.assistant_page_local_tools_web_fetch_desc
+            ),
+            Spec(
+                LocalToolOption.Browser,
+                "browser",
+                R.string.assistant_page_local_tools_browser_title,
+                R.string.assistant_page_local_tools_browser_desc
+            ),
+            Spec(
+                LocalToolOption.Files,
+                "files",
+                R.string.assistant_page_local_tools_files_title,
+                R.string.assistant_page_local_tools_files_desc
+            ),
+            Spec(
+                LocalToolOption.VirtualScreen,
+                "virtual_screen",
+                R.string.assistant_page_local_tools_virtual_screen_title,
+                R.string.assistant_page_local_tools_virtual_screen_desc
+            ),
+            Spec(
+                LocalToolOption.SkillAuthoring,
+                "skill_authoring",
+                R.string.assistant_page_local_tools_skill_authoring_title,
+                R.string.assistant_page_local_tools_skill_authoring_desc
+            ),
+            Spec(
+                LocalToolOption.PhoneUse,
+                "phone_use",
+                R.string.assistant_page_local_tools_phone_use_title,
+                R.string.assistant_page_local_tools_phone_use_desc
+            ),
         )
         return specs.map {
             ToolEntry(it.option, it.name, context.getString(it.title), context.getString(it.desc))
