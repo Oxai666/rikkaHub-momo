@@ -593,3 +593,38 @@ pre.rich-chart { white-space: normal; background: var(--surface-high); border: 1
 .yolo-confirm-check input { width: 18px; height: 18px; min-width: 18px; flex: none; accent-color: var(--primary); margin: 0; }
 .yolo-confirm-actions { display: flex; justify-content: flex-end; gap: 10px; }
 .yolo-confirm-actions button { min-width: 94px; min-height: 42px; padding: 0 18px; border-radius: 999px; }
+
+/* ---- Codex 风格：思考折叠 + 工具调用紧凑卡片 ---- */
+.message .message-thinking { border: 0; border-radius: 0; padding: 0; margin: 0 0 10px; background: transparent; color: var(--muted); font-size: 12px; }
+.message-thinking > summary { display: flex; align-items: center; gap: 7px; padding: 4px 0; list-style: none; color: var(--muted); font-size: 12px; font-weight: 500; }
+.message-thinking > summary::-webkit-details-marker { display: none; }
+.message-thinking > summary::before { content: ''; width: 6px; height: 6px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform .16s; flex: none; margin-left: 2px; }
+.message-thinking[open] > summary::before { transform: rotate(45deg) translateY(-2px); }
+.thinking-body { margin: 6px 0 4px 9px; padding-left: 12px; border-left: 2px solid var(--line); color: var(--muted); font-size: 12.5px; line-height: 1.7; }
+.thinking-body p { margin-bottom: 8px; }
+.thinking-body p:last-child { margin-bottom: 0; }
+.message.tool { margin: 4px 0 10px; line-height: 1.5; }
+.message details.tool-run { padding: 0; margin: 0; border: 1px solid var(--line); border-radius: 12px; background: color-mix(in srgb, var(--surface-high) 55%, transparent); color: var(--on-surface); font-size: 12px; overflow: hidden; }
+.tool-run-head { display: flex; align-items: center; gap: 8px; padding: 8px 11px; list-style: none; cursor: pointer; }
+.tool-run-head::-webkit-details-marker { display: none; }
+.tool-run-state { width: 16px; height: 16px; display: inline-flex; align-items: center; justify-content: center; flex: none; color: var(--primary); }
+.tool-run-state .icon { width: 14px; height: 14px; }
+.tool-run.pending .tool-run-state { color: #e0a84f; }
+.tool-run.denied .tool-run-state { color: var(--error); }
+.tool-spinner { width: 12px; height: 12px; border: 2px solid var(--line); border-top-color: var(--primary); border-radius: 50%; animation: tool-spin .8s linear infinite; display: inline-block; }
+@keyframes tool-spin { to { transform: rotate(360deg); } }
+.tool-run-title { font-size: 12px; font-weight: 600; white-space: nowrap; flex: none; }
+.tool-run-preview { flex: 1; min-width: 0; color: var(--muted); font-family: "Cascadia Code", Consolas, monospace; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tool-run-head .chevron { width: 14px; height: 14px; color: var(--muted); flex: none; transition: transform .18s; }
+.tool-run[open] .tool-run-head .chevron { transform: rotate(180deg); }
+.tool-run-body { border-top: 1px solid var(--line); padding: 9px 11px 10px; display: flex; flex-direction: column; gap: 9px; }
+.tool-run-section { min-width: 0; }
+.tool-run-label { display: block; font-size: 10px; letter-spacing: .04em; color: var(--muted); margin-bottom: 4px; }
+.message details.tool-run pre { margin: 0; padding: 8px 10px; background: var(--surface-high); border: 0; border-radius: 8px; font-size: 11px; line-height: 1.55; max-height: 220px; overflow: auto; white-space: pre-wrap; word-break: break-word; color: var(--on-surface); }
+.message details.tool-run .tool-run-output { max-height: 320px; }
+.tool-run-result[hidden] { display: none; }
+@media (max-width: 760px) {
+  .message.tool { margin: 3px 0 8px; }
+  .tool-run-head { padding: 7px 9px; gap: 6px; }
+  .tool-run-preview { font-size: 10.5px; }
+}

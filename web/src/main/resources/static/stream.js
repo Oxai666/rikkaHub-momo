@@ -99,6 +99,24 @@ function createLiveMessages(element,rich) {
   }
   document.addEventListener('visibilitychange',()=>{if(!document.hidden && !frame)frame=requestAnimationFrame(tick);});
   function reset() {cancelAnimationFrame(frame);frame=0;rich.release(element);rows.clear();slots.clear();element.replaceChildren();follow=true;}
+  const toolTitles = () => ({shell:t('运行命令'),bash:t('运行命令'),execute_command:t('运行命令'),run_command:t('运行命令'),terminal:t('运行命令'),workspace_shell:t('运行命令'),read_file:t('读取文件'),workspace_read_file:t('读取文件'),write_file:t('写入文件'),workspace_write_file:t('写入文件'),edit_file:t('编辑文件'),workspace_edit_file:t('编辑文件'),list_files:t('查看文件'),workspace_list_files:t('查看文件'),web_fetch:t('抓取网页'),browser_fetch:t('抓取网页'),web_search:t('搜索网页'),fetch_url:t('抓取网页'),ask_user:t('询问用户'),todo_write:t('更新计划'),memory:t('记忆')});
+  function toolTitle(name){ if(!name) return t('工具'); return toolTitles()[name] || name; }
+  function toolPreview(input){
+    if(!input) return '';
+    let data=input; try{data=JSON.parse(input);}catch{}
+    const trim=v=>String(v||'').replace(/\s+/g,' ').trim().slice(0,160);
+    if(typeof data==='string') return trim(data);
+    if(Array.isArray(data)) return trim(data.join(' '));
+    if(data && typeof data==='object'){
+      for(const k of ['command','cmd','query','url','path','file_path','file','name','pattern','prompt','description','objective']){
+        const v=data[k];
+        if(Array.isArray(v) && v.length) return trim(v.join(' '));
+        if(typeof v==='string' && v.trim()) return trim(v);
+      }
+      try{return trim(JSON.stringify(data));}catch{return '';}
+    }
+    return trim(input);
+  }
   return {render(state) {
     const key=`${state.instanceId || ''}:${state.sessionRevision}:${state.conversationId}`;
     if(key!==sessionKey){reset();sessionKey=key;}
@@ -110,46 +128,82 @@ function createLiveMessages(element,rich) {
     const existing=new Set();
     state.messages.forEach((message,index)=>{
       const id=String(message.id || `${message.role}-${index}`);existing.add(id);let row=rows.get(id);
+      if(message.role==='tool') {
+        if(!row) {
+          const article=document.createElement('article');
+          article.className='message tool';
+          article.innerHTML=`<details class="tool-run"><summary class="tool-run-head"><span class="tool-run-state"></span><span class="tool-run-title"></span><span class="tool-run-preview"></span><svg class="icon chevron" aria-hidden="true"><use href="#i-down"/></svg></summary><div class="tool-run-body"><div class="tool-run-section"><span class="tool-run-label">${esc(t('参数'))}</span><pre class="tool-run-input"></pre></div><div class="tool-run-section tool-run-result"><span class="tool-run-label">${esc(t('输出'))}</span><pre class="tool-run-output"></pre></div></div></details>`;
+          row={article,tool:true,sig:''};
+          rows.set(id,row);element.append(article);
+        }
+        const input=message.toolInput || '';
+        const output=message.content || '';
+        const stateName=message.toolState || (output ? 'done' : (state.running ? 'running' : 'done'));
+        const preview=toolPreview(input);
+        const sig=`${interfaceLanguage}|${stateName}|${message.toolName || ''}|${preview}|${input}|${output}`;
+        if(row.sig!==sig) {
+          row.sig=sig;
+          const details=row.article.querySelector('.tool-run');
+          details.classList.toggle('running',stateName==='running');
+          details.classList.toggle('pending',stateName==='pending');
+          details.classList.toggle('denied',stateName==='denied');
+          const stateEl=row.article.querySelector('.tool-run-state');
+          stateEl.innerHTML=stateName==='running'?'<span class="tool-spinner"></span>':stateName==='denied'?`<svg class="icon"><use href="#i-close"/></svg>`:stateName==='pending'?`<svg class="icon"><use href="#i-shield-alert"/></svg>`:`<svg class="icon"><use href="#i-check"/></svg>`;
+          stateEl.title=stateName==='running'?t('运行中…'):stateName==='pending'?t('等待审批'):stateName==='denied'?t('已拒绝'):t('已完成');
+          row.article.querySelector('.tool-run-title').textContent=toolTitle(message.toolName);
+          row.article.querySelector('.tool-run-preview').textContent=stateName==='running'&&!preview?t('运行中…'):stateName==='pending'&&!preview?t('等待审批'):preview;
+          row.article.querySelector('.tool-run-input').textContent=input;
+          const resultSection=row.article.querySelector('.tool-run-result');
+          resultSection.hidden=!output;
+          row.article.querySelector('.tool-run-output').textContent=output;
+        }
+        if(element.children[index]!==row.article)element.insertBefore(row.article,element.children[index] || null);
+        return;
+      }
       if(!row) {
-        const article=document.createElement('article');article.className=`message ${message.role==='user'?'user':''}`;
+        const article=document.createElement('article');article.className=`message ${message.role}`;
         article.innerHTML='<div class="message-meta"></div><details class="message-thinking"><summary></summary><div class="thinking-body"></div></details><details class="message-input"><summary></summary><pre></pre></details><div class="body"></div><div class="message-footer"></div>';
         row={article,header:'',body:{node:article.querySelector('.body'),render:rich.body,progress:createStreamProgress()},thinking:{node:article.querySelector('.thinking-body'),render:rich.markdown,progress:createStreamProgress()}};
+        const thinkDetails=article.querySelector('.message-thinking');
+        thinkDetails.querySelector('summary').addEventListener('click',()=>{thinkDetails.dataset.touched='1';});
         slots.add(row.body);slots.add(row.thinking);rows.set(id,row);element.append(article);
       }
-      const header=`${interfaceLanguage}:${state.running}:${index}:${message.role}:${message.toolName || ''}:${message.id || ''}:${state.assistantName || ''}`;
+      const header=`${interfaceLanguage}:${state.running}:${index}:${message.role}:${message.id || ''}:${state.assistantName || ''}`;
       if(row.header!==header) {
         row.header=header;
-        const role=message.role==='tool'?`${t('工具 ·')} ${message.toolName || ''}`:message.role==='assistant'?(state.assistantName || t('助手')):message.role==='user'?'':t('上下文');
-        const isTool=message.role==='tool';
+        const role=message.role==='assistant'?(state.assistantName || t('助手')):message.role==='user'?'':t('上下文');
         const buttons=[];
-        if(!isTool) {
-          buttons.push(`<button type="button" class="quiet message-icon-button" data-copy="${index}" title="${esc(t('复制'))}" aria-label="${esc(t('复制'))}">${icon('copy')}</button>`);
-          if(message.id && !state.running) {
-            buttons.push(`<button type="button" class="quiet message-icon-button" data-branch="${message.id}" title="${esc(t('分支'))}" aria-label="${esc(t('分支'))}">${icon('branch')}</button>`);
-            if(message.role==='user') buttons.push(`<button type="button" class="quiet message-icon-button" data-edit-message="${message.id}" title="${esc(t('编辑'))}" aria-label="${esc(t('编辑'))}">${icon('edit')}</button>`);
-            if(message.role==='user' || message.role==='assistant') buttons.push(`<button type="button" class="quiet message-icon-button" data-regenerate-message="${message.id}" title="${esc(t('重新生成'))}" aria-label="${esc(t('重新生成'))}">${icon('refresh')}</button>`);
-          }
+        buttons.push(`<button type="button" class="quiet message-icon-button" data-copy="${index}" title="${esc(t('复制'))}" aria-label="${esc(t('复制'))}">${icon('copy')}</button>`);
+        if(message.id && !state.running) {
+          buttons.push(`<button type="button" class="quiet message-icon-button" data-branch="${message.id}" title="${esc(t('分支'))}" aria-label="${esc(t('分支'))}">${icon('branch')}</button>`);
+          if(message.role==='user') buttons.push(`<button type="button" class="quiet message-icon-button" data-edit-message="${message.id}" title="${esc(t('编辑'))}" aria-label="${esc(t('编辑'))}">${icon('edit')}</button>`);
+          if(message.role==='user' || message.role==='assistant') buttons.push(`<button type="button" class="quiet message-icon-button" data-regenerate-message="${message.id}" title="${esc(t('重新生成'))}" aria-label="${esc(t('重新生成'))}">${icon('refresh')}</button>`);
         }
-        const controls=buttons.length?`<span class="message-controls">${buttons.join('')}</span>`:'';
+        const controls=`<span class="message-controls">${buttons.join('')}</span>`;
         row.article.querySelector('.message-meta').innerHTML=role?`<strong>${esc(role)}</strong>`:'';
         row.article.querySelector('.message-footer').innerHTML=controls;
-        row.article.querySelector('.message-thinking>summary').textContent=t('推理过程');
         row.article.querySelector('.message-input>summary').textContent=`${message.toolName || ''} · ${t('参数')}`;
       }
-      row.article.querySelector('.message-thinking').hidden=!message.thinking;
-      row.article.querySelector('.message-input').hidden=!message.toolInput;
-      row.article.querySelector('.message-input>pre').textContent=message.toolInput || '';
       const streaming=(state.generating ?? state.running) && message.role==='assistant' && index===state.messages.length-1;
+      const thinkStreaming=streaming && !!message.thinking && !message.content;
+      const thinkDetails=row.article.querySelector('.message-thinking');
+      thinkDetails.hidden=!message.thinking;
+      row.article.querySelector('.message-input').hidden=true;
       row.article.classList.toggle('streaming',streaming);
-      // Reasoning finishes before the first body chunk; do not animate both phases together.
-      updateSlot(row.thinking,message.thinking || '',streaming && !message.content,state.streamingAnimationMode,!!message.content);
-      if(message.role==='tool') {
-        row.body.render=text=>text?`<details class="tool-result" open><summary>${esc(t('工具结果'))}</summary><pre>${esc(text)}</pre></details>`:'';
+      if(message.thinking) {
+        const label=thinkStreaming?t('思考中…'):t('思考过程');
+        const summary=thinkDetails.querySelector('summary');
+        if(summary.textContent!==label) summary.textContent=label;
+        if(!thinkDetails.dataset.touched) {
+          if(thinkStreaming && !thinkDetails.open) thinkDetails.open=true;
+          else if(!thinkStreaming && thinkDetails.open) thinkDetails.open=false;
+        }
       }
+      updateSlot(row.thinking,message.thinking || '',thinkStreaming,state.streamingAnimationMode,!!message.content);
       updateSlot(row.body,message.content || '',streaming,state.streamingAnimationMode);
       if(element.children[index]!==row.article)element.insertBefore(row.article,element.children[index] || null);
     });
-    for(const [id,row] of rows)if(!existing.has(id)){rich.release(row.article);slots.delete(row.body);slots.delete(row.thinking);row.article.remove();rows.delete(id);}
+    for(const [id,row] of rows)if(!existing.has(id)){rich.release(row.article);if(row.body)slots.delete(row.body);if(row.thinking)slots.delete(row.thinking);row.article.remove();rows.delete(id);}
     scroll();
   }};
 }

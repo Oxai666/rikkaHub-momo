@@ -680,6 +680,15 @@ internal class WebAccessBridge(
                                 .put("thinking", "")
                                 .put("toolName", part.toolName)
                                 .put("toolInput", part.input)
+                                .put(
+                                    "toolState",
+                                    when {
+                                        part.output.isNotEmpty() -> "done"
+                                        part.approvalState is ToolApprovalState.Pending -> "pending"
+                                        part.approvalState is ToolApprovalState.Denied -> "denied"
+                                        else -> "running"
+                                    }
+                                )
                                 .put("model", "")
                                 .put("tokensPerSecond", 0.0)
                                 .put("deepSeekCacheHitRate", JSONObject.NULL)
